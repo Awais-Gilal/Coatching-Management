@@ -717,8 +717,13 @@ namespace CoatchingManagement.Services
                     .Where(l => l.FeeYear == year || l.FeeYear == prevYear)
                     .ToListAsync(cancellationToken);
 
-                var yearSeries = BuildYearSeries(ledgers, year);
-                var prevYearSeries = BuildYearSeries(ledgers, prevYear);
+                var yearTxns = await db.FeeTransactions
+                    .AsNoTracking()
+                    .Where(t => t.PaymentDate.Year == year || t.PaymentDate.Year == prevYear)
+                    .ToListAsync(cancellationToken);
+
+                var yearSeries = BuildYearSeries(ledgers, yearTxns, year);
+                var prevYearSeries = BuildYearSeries(ledgers, yearTxns, prevYear);
 
                 var currentRow = yearSeries[month - 1];
                 MonthlySummaryRow compRow;
@@ -839,8 +844,10 @@ namespace CoatchingManagement.Services
                             TxnCode: $"TXN-{t.PaymentDate:yyMM}-{t.TransactionId:D3}",
                             PaymentDate: t.PaymentDate,
                             StudentName: t.StudentFeeLedger?.StudentFullName ?? "Unknown",
+                            FatherName: t.StudentFeeLedger?.EnrollmentSession?.Enrollment?.Student?.FatherName ?? "—",
                             StudentId: stuId,
                             CourseName: t.StudentFeeLedger?.CourseFullName ?? "—",
+                            Head: t.StudentFeeLedger?.Head ?? "—",
                             PaymentMethod: string.IsNullOrWhiteSpace(t.PaymentMethod) ? "Cash" : t.PaymentMethod,
                             ReceivedByUserId: string.IsNullOrWhiteSpace(t.ReceivedByUserId) ? "system" : t.ReceivedByUserId,
                             ReceivedByName: string.IsNullOrWhiteSpace(t.ReceivedByName) ? "System" : t.ReceivedByName,
@@ -1208,17 +1215,30 @@ namespace CoatchingManagement.Services
             }
         }
 
-        private static List<MonthlySummaryRow> BuildYearSeries(List<StudentFeeLedger> allLedgers, int year)
+        private static List<MonthlySummaryRow> BuildYearSeries(
+            List<StudentFeeLedger> allLedgers,
+            List<FeeTransaction> allYearTransactions,
+            int year)
         {
             var list = new List<MonthlySummaryRow>(12);
+
             for (int m = 1; m <= 12; m++)
             {
+                // Billing Basis (by Ledger FeeYear / FeeMonth)
                 var monthLedgers = allLedgers.Where(l => l.FeeYear == year && l.FeeMonth == m).ToList();
                 decimal billed = monthLedgers.Sum(l => l.TotalAmount + l.DiscountAmount);
                 decimal discount = monthLedgers.Sum(l => l.DiscountAmount);
-                decimal collected = monthLedgers.SelectMany(l => l.FeeTransactions).Sum(t => t.AmountPaid);
+                decimal settledOnLedgers = monthLedgers.SelectMany(l => l.FeeTransactions).Sum(t => t.AmountPaid);
                 decimal due = monthLedgers.Sum(l => Math.Max(0m, l.TotalAmount - l.FeeTransactions.Sum(t => t.AmountPaid)));
                 int pendingCount = monthLedgers.Count(l => (l.TotalAmount - l.FeeTransactions.Sum(t => t.AmountPaid)) > 0m);
+
+                // Cash Basis (by actual PaymentDate across ALL ledgers, including next year's advance)
+                decimal cashCollected = allYearTransactions
+                    .Where(t => t.PaymentDate.Year == year && t.PaymentDate.Month == m)
+                    .Sum(t => t.AmountPaid);
+
+                // Difference = Advance / Previous month dues received in this month
+                decimal advanceOrCrossMonth = cashCollected - settledOnLedgers;
 
                 list.Add(new MonthlySummaryRow(
                     Year: year,
@@ -1227,9 +1247,11 @@ namespace CoatchingManagement.Services
                     MonthShort: MonthShorts[m - 1],
                     Billed: billed,
                     Discount: discount,
-                    Collected: collected,
+                    Collected: cashCollected,
                     Due: due,
-                    PendingCount: pendingCount));
+                    PendingCount: pendingCount,
+                    SettledOnLedgers: settledOnLedgers,
+                    AdvanceOrCrossMonth: advanceOrCrossMonth));
             }
             return list;
         }
@@ -1291,8 +1313,13 @@ namespace CoatchingManagement.Services
                     .Where(l => l.FeeYear == year || l.FeeYear == prevYear)
                     .ToListAsync(cancellationToken);
 
-                var yearSeries = BuildYearSeries(ledgers, year);
-                var prevYearSeries = BuildYearSeries(ledgers, prevYear);
+                var yearTxns = await db.FeeTransactions
+                    .AsNoTracking()
+                    .Where(t => t.PaymentDate.Year == year || t.PaymentDate.Year == prevYear)
+                    .ToListAsync(cancellationToken);
+
+                var yearSeries = BuildYearSeries(ledgers, yearTxns, year);
+                var prevYearSeries = BuildYearSeries(ledgers, yearTxns, prevYear);
 
                 var txnsInRange = await db.FeeTransactions
                     .AsNoTracking()
@@ -1409,7 +1436,6 @@ namespace CoatchingManagement.Services
 
                 if (mode == "daily")
                 {
-                    // Hourly breakdown for Daily mode (0 to 23 hours)
                     for (int h = 0; h < 24; h++)
                     {
                         var slotStart = rangeStart.Date.AddHours(h);
@@ -1438,7 +1464,6 @@ namespace CoatchingManagement.Services
                 }
                 else if (mode == "yearly")
                 {
-                    // Month-by-month breakdown for Yearly mode (1 to 12)
                     for (int m = 1; m <= 12; m++)
                     {
                         var mTxns = txnsInRange.Where(t => t.PaymentDate.Month == m).ToList();
@@ -1464,7 +1489,6 @@ namespace CoatchingManagement.Services
                 }
                 else
                 {
-                    // Day-by-day breakdown for Monthly mode
                     int daysInMonth = DateTime.DaysInMonth(year, month);
                     for (int d = 1; d <= daysInMonth; d++)
                     {
@@ -1543,8 +1567,10 @@ namespace CoatchingManagement.Services
                             TxnCode: $"TXN-{t.PaymentDate:yyMM}-{t.TransactionId:D3}",
                             PaymentDate: t.PaymentDate,
                             StudentName: t.StudentFeeLedger?.StudentFullName ?? "Unknown",
+                            FatherName: t.StudentFeeLedger?.EnrollmentSession?.Enrollment?.Student?.FatherName ?? "—",
                             StudentId: stuId,
                             CourseName: t.StudentFeeLedger?.CourseFullName ?? "—",
+                            Head: t.StudentFeeLedger?.Head ?? "—",
                             PaymentMethod: string.IsNullOrWhiteSpace(t.PaymentMethod) ? "Cash" : t.PaymentMethod,
                             ReceivedByUserId: string.IsNullOrWhiteSpace(t.ReceivedByUserId) ? "system" : t.ReceivedByUserId,
                             ReceivedByName: string.IsNullOrWhiteSpace(t.ReceivedByName) ? "System" : t.ReceivedByName,
@@ -1578,6 +1604,56 @@ namespace CoatchingManagement.Services
                 return ServiceResult<FeeAnalyticsSnapshot>.Fail($"Failed to load analytics: {ex.Message}");
             }
         }
+        public async Task<ServiceResult<int>> DeleteMultipleLedgersAsync(
+            List<int> ledgerIds,
+            CancellationToken cancellationToken = default)
+        {
+            if (ledgerIds is null || ledgerIds.Count == 0)
+                return ServiceResult<int>.Fail("No ledgers selected for deletion.");
 
+            try
+            {
+                var authState = await _authStateProvider.GetAuthenticationStateAsync();
+                var user = authState.User;
+
+                if (user.Identity?.IsAuthenticated != true || !user.IsInRole("Admin"))
+                    return ServiceResult<int>.Fail("Only an Admin can bulk delete fee ledgers.");
+
+                await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+                var targetIds = ledgerIds.Distinct().ToList();
+                var ledgers = await db.StudentFeeLedgers
+                    .Include(l => l.FeeTransactions)
+                    .Where(l => targetIds.Contains(l.FeeLedgerId))
+                    .ToListAsync(cancellationToken);
+
+                if (ledgers.Count == 0)
+                    return ServiceResult<int>.Fail("No matching ledgers found.");
+
+                int totalTxns = 0;
+                foreach (var l in ledgers)
+                {
+                    if (l.FeeTransactions.Count > 0)
+                    {
+                        totalTxns += l.FeeTransactions.Count;
+                        db.FeeTransactions.RemoveRange(l.FeeTransactions);
+                    }
+                }
+
+                db.StudentFeeLedgers.RemoveRange(ledgers);
+                await db.SaveChangesAsync(cancellationToken);
+
+                return ServiceResult<int>.Ok(
+                    ledgers.Count,
+                    totalTxns > 0
+                        ? $"{ledgers.Count} ledger(s) and {totalTxns} attached payment transaction(s) permanently deleted."
+                        : $"{ledgers.Count} ledger(s) permanently deleted.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error bulk deleting fee ledgers.");
+                return ServiceResult<int>.Fail($"Bulk delete failed: {ex.Message}");
+            }
+        }
     }
 }

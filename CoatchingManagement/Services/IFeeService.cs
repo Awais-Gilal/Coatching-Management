@@ -10,9 +10,11 @@ namespace CoatchingManagement.Services
         string MonthShort,
         decimal Billed,
         decimal Discount,
-        decimal Collected,
-        decimal Due,
-        int PendingCount);
+        decimal Collected,                  // Cash Flow: Actual money received in this month (by PaymentDate)
+        decimal Due,                        // Remaining unpaid balance on this month's ledgers
+        int PendingCount,
+        decimal SettledOnLedgers = 0m,      // Total paid against this month's ledgers (regardless of payment date)
+        decimal AdvanceOrCrossMonth = 0m);  // Positive = Advance/Prev dues received in this month; Negative = Paid in another month
 
     public record DailySummaryRow(
         int Day,
@@ -36,30 +38,32 @@ namespace CoatchingManagement.Services
         string TxnCode,
         DateTime PaymentDate,
         string StudentName,
+        string FatherName,
         string StudentId,
         string CourseName,
+        string Head,
         string PaymentMethod,
         string ReceivedByUserId,
         string ReceivedByName,
         decimal AmountPaid);
 
     public record FeeAnalyticsSnapshot(
-         int Year,
-         int Month,
-         MonthlySummaryRow CurrentMonth,
-         MonthlySummaryRow ComparisonMonth,
-         string ComparisonLabel,
-         decimal GrowthPercent,
-         decimal DailyAverage,
-         int PeakDay,
-         List<MonthlySummaryRow> YearSeries,
-         List<MonthlySummaryRow> PreviousYearSeries,
-         List<DailySummaryRow> DailySeries,
-         List<CollectorSummaryRow> Collectors,
-         List<RecentReceiptRow> RecentReceipts,
-         string AnalysisMode = "monthly",
-         DateTime? RangeStart = null,
-         DateTime? RangeEnd = null);
+        int Year,
+        int Month,
+        MonthlySummaryRow CurrentMonth,
+        MonthlySummaryRow ComparisonMonth,
+        string ComparisonLabel,
+        decimal GrowthPercent,
+        decimal DailyAverage,
+        int PeakDay,
+        List<MonthlySummaryRow> YearSeries,
+        List<MonthlySummaryRow> PreviousYearSeries,
+        List<DailySummaryRow> DailySeries,
+        List<CollectorSummaryRow> Collectors,
+        List<RecentReceiptRow> RecentReceipts,
+        string AnalysisMode = "monthly",
+        DateTime? RangeStart = null,
+        DateTime? RangeEnd = null);
 
     public record DefaulterStudentItem(
         string StudentId,
@@ -116,6 +120,10 @@ namespace CoatchingManagement.Services
             int ledgerId,
             CancellationToken cancellationToken = default);
 
+        Task<ServiceResult<int>> DeleteMultipleLedgersAsync(
+            List<int> ledgerIds,
+            CancellationToken cancellationToken = default);
+
         Task<ServiceResult<List<StudentFeeLedger>>> GetLedgersByStudentAsync(
             int keyYear,
             int keyMon,
@@ -147,6 +155,15 @@ namespace CoatchingManagement.Services
         Task<ServiceResult<FeeAnalyticsSnapshot>> GetFeeAnalyticsSnapshotAsync(
             int year,
             int month,
+            string compareMode = "prev",
+            CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<FeeAnalyticsSnapshot>> GetFeeAnalyticsSnapshotAsync(
+            string analysisMode,
+            int year,
+            int month,
+            DateTime? startTime = null,
+            DateTime? endTime = null,
             string compareMode = "prev",
             CancellationToken cancellationToken = default);
 
