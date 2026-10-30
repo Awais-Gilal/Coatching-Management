@@ -1,0 +1,379 @@
+﻿@page "/students/add"
+@using CoatchingManagement.Models
+@using CoatchingManagement.Models.Dtos
+@using CoatchingManagement.Services
+@using CoatchingManagement.Services.Results
+@inject IStudentService StudentService
+@inject ICourseService CourseService
+@inject NavigationManager Navigation
+
+<div class="container my-3">
+    <PageTitle>Student Registration</PageTitle>
+
+    <!-- Main Result Alerts -->
+    @if (!string.IsNullOrEmpty(result.Message) && !result.Success)
+    {
+        <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
+            <strong>Registration Error:</strong> @result.Message
+            <button type="button" class="btn-close" @onclick="() => result.Message = string.Empty"></button>
+        </div>
+    }
+
+    <EditForm Model="studentForm" OnSubmit="HandleSubmit" FormName="AddStudentForm">
+        <DataAnnotationsValidator />
+
+        <div class="row g-4">
+            <!-- Left Column: Image, Primary Info & Action Buttons -->
+            <div class="col-12 col-lg-4">
+                <div class="card border-0 shadow-sm p-3 bg-light text-center">
+
+                    <!-- Circular Image Preview -->
+                    <div class="d-flex justify-content-center mb-3">
+                        <div style="width: 140px; height: 140px; border-radius: 50%; overflow: hidden; border: 2px solid #ccc; background: #fff;"
+                             class="d-flex justify-content-center align-items-center position-relative">
+
+                            @if (!string.IsNullOrEmpty(imagePreviewUrl))
+                            {
+                                <img src="@imagePreviewUrl" alt="Profile Preview" style="width: 100%; height: 100%; object-fit: cover;" />
+                            }
+                            else
+                            {
+                                <span class="text-muted small">No Image</span>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- File Input -->
+                    <div class="mb-3 text-start">
+                        <label class="form-label fw-bold small">Profile Picture</label>
+                        <InputFile OnChange="HandleFileSelected" class="@GetInputCss("ProfilePicture")" accept="image/*" />
+                        <small class="text-muted d-block mt-1" style="font-size: 11px;">
+                            Maximum allowed size: <strong>500 KB</strong>
+                        </small>
+                        @if (HasError("ProfilePicture"))
+                        {
+                            <div class="invalid-feedback d-block">@GetError("ProfilePicture")</div>
+                        }
+                    </div>
+
+                    <!-- Auto Generated ID Display -->
+                    <div class="mb-3 text-start">
+                        <label class="form-label fw-bold small">Student ID (Auto Generated)</label>
+                        <InputText class="form-control form-control-sm bg-white" @bind-Value="studentForm.FormattedStdId" readonly />
+                    </div>
+
+                    <!-- Student Name -->
+                    <div class="mb-3 text-start">
+                        <label class="form-label fw-bold small">Student Name <span class="text-danger">*</span></label>
+                        <InputText class="@GetInputCss("StudentName")" @bind-Value="studentForm.StudentName" placeholder="Full Name" />
+                        @if (HasError("StudentName"))
+                        {
+                            <div class="invalid-feedback d-block">@GetError("StudentName")</div>
+                        }
+                    </div>
+
+                    <!-- Father Name -->
+                    <div class="mb-3 text-start">
+                        <label class="form-label fw-bold small">Father Name</label>
+                        <InputText class="@GetInputCss("FatherName")" @bind-Value="studentForm.FatherName" placeholder="Father's Full Name" />
+                    </div>
+                    <div class="mb-3 text-start">
+                        <label class="form-label fw-bold small">Caste / Surname</label>
+                        <InputText class="@GetInputCss("Caste")" @bind-Value="studentForm.Caste" placeholder="e.g. Sheikh" />
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Right Column: Personal & Financial Details -->
+            <div class="col-12 col-lg-8">
+                <div class="row g-3">
+
+                    <!-- Gender & Religion -->
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold small">Gender <span class="text-danger">*</span></label>
+                        <InputSelect class="@GetSelectCss("Gender")" @bind-Value="studentForm.Gender">
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                        </InputSelect>
+                        @if (HasError("Gender"))
+                        {
+                            <div class="invalid-feedback d-block">@GetError("Gender")</div>
+                        }
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold small">Religion</label>
+                        <InputSelect class="form-select form-select-sm" @bind-Value="studentForm.Religion">
+                            <option value="Islam">Muslim</option>
+                            <option value="Christian">Christian</option>
+                            <option value="Hindu">Hindu</option>
+                            <option value="Other">Other</option>
+                        </InputSelect>
+                    </div>
+
+                    <!-- FormB / CNIC & Father CNIC -->
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold small">Form-B / CNIC</label>
+                        <InputText class="@GetInputCss("FormB")" @bind-Value="studentForm.FormB" placeholder="42101-XXXXXXX-X" />
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold small">Father CNIC</label>
+                        <InputText class="@GetInputCss("FatherCNIC")" @bind-Value="studentForm.FatherCNIC" placeholder="42101-XXXXXXX-X" />
+                    </div>
+
+                    <!-- DOB -->
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold small">Date of Birth</label>
+                        <InputDate class="form-control form-control-sm" @bind-Value="studentForm.DOB" />
+                    </div>
+
+                    <!-- Email & Contact -->
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold small">Email</label>
+                        <InputText class="@GetInputCss("Email")" @bind-Value="studentForm.Email" placeholder="student@example.com" />
+                        @if (HasError("Email"))
+                        {
+                            <div class="invalid-feedback d-block">@GetError("Email")</div>
+                        }
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold small">Student Contact</label>
+                        <InputText class="@GetInputCss("Contact")" @bind-Value="studentForm.Contact" maxlength="11" placeholder="03XXXXXXXXX" />
+                    </div>
+
+                    <!-- Father Contact & Profession -->
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold small">Father Contact</label>
+                        <InputText class="@GetInputCss("FatherContact")" @bind-Value="studentForm.FatherContact" maxlength="11" placeholder="03XXXXXXXXX" />
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold small">Profession</label>
+                        <InputText class="@GetInputCss("Profession")" @bind-Value="studentForm.Profession" placeholder="Father's Profession" />
+                    </div>
+
+                    <!-- Address & Status -->
+                    <div class="col-12 col-md-8">
+                        <label class="form-label fw-bold small">Address</label>
+                        <InputText class="form-control form-control-sm" @bind-Value="studentForm.Address" placeholder="Full Address" />
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label fw-bold small">Status</label>
+                        <InputSelect class="form-select form-select-sm" @bind-Value="studentForm.Status">
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                        </InputSelect>
+                    </div>
+
+                    <!-- Enrollment & Fee Section -->
+                    <div class="col-12"><hr class="my-1" /></div>
+
+                    <!-- Course Dropdown -->
+                    <div class="col-12 col-md-4">
+                        <label class="form-label fw-bold small">Course Selection</label>
+                        <InputSelect class="form-select form-select-sm"
+                                     Value="studentForm.CourseId"
+                                     ValueChanged="@((string val) => OnCourseChanged(val))"
+                                     ValueExpression="@(() => studentForm.CourseId)">
+                            <option value="">-- Select Course --</option>
+                            @if (availableCourses != null)
+                            {
+                                @foreach (var course in availableCourses)
+                                {
+                                    <option value="@course.CourseId">@course.CourseName (@course.CourseId)</option>
+                                }
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <!-- Locked Admission Fee -->
+                    <div class="col-12 col-md-2">
+                        <label class="form-label fw-bold small">Admission Fee</label>
+                        <InputNumber class="form-control form-control-sm bg-light" @bind-Value="studentForm.AdmissionFee" readonly />
+                    </div>
+
+                    <!-- Discount with Auto-Calculation -->
+                    <div class="col-12 col-md-2">
+                        <label class="form-label fw-bold small">Discount</label>
+                        <InputNumber class="form-control form-control-sm"
+                                     Value="studentForm.Discount"
+                                     ValueChanged="@((int? val) => OnDiscountChanged(val))"
+                                     ValueExpression="@(() => studentForm.Discount)" />
+                    </div>
+
+                    <!-- Total Amount (Auto-Calculated) -->
+                    <div class="col-12 col-md-2">
+                        <label class="form-label fw-bold small">Total Fee</label>
+                        <InputNumber class="form-control form-control-sm bg-light" @bind-Value="studentForm.TotalAmount" readonly />
+                    </div>
+
+                    <!-- Paid Amount -->
+                    <div class="col-12 col-md-2">
+                        <label class="form-label fw-bold small">Paid Amount</label>
+                        <InputNumber class="form-control form-control-sm" @bind-Value="studentForm.PaidAmount" />
+                    </div>
+
+                </div>
+
+                <div class="d-flex gap-2 mt-3">
+                    <button type="submit" class="btn btn-sm btn-success w-100 fw-bold" disabled="@isSubmitting">
+                        @if (isSubmitting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                            <span>Saving...</span>
+                        }
+                        else
+                        {
+                            <span>Register</span>
+                        }
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary w-100" @onclick="ClearForm">
+                        Clear
+                    </button>
+                </div>
+
+                @if (HasError("System"))
+                {
+                    <div class="alert alert-warning p-2 small mt-3">
+                        <strong>System Note:</strong> @GetError("System")
+                    </div>
+                }
+
+            </div>
+        </div>
+    </EditForm>
+</div>
+
+@code {
+    [SupplyParameterFromForm]
+    private StudentFormDto studentForm { get; set; } = new();
+
+    private ServiceResult<StudentFormDto> result = new();
+    private List<Course>? availableCourses;
+    private bool isSubmitting = false;
+    private string? imagePreviewUrl;
+
+    protected override async Task OnInitializedAsync()
+    {
+        studentForm ??= new();
+
+        if (string.IsNullOrEmpty(studentForm.FormattedStdId))
+        {
+            studentForm.FormattedStdId = await StudentService.GenerateStudentIdAsync();
+        }
+
+        var coursesResult = await CourseService.GetAllCoursesAsync();
+        if (coursesResult.Success)
+        {
+            availableCourses = coursesResult.Data;
+        }
+
+        studentForm.Discount ??= 0;
+    }
+
+    private void OnCourseChanged(string selectedCourseId)
+    {
+        studentForm.CourseId = selectedCourseId;
+        var selectedCourse = availableCourses?.FirstOrDefault(c => c.CourseId == selectedCourseId);
+
+        if (selectedCourse != null)
+        {
+            studentForm.AdmissionFee = (int?)selectedCourse.AdmissionFee;
+        }
+        else
+        {
+            studentForm.AdmissionFee = 0;
+        }
+
+        CalculateTotal();
+    }
+
+    private void OnDiscountChanged(int? newDiscount)
+    {
+        studentForm.Discount = newDiscount ?? 0;
+        CalculateTotal();
+    }
+
+    private void CalculateTotal()
+    {
+        int fee = studentForm.AdmissionFee ?? 0;
+        int discount = studentForm.Discount ?? 0;
+
+        studentForm.TotalAmount = Math.Max(0, fee - discount);
+    }
+
+    private async Task HandleFileSelected(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file != null)
+        {
+            if (file.Size > 500 * 1024)
+            {
+                result.AddError("ProfilePicture", "File size exceeds 500 KB limit.");
+                imagePreviewUrl = null;
+                studentForm.ProfilePicture = null;
+                return;
+            }
+
+            try
+            {
+                if (result.Errors.ContainsKey("ProfilePicture"))
+                {
+                    result.Errors.Remove("ProfilePicture");
+                }
+
+                var resizedFile = await file.RequestImageFileAsync(file.ContentType, 300, 300);
+                using var stream = resizedFile.OpenReadStream(maxAllowedSize: 500 * 1024);
+                using var ms = new MemoryStream();
+                await stream.CopyToAsync(ms);
+
+                imagePreviewUrl = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+                studentForm.ProfilePicture = imagePreviewUrl;
+            }
+            catch (Exception ex)
+            {
+                result.AddError("ProfilePicture", $"Image processing failed: {ex.Message}");
+            }
+
+            StateHasChanged();
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        isSubmitting = true;
+        // Logic for AddStudentAsync
+        isSubmitting = false;
+    }
+
+    private async Task ClearForm()
+    {
+        string nextId = await StudentService.GenerateStudentIdAsync();
+
+        studentForm = new StudentFormDto
+        {
+            FormattedStdId = nextId,
+            Status = "Active",
+            Discount = 0,
+            AdmissionFee = 0,
+            TotalAmount = 0,
+            EntryDate = DateTime.Now,
+            UpdatedDate = DateOnly.FromDateTime(DateTime.Now)
+        };
+
+        imagePreviewUrl = null;
+        result = new ServiceResult<StudentFormDto>();
+        StateHasChanged();
+    }
+
+    private string GetInputCss(string fieldKey) =>
+        HasError(fieldKey) ? "form-control form-control-sm is-invalid" : "form-control form-control-sm";
+
+    private string GetSelectCss(string fieldKey) =>
+        HasError(fieldKey) ? "form-select form-select-sm is-invalid" : "form-select form-select-sm";
+
+    private bool HasError(string fieldKey) =>
+        result.Errors != null && result.Errors.ContainsKey(fieldKey) && result.Errors[fieldKey].Any();
+
+    private string GetError(string fieldKey) =>
+        HasError(fieldKey) ? string.Join(", ", result.Errors[fieldKey]) : string.Empty;
+}

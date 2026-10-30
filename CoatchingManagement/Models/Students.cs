@@ -1,0 +1,37 @@
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace CoatchingManagement.Models
+{
+    public class Student
+    {
+        public int KeyYear { get; set; } 
+        public int KeyMon { get; set; }
+        public int KeyNo { get; set; }
+
+
+        public string StudentName { get; set; } = string.Empty;
+        public string Gender { get; set; } = string.Empty;
+        public string Caste { get; set; } = string.Empty;
+        public string? FormB { get; set; }
+        public DateOnly? DOB { get; set; }
+        public string? Religion { get; set; }
+        public string? Email { get; set; }
+        public string? Contact { get; set; }
+
+        public string Status { get; set; } = "Active";
+        public DateTime? EntryDate { get; set; } = DateTime.Now;
+
+        public string? ProfilePicture { get; set; }
+
+        //Guardians Details
+        public string? FatherName { get; set; }
+        public string? FatherCNIC { get; set; } // String to hold dashes/formatting (e.g., "42101-XXXXXXX-X")
+        
+        public string? FatherContact { get; set; }
+        public string? Address { get; set; }
+        public string? Profession { get; set; }
+        public DateOnly UpdatedDate { get; set; } = DateOnly.FromDateTime(DateTime.Now);
+
+
+    }
+}

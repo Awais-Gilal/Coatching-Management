@@ -23,14 +23,14 @@
                     </div>
                 }
 
-                <EditForm Model="course" OnSubmit="HandleSubmit">
-
+                <EditForm Model="course" OnSubmit="HandleSubmit" FormName="AddCourseForm">
+                    
                     <!-- Course ID Field -->
                     <div class="mb-3">
                         <label class="form-label fw-bold">Course ID</label>
                         <InputText class="@GetInputCss("CourseId")"
                                    @bind-Value="course.CourseId"
-                                   placeholder="e.g. CS-101" />
+                                   placeholder="e.g. CS-101"/>
                         @if (HasError("CourseId"))
                         {
                             <div class="invalid-feedback d-block">
@@ -123,7 +123,8 @@
 </div>
 
 @code {
-    private Course course = new();
+    [SupplyParameterFromForm]
+    private Course course { get; set; } = new();
     private ServiceResult<Course> result = new();
     private bool isSubmitting = false;
 

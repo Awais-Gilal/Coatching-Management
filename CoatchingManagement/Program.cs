@@ -1,5 +1,6 @@
 using CoatchingManagement.Components;
 using CoatchingManagement.Data;
+using CoatchingManagement.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace CoatchingManagement
@@ -16,6 +17,9 @@ namespace CoatchingManagement
             
             builder.Services.AddDbContextFactory<AppDbContext>(opt =>
                 opt.UseSqlServer(builder.Configuration.GetConnectionString("ConStr")));
+            
+            builder.Services.AddScoped<ICourseService, CourseService>();
+            builder.Services.AddScoped<IStudentService, StudentService>();
 
             var app = builder.Build();
 

@@ -26,6 +26,9 @@ namespace CoatchingManagement.Models.Configuration
             
             builder.Property(x => x.AdmissionFee)
                 .IsRequired();
+
+            builder.Property(x => x.AddedAt)
+                .HasDefaultValueSql("CAST(GETDATE() AS DATE)");
         }
     }
 }
