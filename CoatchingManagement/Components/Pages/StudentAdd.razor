@@ -1,8 +1,10 @@
 ﻿@page "/students/add"
+
 @using CoatchingManagement.Models
 @using CoatchingManagement.Models.Dtos
 @using CoatchingManagement.Services
 @using CoatchingManagement.Services.Results
+
 @inject IStudentService StudentService
 @inject ICourseService CourseService
 @inject NavigationManager Navigation
@@ -23,7 +25,7 @@
         <DataAnnotationsValidator />
 
         <div class="row g-4">
-            <!-- Left Column: Image, Primary Info & Action Buttons -->
+            <!-- Left Column: Image & Primary Profile Info -->
             <div class="col-12 col-lg-4">
                 <div class="card border-0 shadow-sm p-3 bg-light text-center">
 
@@ -44,7 +46,7 @@
                     </div>
 
                     <!-- File Input -->
-                    <div class="mb-3 text-start">
+                    <div class="mb-1 text-start">
                         <label class="form-label fw-bold small">Profile Picture</label>
                         <InputFile OnChange="HandleFileSelected" class="@GetInputCss("ProfilePicture")" accept="image/*" />
                         <small class="text-muted d-block mt-1" style="font-size: 11px;">
@@ -57,13 +59,13 @@
                     </div>
 
                     <!-- Auto Generated ID Display -->
-                    <div class="mb-3 text-start">
+                    <div class="mb-1 text-start">
                         <label class="form-label fw-bold small">Student ID (Auto Generated)</label>
                         <InputText class="form-control form-control-sm bg-white" @bind-Value="studentForm.FormattedStdId" readonly />
                     </div>
 
                     <!-- Student Name -->
-                    <div class="mb-3 text-start">
+                    <div class="mb-1 text-start">
                         <label class="form-label fw-bold small">Student Name <span class="text-danger">*</span></label>
                         <InputText class="@GetInputCss("StudentName")" @bind-Value="studentForm.StudentName" placeholder="Full Name" />
                         @if (HasError("StudentName"))
@@ -73,11 +75,13 @@
                     </div>
 
                     <!-- Father Name -->
-                    <div class="mb-3 text-start">
+                    <div class="mb-1 text-start">
                         <label class="form-label fw-bold small">Father Name</label>
                         <InputText class="@GetInputCss("FatherName")" @bind-Value="studentForm.FatherName" placeholder="Father's Full Name" />
                     </div>
-                    <div class="mb-3 text-start">
+
+                    <!-- Caste / Surname -->
+                    <div class="mb-1 text-start">
                         <label class="form-label fw-bold small">Caste / Surname</label>
                         <InputText class="@GetInputCss("Caste")" @bind-Value="studentForm.Caste" placeholder="e.g. Sheikh" />
                     </div>
@@ -87,13 +91,13 @@
 
             <!-- Right Column: Personal & Financial Details -->
             <div class="col-12 col-lg-8">
-                <div class="row g-3">
+                <div class="row gy-1 gx-4">
 
                     <!-- Gender & Religion -->
                     <div class="col-12 col-md-6">
                         <label class="form-label fw-bold small">Gender <span class="text-danger">*</span></label>
                         <InputSelect class="@GetSelectCss("Gender")" @bind-Value="studentForm.Gender">
-                            <option value="Male">Male</option>
+                            <option value="Male" selected>Male</option>
                             <option value="Female">Female</option>
                         </InputSelect>
                         @if (HasError("Gender"))
@@ -111,23 +115,41 @@
                         </InputSelect>
                     </div>
 
-                    <!-- FormB / CNIC & Father CNIC -->
+                    <!-- Form-B / CNIC -->
                     <div class="col-12 col-md-6">
                         <label class="form-label fw-bold small">Form-B / CNIC</label>
-                        <InputText class="@GetInputCss("FormB")" @bind-Value="studentForm.FormB" placeholder="42101-XXXXXXX-X" />
-                    </div>
-                    <div class="col-12 col-md-6">
-                        <label class="form-label fw-bold small">Father CNIC</label>
-                        <InputText class="@GetInputCss("FatherCNIC")" @bind-Value="studentForm.FatherCNIC" placeholder="42101-XXXXXXX-X" />
+                        <input type="text"
+                               class="@GetInputCss("FormB")"
+                               value="@studentForm.FormB"
+                               @oninput="@(e => FormatCnic(e, "FormB"))"
+                               placeholder="42101-XXXXXXX-X"
+                               maxlength="15" />
+                        @if (HasError("FormB"))
+                        {
+                            <div class="invalid-feedback d-block">@GetError("FormB")</div>
+                        }
                     </div>
 
-                    <!-- DOB -->
+                    <!-- Father CNIC -->
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold small">Father CNIC</label>
+                        <input type="text"
+                               class="@GetInputCss("FatherCNIC")"
+                               value="@studentForm.FatherCNIC"
+                               @oninput="@(e => FormatCnic(e, "FatherCNIC"))"
+                               placeholder="42101-XXXXXXX-X"
+                               maxlength="15" />
+                        @if (HasError("FatherCNIC"))
+                        {
+                            <div class="invalid-feedback d-block">@GetError("FatherCNIC")</div>
+                        }
+                    </div>
+
+                    <!-- DOB & Email -->
                     <div class="col-12 col-md-6">
                         <label class="form-label fw-bold small">Date of Birth</label>
                         <InputDate class="form-control form-control-sm" @bind-Value="studentForm.DOB" />
                     </div>
-
-                    <!-- Email & Contact -->
                     <div class="col-12 col-md-6">
                         <label class="form-label fw-bold small">Email</label>
                         <InputText class="@GetInputCss("Email")" @bind-Value="studentForm.Email" placeholder="student@example.com" />
@@ -136,27 +158,23 @@
                             <div class="invalid-feedback d-block">@GetError("Email")</div>
                         }
                     </div>
+
+                    <!-- Student Contact & Father Contact -->
                     <div class="col-12 col-md-6">
                         <label class="form-label fw-bold small">Student Contact</label>
                         <InputText class="@GetInputCss("Contact")" @bind-Value="studentForm.Contact" maxlength="11" placeholder="03XXXXXXXXX" />
                     </div>
-
-                    <!-- Father Contact & Profession -->
                     <div class="col-12 col-md-6">
                         <label class="form-label fw-bold small">Father Contact</label>
                         <InputText class="@GetInputCss("FatherContact")" @bind-Value="studentForm.FatherContact" maxlength="11" placeholder="03XXXXXXXXX" />
                     </div>
+
+                    <!-- Profession & Status -->
                     <div class="col-12 col-md-6">
                         <label class="form-label fw-bold small">Profession</label>
                         <InputText class="@GetInputCss("Profession")" @bind-Value="studentForm.Profession" placeholder="Father's Profession" />
                     </div>
-
-                    <!-- Address & Status -->
-                    <div class="col-12 col-md-8">
-                        <label class="form-label fw-bold small">Address</label>
-                        <InputText class="form-control form-control-sm" @bind-Value="studentForm.Address" placeholder="Full Address" />
-                    </div>
-                    <div class="col-12 col-md-4">
+                    <div class="col-12 col-md-6">
                         <label class="form-label fw-bold small">Status</label>
                         <InputSelect class="form-select form-select-sm" @bind-Value="studentForm.Status">
                             <option value="Active">Active</option>
@@ -164,10 +182,16 @@
                         </InputSelect>
                     </div>
 
+                    <!-- Full Width Address -->
+                    <div class="col-12">
+                        <label class="form-label fw-bold small">Address</label>
+                        <InputText class="form-control form-control-sm" @bind-Value="studentForm.Address" placeholder="Full Address" />
+                    </div>
+
                     <!-- Enrollment & Fee Section -->
                     <div class="col-12"><hr class="my-1" /></div>
 
-                    <!-- Course Dropdown -->
+                    <!-- Course Dropdown (Only Active Courses) -->
                     <div class="col-12 col-md-4">
                         <label class="form-label fw-bold small">Course Selection</label>
                         <InputSelect class="form-select form-select-sm"
@@ -185,13 +209,13 @@
                         </InputSelect>
                     </div>
 
-                    <!-- Locked Admission Fee -->
+                    <!-- Locked Admission Fee Field -->
                     <div class="col-12 col-md-2">
                         <label class="form-label fw-bold small">Admission Fee</label>
-                        <InputNumber class="form-control form-control-sm bg-light" @bind-Value="studentForm.AdmissionFee" readonly />
+                        <InputNumber class="form-control form-control-sm bg-light fw-bold" @bind-Value="studentForm.AdmissionFee" readonly />
                     </div>
 
-                    <!-- Discount with Auto-Calculation -->
+                    <!-- Discount -->
                     <div class="col-12 col-md-2">
                         <label class="form-label fw-bold small">Discount</label>
                         <InputNumber class="form-control form-control-sm"
@@ -203,7 +227,7 @@
                     <!-- Total Amount (Auto-Calculated) -->
                     <div class="col-12 col-md-2">
                         <label class="form-label fw-bold small">Total Fee</label>
-                        <InputNumber class="form-control form-control-sm bg-light" @bind-Value="studentForm.TotalAmount" readonly />
+                        <InputNumber class="form-control form-control-sm bg-light fw-bold" @bind-Value="studentForm.TotalAmount" readonly />
                     </div>
 
                     <!-- Paid Amount -->
@@ -212,23 +236,26 @@
                         <InputNumber class="form-control form-control-sm" @bind-Value="studentForm.PaidAmount" />
                     </div>
 
-                </div>
+                    <!-- Action Buttons -->
+                    <div class="col-12 col-md-6 mt-3">
+                        <button type="submit" class="btn btn-sm btn-success w-100 fw-bold" disabled="@isSubmitting">
+                            @if (isSubmitting)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1"></span>
+                                <span>Saving...</span>
+                            }
+                            else
+                            {
+                                <span>Register</span>
+                            }
+                        </button>
+                    </div>
+                    <div class="col-12 col-md-6 mt-3">
+                        <button type="button" class="btn btn-sm btn-outline-secondary w-100 fw-bold" @onclick="ClearForm">
+                            Clear
+                        </button>
+                    </div>
 
-                <div class="d-flex gap-2 mt-3">
-                    <button type="submit" class="btn btn-sm btn-success w-100 fw-bold" disabled="@isSubmitting">
-                        @if (isSubmitting)
-                        {
-                            <span class="spinner-border spinner-border-sm me-1"></span>
-                            <span>Saving...</span>
-                        }
-                        else
-                        {
-                            <span>Register</span>
-                        }
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary w-100" @onclick="ClearForm">
-                        Clear
-                    </button>
                 </div>
 
                 @if (HasError("System"))
@@ -261,10 +288,13 @@
             studentForm.FormattedStdId = await StudentService.GenerateStudentIdAsync();
         }
 
+        // Fetch courses and filter ONLY Active courses
         var coursesResult = await CourseService.GetAllCoursesAsync();
-        if (coursesResult.Success)
+        if (coursesResult.Success && coursesResult.Data != null)
         {
-            availableCourses = coursesResult.Data;
+            availableCourses = coursesResult.Data
+                .Where(c => c.Status == "Active")
+                .ToList();
         }
 
         studentForm.Discount ??= 0;
@@ -341,7 +371,9 @@
     private async Task HandleSubmit()
     {
         isSubmitting = true;
-        // Logic for AddStudentAsync
+
+        // Will call StudentService.AddStudentAsync(studentForm)
+
         isSubmitting = false;
     }
 
@@ -364,6 +396,42 @@
         result = new ServiceResult<StudentFormDto>();
         StateHasChanged();
     }
+
+    private void FormatCnic(ChangeEventArgs e, string fieldName)
+    {
+        string input = e.Value?.ToString() ?? string.Empty;
+
+        // 1. Sirf Digits Filter (Hyphens aur baaki characters remove)
+        string numbersOnly = new string(input.Where(char.IsDigit).ToArray());
+
+        // 2. Maximum 13 Digits restrict
+        if (numbersOnly.Length > 13)
+        {
+            numbersOnly = numbersOnly.Substring(0, 13);
+        }
+
+        // 3. XXXXX-XXXXXXX-X Format apply karna
+        string formatted = numbersOnly;
+        if (numbersOnly.Length > 5 && numbersOnly.Length <= 12)
+        {
+            formatted = $"{numbersOnly.Substring(0, 5)}-{numbersOnly.Substring(5)}";
+        }
+        else if (numbersOnly.Length > 12)
+        {
+            formatted = $"{numbersOnly.Substring(0, 5)}-{numbersOnly.Substring(5, 7)}-{numbersOnly.Substring(12)}";
+        }
+
+        // 4. Relevant DTO Field Assign karna
+        if (fieldName == "FormB")
+        {
+            studentForm.FormB = formatted;
+        }
+        else if (fieldName == "FatherCNIC")
+        {
+            studentForm.FatherCNIC = formatted;
+        }
+    }
+
 
     private string GetInputCss(string fieldKey) =>
         HasError(fieldKey) ? "form-control form-control-sm is-invalid" : "form-control form-control-sm";

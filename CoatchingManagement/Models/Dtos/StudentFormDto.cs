@@ -8,7 +8,7 @@ namespace CoatchingManagement.Models.Dtos
         public string FormattedStdId { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Student Name is required.")]
-        [StringLength(50, ErrorMessage = "Student Name cannot exceed 100 characters.")]
+        [StringLength(50, ErrorMessage = "Student Name can not exceed 50 characters.")]
         public string StudentName { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Please select a gender.")]
@@ -56,7 +56,7 @@ namespace CoatchingManagement.Models.Dtos
         [StringLength(50)]
         public string? Profession { get; set; }
 
-        public DateOnly UpdatedDate { get; set; } = DateOnly.FromDateTime(DateTime.Now);
+        public DateOnly UpdatedDate { get; set; }
         
         
         // Other Enollment Data 

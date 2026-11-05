@@ -15,7 +15,6 @@ namespace CoatchingManagement.Services
         {
             _factory = factory;
         }
-
         // Prepare New Student Form (Auto ID Generation: "STU-2026-0000")
         public async Task<string> GenerateStudentIdAsync()
         {
@@ -31,6 +30,10 @@ namespace CoatchingManagement.Services
             int nextSeq = maxSeq + 1;
 
             return StudentIdHelper.FormatStudentId(currentYear, currentMonth, nextSeq);
+        }
+        public Task<ServiceResult<StudentFormDto>> AddNewStudentAsync()
+        {
+            throw new NotImplementedException();
         }
     }
 }

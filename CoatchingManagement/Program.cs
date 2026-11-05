@@ -1,5 +1,6 @@
 using CoatchingManagement.Components;
 using CoatchingManagement.Data;
+using CoatchingManagement.Models;
 using CoatchingManagement.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,7 +23,8 @@ namespace CoatchingManagement
             builder.Services.AddScoped<IStudentService, StudentService>();
 
             var app = builder.Build();
-
+            var InstituteDetails = builder.Configuration.GetSection("InstituteDetails").Get<InstituteDetails>();
+            
             // Configure the HTTP request pipeline.
             if (!app.Environment.IsDevelopment())
             {
