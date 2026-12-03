@@ -1,0 +1,546 @@
+﻿@page "/courses"
+@attribute [Authorize(Roles = "Admin")]
+@using Microsoft.AspNetCore.Components.Sections
+@using CoatchingManagement.Models
+@using CoatchingManagement.Services
+@using CoatchingManagement.Services.Results
+@inject ICourseService CourseService
+@implements IDisposable
+
+<PageTitle>Courses Directory</PageTitle>
+
+<SectionContent SectionName="TopBarLeft">
+    <h5 class="mb-0 fw-bold">Courses Directory</h5>
+</SectionContent>
+
+<div class="container-fluid py-2">
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show py-2" role="alert">
+            <strong>Error:</strong> @errorMessage
+            <button type="button" class="btn-close" @onclick="() => errorMessage = string.Empty"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show py-2" role="alert">
+            <strong>Success:</strong> @successMessage
+            <button type="button" class="btn-close" @onclick="() => successMessage = string.Empty"></button>
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="d-flex justify-content-center my-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading courses...</span>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- 3 KPI Boxes: Total, Active, Inactive -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm bg-light">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <p class="text-muted small mb-1">Total Courses</p>
+                                <h3 class="mb-0 fw-bold">@TotalCoursesCount</h3>
+                            </div>
+                            <div style="font-size: 2rem;">📚</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm bg-light">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <p class="text-muted small mb-1">Active Courses</p>
+                                <h3 class="mb-0 fw-bold text-success">@ActiveCoursesCount</h3>
+                            </div>
+                            <div style="font-size: 2rem;">✅</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm bg-light">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <p class="text-muted small mb-1">Inactive Courses</p>
+                                <h3 class="mb-0 fw-bold text-danger">@InactiveCoursesCount</h3>
+                            </div>
+                            <div style="font-size: 2rem;">⛔</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filters + Search + Add New Course Button -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <div class="btn-group" role="group">
+                    <button type="button"
+                            class="btn @(statusFilter == "All" ? "btn-primary" : "btn-outline-primary") fw-semibold"
+                            @onclick='() => statusFilter = "All"'>
+                        All (@TotalCoursesCount)
+                    </button>
+                    <button type="button"
+                            class="btn @(statusFilter == "Active" ? "btn-primary" : "btn-outline-primary") fw-semibold"
+                            @onclick='() => statusFilter = "Active"'>
+                        Active (@ActiveCoursesCount)
+                    </button>
+                    <button type="button"
+                            class="btn @(statusFilter == "Inactive" ? "btn-primary" : "btn-outline-primary") fw-semibold"
+                            @onclick='() => statusFilter = "Inactive"'>
+                        Inactive (@InactiveCoursesCount)
+                    </button>
+                </div>
+
+                <input type="text"
+                       class="form-control"
+                       style="min-width: 240px;"
+                       autocomplete="off"
+                       placeholder="Search by ID or course name..."
+                       @bind="searchQuery"
+                       @bind:event="oninput" />
+            </div>
+
+            <button type="button" class="btn btn-primary fw-bold" @onclick="OpenAddCourseModal">
+                + Add New Course
+            </button>
+        </div>
+
+        <!-- Courses Grid -->
+        @if (!FilteredCourses.Any())
+        {
+            <div class="alert alert-info text-center p-4">
+                <h6 class="fw-bold mb-1">No Courses Found</h6>
+                <p class="mb-3 small">
+                    @(courses == null || !courses.Any()
+                        ? "Start by adding your first course to the system."
+                        : "No courses match your current filter.")
+                </p>
+                @if (courses == null || !courses.Any())
+                {
+                    <button type="button" class="btn btn-sm btn-primary fw-semibold" @onclick="OpenAddCourseModal">
+                        + Add Course Now
+                    </button>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+                @foreach (var c in FilteredCourses)
+                {
+                    <div class="col">
+                        <div class="card h-100 shadow-sm border-0 bg-light">
+                            <div class="card-body d-flex flex-column">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge bg-dark font-monospace fs-6">@c.CourseId</span>
+                                    <span class="badge @(c.Status == "Active" ? "bg-success" : "bg-danger")">
+                                        @c.Status
+                                    </span>
+                                </div>
+
+                                <h5 class="card-title fw-bold text-dark mb-3">@c.CourseName</h5>
+
+                                <div class="mt-auto pt-2 border-top">
+                                    <div class="d-flex justify-content-between text-muted small mb-1">
+                                        <span>Monthly Fee:</span>
+                                        <strong class="text-dark">PKR @c.MonthlyFee?.ToString("N0")</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between text-muted small mb-1">
+                                        <span>Admission Fee:</span>
+                                        <strong class="text-dark">PKR @c.AdmissionFee?.ToString("N0")</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between text-muted small">
+                                        <span>Added On:</span>
+                                        <span>@c.AddedAt.ToString("dd MMM yyyy")</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card-footer bg-transparent border-0 pt-0 pb-3">
+                                <div class="d-flex gap-2">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary w-50 fw-bold"
+                                            @onclick="() => OpenEditCourseModal(c)">
+                                        Edit
+                                    </button>
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-danger w-50 fw-bold"
+                                            @onclick="() => OpenDeleteModal(c)">
+                                        Delete
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    }
+</div>
+
+<!-- Add / Edit Course Modal -->
+@if (showCourseModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="z-index: 1055; background-color: rgba(0,0,0,0.5);" role="dialog">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title fw-bold">@(isEditingCourse ? "Edit Course" : "Add New Course")</h5>
+                    <button type="button" class="btn-close" @onclick="CloseCourseModal" disabled="@isSubmitting"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrEmpty(modalResult.Message) && !modalResult.Success)
+                    {
+                        <div class="alert alert-danger py-2 small mb-3">
+                            <strong>Operation Failed:</strong> @modalResult.Message
+                        </div>
+                    }
+
+                    @if (HasError("System"))
+                    {
+                        <div class="alert alert-warning py-2 small mb-3">
+                            <strong>System Error:</strong> @GetError("System")
+                        </div>
+                    }
+
+                    <div class="row g-3">
+                        <!-- Course ID -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1">Course ID</label>
+                            <input type="text"
+                                   class="@GetInputCss("CourseId") @(isEditingCourse ? "bg-light" : "")"
+                                   autocomplete="off"
+                                   @bind="courseForm.CourseId"
+                                   disabled="@isEditingCourse"
+                                   readonly="@isEditingCourse"
+                                   placeholder="e.g. CS-101" />
+                            @if (isEditingCourse)
+                            {
+                                <small class="text-muted">Course ID cannot be changed.</small>
+                            }
+                            @if (HasError("CourseId"))
+                            {
+                                <div class="invalid-feedback d-block">@GetError("CourseId")</div>
+                            }
+                        </div>
+
+                        <!-- Course Name -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1">Course Name</label>
+                            <input type="text"
+                                   class="@GetInputCss("CourseName")"
+                                   autocomplete="off"
+                                   maxlength="100"
+                                   @bind="courseForm.CourseName"
+                                   placeholder="e.g. Web Development" />
+                            @if (HasError("CourseName"))
+                            {
+                                <div class="invalid-feedback d-block">@GetError("CourseName")</div>
+                            }
+                        </div>
+
+                        <!-- Monthly Fee -->
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small mb-1">Monthly Fee (PKR)</label>
+                            <input type="number"
+                                   class="@GetInputCss("MonthlyFee")"
+                                   autocomplete="off"
+                                   min="0"
+                                   @bind="courseForm.MonthlyFee"
+                                   placeholder="0" />
+                            @if (HasError("MonthlyFee"))
+                            {
+                                <div class="invalid-feedback d-block">@GetError("MonthlyFee")</div>
+                            }
+                        </div>
+
+                        <!-- Admission Fee -->
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small mb-1">Admission Fee (PKR)</label>
+                            <input type="number"
+                                   class="@GetInputCss("AdmissionFee")"
+                                   autocomplete="off"
+                                   min="0"
+                                   @bind="courseForm.AdmissionFee"
+                                   placeholder="0" />
+                            @if (HasError("AdmissionFee"))
+                            {
+                                <div class="invalid-feedback d-block">@GetError("AdmissionFee")</div>
+                            }
+                        </div>
+
+                        <!-- Status -->
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small mb-1">Status</label>
+                            <select class="form-select" autocomplete="off" @bind="courseForm.Status">
+                                <option value="Active">Active</option>
+                                <option value="Inactive">Inactive</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseCourseModal" disabled="@isSubmitting">Cancel</button>
+                    <button type="button" class="btn btn-primary fw-bold px-4" @onclick="SaveCourse" disabled="@isSubmitting">
+                        @if (isSubmitting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                            <span>@(isEditingCourse ? "Updating..." : "Saving...")</span>
+                        }
+                        else
+                        {
+                            <span>@(isEditingCourse ? "Update Course" : "Save Course")</span>
+                        }
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Delete Confirmation Modal -->
+@if (showDeleteModal && courseToDelete != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="z-index: 1055; background-color: rgba(0,0,0,0.5);" role="dialog">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title fw-bold">Confirm Delete</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CloseDeleteModal" disabled="@isDeleting"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-1">Are you sure you want to delete course <strong>@courseToDelete.CourseName</strong> (<code>@courseToDelete.CourseId</code>)?</p>
+                    <small class="text-danger">This action cannot be undone.</small>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseDeleteModal" disabled="@isDeleting">Cancel</button>
+                    <button type="button" class="btn btn-danger fw-bold" @onclick="DeleteCourse" disabled="@isDeleting">
+                        @if (isDeleting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                            <span>Deleting...</span>
+                        }
+                        else
+                        {
+                            <span>Delete Course</span>
+                        }
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Course>? courses;
+    private bool isLoading = true;
+
+    private string errorMessage = string.Empty;
+    private string successMessage = string.Empty;
+    private CancellationTokenSource? alertCts;
+
+    private string statusFilter = "All";
+    private string searchQuery = string.Empty;
+
+    // Add / Edit Modal State
+    private bool showCourseModal = false;
+    private bool isEditingCourse = false;
+    private Course courseForm = new() { Status = "Active" };
+    private ServiceResult<Course> modalResult = new();
+    private bool isSubmitting = false;
+
+    // Delete Modal State
+    private Course? courseToDelete;
+    private bool showDeleteModal = false;
+    private bool isDeleting = false;
+
+    private int TotalCoursesCount => courses?.Count ?? 0;
+    private int ActiveCoursesCount => courses?.Count(c => string.Equals(c.Status, "Active", StringComparison.OrdinalIgnoreCase)) ?? 0;
+    private int InactiveCoursesCount => courses?.Count(c => string.Equals(c.Status, "Inactive", StringComparison.OrdinalIgnoreCase)) ?? 0;
+
+    private IEnumerable<Course> FilteredCourses => (courses ?? Enumerable.Empty<Course>()).Where(c =>
+        (statusFilter == "All" || string.Equals(c.Status, statusFilter, StringComparison.OrdinalIgnoreCase)) &&
+        (string.IsNullOrWhiteSpace(searchQuery) ||
+         c.CourseId.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+         c.CourseName.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCourses();
+    }
+
+    private async Task LoadCourses()
+    {
+        isLoading = true;
+        var fetchResult = await CourseService.GetAllCoursesAsync();
+
+        if (fetchResult.Success)
+        {
+            courses = fetchResult.Data ?? new List<Course>();
+        }
+        else
+        {
+            await ShowAlert(fetchResult.Message ?? "Failed to load courses.", false);
+        }
+
+        isLoading = false;
+    }
+
+    private void OpenAddCourseModal()
+    {
+        isEditingCourse = false;
+        courseForm = new Course { Status = "Active" };
+        modalResult = new();
+        showCourseModal = true;
+    }
+
+    private void OpenEditCourseModal(Course existing)
+    {
+        isEditingCourse = true;
+        courseForm = new Course
+        {
+            CourseId = existing.CourseId,
+            CourseName = existing.CourseName,
+            MonthlyFee = existing.MonthlyFee,
+            AdmissionFee = existing.AdmissionFee,
+            Status = existing.Status,
+            AddedAt = existing.AddedAt
+        };
+        modalResult = new();
+        showCourseModal = true;
+    }
+
+    private void CloseCourseModal()
+    {
+        showCourseModal = false;
+        modalResult = new();
+    }
+
+    private async Task SaveCourse()
+    {
+        isSubmitting = true;
+
+        if (isEditingCourse)
+        {
+            modalResult = await CourseService.UpdateCourseAsync(courseForm);
+            if (modalResult.Success)
+            {
+                var updatedName = courseForm.CourseName;
+                CloseCourseModal();
+                await LoadCourses();
+                await ShowAlert($"Course '{updatedName}' updated successfully.", true);
+            }
+        }
+        else
+        {
+            modalResult = await CourseService.AddCourseAsync(courseForm);
+            if (modalResult.Success)
+            {
+                var addedName = courseForm.CourseName;
+                CloseCourseModal();
+                await LoadCourses();
+                await ShowAlert($"Course '{addedName}' added successfully.", true);
+            }
+        }
+
+        isSubmitting = false;
+    }
+
+    private void OpenDeleteModal(Course course)
+    {
+        courseToDelete = course;
+        showDeleteModal = true;
+    }
+
+    private void CloseDeleteModal()
+    {
+        showDeleteModal = false;
+        courseToDelete = null;
+    }
+
+    private async Task DeleteCourse()
+    {
+        if (courseToDelete == null) return;
+
+        isDeleting = true;
+        var deletedName = courseToDelete.CourseName;
+
+        var deleteResult = await CourseService.DeleteCourseAsync(courseToDelete.CourseId);
+        if (deleteResult.Success)
+        {
+            CloseDeleteModal();
+            await LoadCourses();
+            await ShowAlert($"Course '{deletedName}' deleted successfully.", true);
+        }
+        else
+        {
+            CloseDeleteModal();
+            await ShowAlert(deleteResult.Message ?? "Failed to delete the course.", false);
+        }
+
+        isDeleting = false;
+    }
+
+    private string GetInputCss(string fieldKey) =>
+        HasError(fieldKey) ? "form-control is-invalid" : "form-control";
+
+    private bool HasError(string fieldKey) =>
+        modalResult.Errors != null && modalResult.Errors.ContainsKey(fieldKey) && modalResult.Errors[fieldKey].Any();
+
+    private string GetError(string fieldKey) =>
+        HasError(fieldKey) ? string.Join(", ", modalResult.Errors[fieldKey]) : string.Empty;
+
+    private async Task ShowAlert(string message, bool isSuccess)
+    {
+        alertCts?.Cancel();
+        alertCts?.Dispose();
+        alertCts = new CancellationTokenSource();
+        var token = alertCts.Token;
+
+        if (isSuccess)
+        {
+            successMessage = message;
+            errorMessage = string.Empty;
+        }
+        else
+        {
+            errorMessage = message;
+            successMessage = string.Empty;
+        }
+
+        StateHasChanged();
+
+        try
+        {
+            await Task.Delay(5000, token);
+            if (!token.IsCancellationRequested)
+            {
+                if (isSuccess) successMessage = string.Empty;
+                else errorMessage = string.Empty;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        alertCts?.Cancel();
+        alertCts?.Dispose();
+    }
+}

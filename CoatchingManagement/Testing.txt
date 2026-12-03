@@ -6,13 +6,11 @@ verify profile									: Passed
 verify update profile-email-pass-username		: Passed
 verify forget password using sercurity question : Passed
 
-courses page, no of all coruses- no of active courses - no of inactive ourses,
-add new ocurse,
-form of add new ocurse
-list of courses
-update-delete course
-
-
+courses page,									: Passed
+add new ocurse,									: Passed
+form of add new ocurse							: Passed
+list of courses									: Passed
+update-delete course							: Passed	
 
 Student page
 add new student
@@ -20,3 +18,5 @@ student form
 student picture auto render on box
 student picture saving on the backend
 student list update/delete/view
+
+fee form
