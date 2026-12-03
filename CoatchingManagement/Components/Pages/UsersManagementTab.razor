@@ -1,0 +1,849 @@
+﻿@using System.ComponentModel.DataAnnotations
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Identity.EntityFrameworkCore
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.Options
+@using CoatchingManagement.Data
+@using CoatchingManagement.Identity
+@using CoatchingManagement.Services
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject IImageService ImageService
+@inject IOptions<IdentityOptions> IdentityOptionsAccessor
+@inject IPasswordHasher<ApplicationUser> PasswordHasher
+@inject IEnumerable<IUserValidator<ApplicationUser>> UserValidators
+@inject IEnumerable<IPasswordValidator<ApplicationUser>> PasswordValidators
+@inject ILookupNormalizer KeyNormalizer
+@inject IdentityErrorDescriber Errors
+@inject IServiceProvider Services
+@inject ILogger<UserManager<ApplicationUser>> Logger
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@implements IDisposable
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <strong>Error:</strong> @errorMessage
+        <button type="button" class="btn-close" @onclick="() => errorMessage = string.Empty"></button>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(successMessage))
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <strong>Success:</strong> @successMessage
+        <button type="button" class="btn-close" @onclick="() => successMessage = string.Empty"></button>
+    </div>
+}
+
+@if (isLoading)
+{
+    <div class="d-flex justify-content-center my-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading users...</span>
+        </div>
+    </div>
+}
+else
+{
+    <!-- 3 KPI Boxes -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm bg-light">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted small mb-1">Total Registered Users</p>
+                            <h3 class="mb-0 fw-bold">@allUsers.Count</h3>
+                        </div>
+                        <div style="font-size: 2rem;">👥</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm bg-light">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted small mb-1">Registered Admins</p>
+                            <h3 class="mb-0 fw-bold">@adminsCount</h3>
+                        </div>
+                        <div style="font-size: 2rem;">⚙️</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm bg-light">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted small mb-1">Registered Employees</p>
+                            <h3 class="mb-0 fw-bold">@employeesCount</h3>
+                        </div>
+                        <div style="font-size: 2rem;">💼</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters + New Entry Button -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="btn-group" role="group">
+                <button type="button"
+                        class="btn @(roleFilter == "All" ? "btn-primary" : "btn-outline-primary") fw-semibold"
+                        @onclick='() => roleFilter = "All"'>
+                    All (@allUsers.Count)
+                </button>
+                <button type="button"
+                        class="btn @(roleFilter == "Admin" ? "btn-primary" : "btn-outline-primary") fw-semibold"
+                        @onclick='() => roleFilter = "Admin"'>
+                    Admins (@adminsCount)
+                </button>
+                <button type="button"
+                        class="btn @(roleFilter == "Employee" ? "btn-primary" : "btn-outline-primary") fw-semibold"
+                        @onclick='() => roleFilter = "Employee"'>
+                    Employees (@employeesCount)
+                </button>
+            </div>
+
+            <input type="text"
+                   class="form-control"
+                   style="min-width: 240px;"
+                   autocomplete="off"
+                   placeholder="Search by name or email..."
+                   @bind="searchQuery"
+                   @bind:event="oninput" />
+        </div>
+
+        <button type="button" class="btn btn-primary fw-bold" @onclick="OpenAddUserModal">
+            + New Entry
+        </button>
+    </div>
+
+    <!-- Users Table -->
+    @if (!FilteredUsers.Any())
+    {
+        <div class="alert alert-info text-center p-4">
+            <h6 class="fw-bold mb-1">No users found</h6>
+            <p class="mb-0 small">No registered users match your current filter.</p>
+        </div>
+    }
+    else
+    {
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Entry Date</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in FilteredUsers)
+                        {
+                            var isCurrentUser = item.User.Id == currentUserId;
+                            var isLastAdmin = item.Role == "Admin" && adminsCount <= 1;
+                            var shownName = !string.IsNullOrWhiteSpace(item.User.DisplayName)
+                                ? item.User.DisplayName
+                                : (!string.IsNullOrWhiteSpace(item.User.FirstName) ? item.User.FirstName : item.User.UserName);
+
+                            <tr>
+                                <td class="fw-semibold">
+                                    @shownName
+                                    @if (isCurrentUser)
+                                    {
+                                        <span class="badge bg-secondary ms-1">You</span>
+                                    }
+                                </td>
+                                <td>@item.User.Email</td>
+                                <td>
+                                    <span class="badge @(item.Role == "Admin" ? "bg-danger" : "bg-success")">
+                                        @item.Role
+                                    </span>
+                                </td>
+                                <td>@item.User.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-secondary me-1"
+                                            @onclick="() => OpenViewModal(item)">
+                                        View
+                                    </button>
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary me-1"
+                                            @onclick="() => OpenEditUserModal(item)">
+                                        Edit
+                                    </button>
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-danger"
+                                            disabled="@(isCurrentUser || isLastAdmin)"
+                                            title="@(isCurrentUser ? "You cannot delete your own account" : isLastAdmin ? "At least one Admin must remain" : "Delete user")"
+                                            @onclick="() => OpenDeleteModal(item)">
+                                        Delete
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+<!-- View User Details Modal -->
+@if (userToView is not null)
+{
+    var viewName = !string.IsNullOrWhiteSpace(userToView.User.DisplayName)
+        ? userToView.User.DisplayName
+        : (!string.IsNullOrWhiteSpace(userToView.User.FirstName) ? userToView.User.FirstName : userToView.User.UserName);
+
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title fw-bold">User Details</h5>
+                    <button type="button" class="btn-close" @onclick="() => userToView = null"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <small class="text-muted d-block">Full Name</small>
+                        <strong>@viewName</strong>
+                    </div>
+                    <div class="mb-2">
+                        <small class="text-muted d-block">Email</small>
+                        <span>@userToView.User.Email</span>
+                    </div>
+                    <div class="mb-2">
+                        <small class="text-muted d-block">Role</small>
+                        <span class="badge @(userToView.Role == "Admin" ? "bg-danger" : "bg-success")">@userToView.Role</span>
+                    </div>
+                    <div class="mb-2">
+                        <small class="text-muted d-block">Entry Date</small>
+                        <span>@userToView.User.CreatedAt.ToLocalTime().ToString("dd MMM yyyy hh:mm tt")</span>
+                    </div>
+                    @if (userToView.Role == "Admin")
+                    {
+                        <div class="mb-2">
+                            <small class="text-muted d-block">Application Password (Email SMTP)</small>
+                            <span class="font-monospace">@(string.IsNullOrWhiteSpace(userToView.User.AppPassword) ? "Not set" : userToView.User.AppPassword)</span>
+                        </div>
+                    }
+                    <hr />
+                    <div class="mb-2">
+                        <small class="text-muted d-block">Security Question</small>
+                        <span>@(string.IsNullOrWhiteSpace(userToView.User.SecurityQuestion) ? "Not set" : userToView.User.SecurityQuestion)</span>
+                    </div>
+                    <div>
+                        <small class="text-muted d-block">Security Answer</small>
+                        @if (!string.IsNullOrWhiteSpace(userToView.User.SecurityAnswer))
+                        {
+                            <span class="fw-semibold">@userToView.User.SecurityAnswer</span>
+                        }
+                        else if (!string.IsNullOrWhiteSpace(userToView.User.SecurityAnswerHash))
+                        {
+                            <span class="text-muted fst-italic">Set (Stored as encrypted hash)</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">Not set</span>
+                        }
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-primary" @onclick="() => { var u = userToView; userToView = null; OpenEditUserModal(u!); }">Edit User</button>
+                    <button type="button" class="btn btn-secondary" @onclick="() => userToView = null">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Add / Edit User Modal -->
+@if (showUserModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-bottom">
+                    <h5 class="modal-title fw-bold">@(isEditingUser ? "Edit User" : "Add New User")</h5>
+                    <button type="button" class="btn-close" @onclick="CloseUserModal"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrEmpty(modalErrorMessage))
+                    {
+                        <div class="alert alert-danger py-2 small">@modalErrorMessage</div>
+                    }
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Full Name</label>
+                            <input type="text" class="form-control" autocomplete="off" @bind="formModel.DisplayName" placeholder="Enter full name" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Email</label>
+                            <input type="email" class="form-control" autocomplete="off" @bind="formModel.Email" placeholder="user@example.com" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">@(isEditingUser ? "New Password (Optional)" : "Password")</label>
+                            <div class="input-group">
+                                <input type="@(showModalPassword ? "text" : "password")" autocomplete="new-password" class="form-control" @bind="formModel.Password" placeholder="@(isEditingUser ? "Leave blank to keep current" : "Minimum 10 characters")" />
+                                <button type="button" class="btn btn-outline-secondary" @onclick="() => showModalPassword = !showModalPassword">
+                                    @(showModalPassword ? "Hide" : "Show")
+                                </button>
+                            </div>
+                            <small class="text-muted">Minimum 10 characters</small>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Role</label>
+                            <select class="form-select" @bind="formModel.Role" autocomplete="off">
+                                <option value="Employee">Employee</option>
+                                <option value="Admin">Admin</option>
+                            </select>
+                        </div>
+
+                        @if (formModel.Role == "Admin")
+                        {
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Application Password <span class="badge bg-warning text-dark ms-1">For Sending Emails</span></label>
+                                <div class="input-group">
+                                    <input type="@(showModalAppPassword ? "text" : "password")" autocomplete="new-password" class="form-control" @bind="formModel.AppPassword" placeholder="Enter email SMTP application password" />
+                                    <button type="button" class="btn btn-outline-secondary" @onclick="() => showModalAppPassword = !showModalAppPassword">
+                                        @(showModalAppPassword ? "Hide" : "Show")
+                                    </button>
+                                </div>
+                            </div>
+                        }
+
+                        <div class="col-12">
+                            <hr class="my-1" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Security Question</label>
+                            <select class="form-select" @bind="formModel.SecurityQuestion" autocomplete="off">
+                                <option value="">Select a security question...</option>
+                                @foreach (var question in SecurityQuestions.All)
+                                {
+                                    <option value="@question">@question</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Security Answer</label>
+                            <input type="text" class="form-control" autocomplete="off" @bind="formModel.SecurityAnswer" placeholder="Enter security answer" />
+                            @if (isEditingUser && string.IsNullOrWhiteSpace(formModel.SecurityAnswer) && formModel.HasExistingHash)
+                            {
+                                <small class="text-muted">Currently stored as hash. Enter new text to overwrite.</small>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseUserModal">Cancel</button>
+                    <button type="button" class="btn btn-primary fw-bold" @onclick="SaveUser" disabled="@savingUser">
+                        @if (savingUser)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                            <span>Saving...</span>
+                        }
+                        else
+                        {
+                            <span>@(isEditingUser ? "Update User" : "Create User")</span>
+                        }
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Delete Confirmation Modal -->
+@if (userToDelete is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title fw-bold">Confirm Delete</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CloseDeleteModal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-1">Are you sure you want to delete <strong>@userToDelete.User.Email</strong>?</p>
+                    <p class="text-danger small mb-0">This action cannot be undone.</p>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseDeleteModal">Cancel</button>
+                    <button type="button" class="btn btn-danger fw-bold" @onclick="ConfirmDelete" disabled="@deletingUser">
+                        @if (deletingUser)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                            <span>Deleting...</span>
+                        }
+                        else
+                        {
+                            <span>Delete User</span>
+                        }
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool isLoading = true;
+    private string currentUserId = string.Empty;
+    private List<UserRow> allUsers = new();
+    private int adminsCount = 0;
+    private int employeesCount = 0;
+
+    private string roleFilter = "All";
+    private string searchQuery = string.Empty;
+
+    private string errorMessage = string.Empty;
+    private string successMessage = string.Empty;
+    private CancellationTokenSource? alertCts;
+
+    private bool showUserModal = false;
+    private bool isEditingUser = false;
+    private bool showModalPassword = false;
+    private bool showModalAppPassword = false;
+    private UserFormModel formModel = new();
+    private string modalErrorMessage = string.Empty;
+    private bool savingUser = false;
+
+    private UserRow? userToView;
+    private UserRow? userToDelete;
+    private bool deletingUser = false;
+
+    private IEnumerable<UserRow> FilteredUsers => allUsers.Where(u =>
+        (roleFilter == "All" || u.Role == roleFilter) &&
+        (string.IsNullOrWhiteSpace(searchQuery) ||
+         u.User.DisplayName.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+         u.User.FirstName.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+         (u.User.Email?.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ?? false)));
+
+    private UserManager<ApplicationUser> CreateIsolatedUserManager(AppDbContext db)
+    {
+        var store = new UserStore<ApplicationUser>(db);
+        return new UserManager<ApplicationUser>(
+            store,
+            IdentityOptionsAccessor,
+            PasswordHasher,
+            UserValidators,
+            PasswordValidators,
+            KeyNormalizer,
+            Errors,
+            Services,
+            Logger);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        currentUserId = authState.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        await LoadUsers();
+    }
+
+    private async Task ShowAlert(string message, bool isSuccess)
+    {
+        alertCts?.Cancel();
+        alertCts?.Dispose();
+        alertCts = new CancellationTokenSource();
+        var token = alertCts.Token;
+
+        if (isSuccess)
+        {
+            successMessage = message;
+            errorMessage = string.Empty;
+        }
+        else
+        {
+            errorMessage = message;
+            successMessage = string.Empty;
+        }
+
+        StateHasChanged();
+
+        try
+        {
+            await Task.Delay(5000, token);
+            if (!token.IsCancellationRequested)
+            {
+                if (isSuccess) successMessage = string.Empty;
+                else errorMessage = string.Empty;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    private async Task LoadUsers()
+    {
+        try
+        {
+            isLoading = true;
+            await using var db = await DbFactory.CreateDbContextAsync();
+
+            var usersList = await db.Users.AsNoTracking().OrderByDescending(u => u.CreatedAt).ToListAsync();
+            var userRoles = await (from ur in db.UserRoles
+                                   join r in db.Roles on ur.RoleId equals r.Id
+                                   select new { ur.UserId, r.Name }).ToListAsync();
+
+            var roleLookup = userRoles
+                .GroupBy(x => x.UserId)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.Name).ToList());
+
+            var rows = new List<UserRow>(usersList.Count);
+            foreach (var user in usersList)
+            {
+                roleLookup.TryGetValue(user.Id, out var roles);
+                var role = roles?.Contains("Admin") == true ? "Admin" : (roles?.FirstOrDefault() ?? "Employee");
+                rows.Add(new UserRow(user, role));
+            }
+
+            allUsers = rows;
+            adminsCount = allUsers.Count(r => r.Role == "Admin");
+            employeesCount = allUsers.Count(r => r.Role == "Employee");
+        }
+        catch (Exception ex)
+        {
+            await ShowAlert($"Error loading users: {ex.Message}", false);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void OpenViewModal(UserRow row)
+    {
+        userToView = row;
+    }
+
+    private void OpenAddUserModal()
+    {
+        isEditingUser = false;
+        showModalPassword = false;
+        showModalAppPassword = false;
+        formModel = new UserFormModel { Role = "Employee" };
+        modalErrorMessage = string.Empty;
+        showUserModal = true;
+    }
+
+    private void OpenEditUserModal(UserRow row)
+    {
+        isEditingUser = true;
+        showModalPassword = false;
+        showModalAppPassword = false;
+        formModel = new UserFormModel
+        {
+            UserId = row.User.Id,
+            DisplayName = !string.IsNullOrWhiteSpace(row.User.DisplayName) ? row.User.DisplayName : row.User.FirstName,
+            Email = row.User.Email ?? string.Empty,
+            Role = row.Role,
+            AppPassword = row.User.AppPassword ?? string.Empty,
+            SecurityQuestion = row.User.SecurityQuestion,
+            SecurityAnswer = row.User.SecurityAnswer,
+            HasExistingHash = !string.IsNullOrWhiteSpace(row.User.SecurityAnswerHash)
+        };
+        modalErrorMessage = string.Empty;
+        showUserModal = true;
+    }
+
+    private void CloseUserModal()
+    {
+        showUserModal = false;
+        modalErrorMessage = string.Empty;
+    }
+
+    private static string NormalizeAnswer(string answer) => answer.Trim().ToUpperInvariant();
+
+    private async Task SaveUser()
+    {
+        try
+        {
+            savingUser = true;
+            modalErrorMessage = string.Empty;
+
+            var trimmedName = formModel.DisplayName?.Trim() ?? string.Empty;
+            var trimmedEmail = formModel.Email?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(trimmedName) || string.IsNullOrWhiteSpace(trimmedEmail))
+            {
+                modalErrorMessage = "Full Name and Email are required.";
+                return;
+            }
+
+            if (!new EmailAddressAttribute().IsValid(trimmedEmail))
+            {
+                modalErrorMessage = "Please enter a valid email address.";
+                return;
+            }
+
+            await using var db = await DbFactory.CreateDbContextAsync();
+            using var userManager = CreateIsolatedUserManager(db);
+
+            if (isEditingUser)
+            {
+                var user = await userManager.FindByIdAsync(formModel.UserId);
+                if (user is null)
+                {
+                    modalErrorMessage = "User not found.";
+                    return;
+                }
+
+                var currentRoles = await userManager.GetRolesAsync(user);
+                if (currentRoles.Contains("Admin") && formModel.Role != "Admin" && adminsCount <= 1)
+                {
+                    modalErrorMessage = "Cannot remove Admin role. At least one Admin must exist in the system.";
+                    return;
+                }
+
+                // Admin can update email for any user including themselves
+                if (!string.Equals(user.Email, trimmedEmail, StringComparison.OrdinalIgnoreCase))
+                {
+                    var duplicateUser = await userManager.FindByEmailAsync(trimmedEmail);
+                    if (duplicateUser is not null && duplicateUser.Id != user.Id)
+                    {
+                        modalErrorMessage = "This email address is already assigned to another user.";
+                        return;
+                    }
+
+                    var emailResult = await userManager.SetEmailAsync(user, trimmedEmail);
+                    if (!emailResult.Succeeded)
+                    {
+                        modalErrorMessage = string.Join(", ", emailResult.Errors.Select(e => e.Description));
+                        return;
+                    }
+
+                    var userNameResult = await userManager.SetUserNameAsync(user, trimmedEmail);
+                    if (!userNameResult.Succeeded)
+                    {
+                        modalErrorMessage = string.Join(", ", userNameResult.Errors.Select(e => e.Description));
+                        return;
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(formModel.Password))
+                {
+                    if (formModel.Password.Length < 10)
+                    {
+                        modalErrorMessage = "New password must be at least 10 characters.";
+                        return;
+                    }
+
+                    var resetToken = await userManager.GeneratePasswordResetTokenAsync(user);
+                    var pwdResult = await userManager.ResetPasswordAsync(user, resetToken, formModel.Password);
+                    if (!pwdResult.Succeeded)
+                    {
+                        modalErrorMessage = string.Join(", ", pwdResult.Errors.Select(e => e.Description));
+                        return;
+                    }
+                }
+
+                user.DisplayName = trimmedName;
+                user.FirstName = trimmedName;
+                user.SecurityQuestion = formModel.SecurityQuestion;
+                user.AppPassword = formModel.Role == "Admin" && !string.IsNullOrWhiteSpace(formModel.AppPassword)
+                    ? formModel.AppPassword.Trim()
+                    : null;
+
+                if (!string.IsNullOrWhiteSpace(formModel.SecurityAnswer))
+                {
+                    user.SecurityAnswer = formModel.SecurityAnswer.Trim();
+                    user.SecurityAnswerHash = userManager.PasswordHasher.HashPassword(user, NormalizeAnswer(formModel.SecurityAnswer));
+                }
+
+                var updateResult = await userManager.UpdateAsync(user);
+                if (!updateResult.Succeeded)
+                {
+                    modalErrorMessage = string.Join(", ", updateResult.Errors.Select(e => e.Description));
+                    return;
+                }
+
+                if (!currentRoles.Contains(formModel.Role))
+                {
+                    await userManager.RemoveFromRolesAsync(user, currentRoles);
+                    await userManager.AddToRoleAsync(user, formModel.Role);
+                }
+
+                CloseUserModal();
+                await LoadUsers();
+                await ShowAlert("User updated successfully.", true);
+            }
+            else
+            {
+                if (string.IsNullOrWhiteSpace(formModel.Password) || formModel.Password.Length < 10)
+                {
+                    modalErrorMessage = "Password must be at least 10 characters.";
+                    return;
+                }
+
+                if (string.IsNullOrWhiteSpace(formModel.SecurityQuestion) || string.IsNullOrWhiteSpace(formModel.SecurityAnswer))
+                {
+                    modalErrorMessage = "Security Question and Answer are required.";
+                    return;
+                }
+
+                var existing = await userManager.FindByEmailAsync(trimmedEmail);
+                if (existing is not null)
+                {
+                    modalErrorMessage = "This email is already registered.";
+                    return;
+                }
+
+                var newUser = new ApplicationUser
+                {
+                    UserName = trimmedEmail,
+                    Email = trimmedEmail,
+                    DisplayName = trimmedName,
+                    FirstName = trimmedName,
+                    AppPassword = formModel.Role == "Admin" && !string.IsNullOrWhiteSpace(formModel.AppPassword)
+                        ? formModel.AppPassword.Trim()
+                        : null,
+                    SecurityQuestion = formModel.SecurityQuestion,
+                    SecurityAnswer = formModel.SecurityAnswer.Trim(),
+                    EmailConfirmed = true,
+                    CreatedAt = DateTime.UtcNow
+                };
+                newUser.SecurityAnswerHash = userManager.PasswordHasher.HashPassword(newUser, NormalizeAnswer(formModel.SecurityAnswer));
+
+                var createResult = await userManager.CreateAsync(newUser, formModel.Password);
+                if (!createResult.Succeeded)
+                {
+                    modalErrorMessage = string.Join(", ", createResult.Errors.Select(e => e.Description));
+                    return;
+                }
+
+                await userManager.AddToRoleAsync(newUser, formModel.Role);
+
+                CloseUserModal();
+                await LoadUsers();
+                await ShowAlert("New user created successfully.", true);
+            }
+        }
+        catch (Exception ex)
+        {
+            modalErrorMessage = $"Error saving user: {ex.Message}";
+        }
+        finally
+        {
+            savingUser = false;
+        }
+    }
+
+    private async Task OpenDeleteModal(UserRow row)
+    {
+        if (row.User.Id == currentUserId)
+        {
+            await ShowAlert("You cannot delete your own logged-in Admin account.", false);
+            return;
+        }
+
+        if (row.Role == "Admin" && adminsCount <= 1)
+        {
+            await ShowAlert("Cannot delete the last Admin. At least one Admin is required.", false);
+            return;
+        }
+
+        userToDelete = row;
+    }
+
+    private void CloseDeleteModal() => userToDelete = null;
+
+    private async Task ConfirmDelete()
+    {
+        if (userToDelete is null) return;
+
+        try
+        {
+            deletingUser = true;
+
+            if (userToDelete.User.Id == currentUserId)
+            {
+                CloseDeleteModal();
+                await ShowAlert("You cannot delete your own account.", false);
+                return;
+            }
+
+            if (userToDelete.Role == "Admin" && adminsCount <= 1)
+            {
+                CloseDeleteModal();
+                await ShowAlert("At least one Admin must remain in the database.", false);
+                return;
+            }
+
+            await using var db = await DbFactory.CreateDbContextAsync();
+            using var userManager = CreateIsolatedUserManager(db);
+
+            var userEntity = await userManager.FindByIdAsync(userToDelete.User.Id);
+            if (userEntity is null)
+            {
+                CloseDeleteModal();
+                await ShowAlert("User not found.", false);
+                return;
+            }
+
+            var deletedEmail = userEntity.Email;
+            var oldPic = userEntity.ProfilePicturePath;
+            var result = await userManager.DeleteAsync(userEntity);
+            if (result.Succeeded)
+            {
+                ImageService.DeleteImage(oldPic);
+                CloseDeleteModal();
+                await LoadUsers();
+                await ShowAlert($"User {deletedEmail} deleted successfully.", true);
+            }
+            else
+            {
+                CloseDeleteModal();
+                await ShowAlert(string.Join(", ", result.Errors.Select(e => e.Description)), false);
+            }
+        }
+        catch (Exception ex)
+        {
+            CloseDeleteModal();
+            await ShowAlert($"Error deleting user: {ex.Message}", false);
+        }
+        finally
+        {
+            deletingUser = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        alertCts?.Cancel();
+        alertCts?.Dispose();
+    }
+
+    private sealed record UserRow(ApplicationUser User, string Role);
+
+    private sealed class UserFormModel
+    {
+        public string UserId { get; set; } = string.Empty;
+        public string DisplayName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+        public string Role { get; set; } = "Employee";
+        public string AppPassword { get; set; } = string.Empty;
+        public string SecurityQuestion { get; set; } = string.Empty;
+        public string SecurityAnswer { get; set; } = string.Empty;
+        public bool HasExistingHash { get; set; }
+    }
+}

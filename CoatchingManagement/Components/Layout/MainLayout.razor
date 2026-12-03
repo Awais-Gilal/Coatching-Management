@@ -1,4 +1,8 @@
 ﻿@inherits LayoutComponentBase
+@using Microsoft.AspNetCore.Components.Sections
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<ApplicationUser> UserManager
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 <div class="page">
     <div class="sidebar">
@@ -6,8 +10,18 @@
     </div>
 
     <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+        <div class="top-row px-4 d-flex align-items-center justify-content-between sticky-top bg-light border-bottom" style="z-index: 1020;">
+            <div class="d-flex align-items-center gap-2 flex-grow-1 me-3">
+                <SectionOutlet SectionName="TopBarLeft" />
+            </div>
+
+            <div class="text-nowrap">
+                <AuthorizeView>
+                    <Authorized>
+                        <span class="text-muted small">Welcome back, <strong>@displayName</strong>!</span>
+                    </Authorized>
+                </AuthorizeView>
+            </div>
         </div>
 
         <article class="content px-4">
@@ -21,3 +35,21 @@
     <a href="" class="reload">Reload</a>
     <a class="dismiss">🗙</a>
 </div>
+
+@code {
+    private string displayName = "User";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var principal = authState.User;
+
+        if (principal.Identity?.IsAuthenticated == true)
+        {
+            var appUser = await UserManager.GetUserAsync(principal);
+            displayName = !string.IsNullOrWhiteSpace(appUser?.DisplayName)
+                ? appUser.DisplayName
+                : principal.Identity.Name ?? "User";
+        }
+    }
+}

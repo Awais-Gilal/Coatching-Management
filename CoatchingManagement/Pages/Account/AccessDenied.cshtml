@@ -1,0 +1,23 @@
+@page "/account/access-denied"
+@model AccessDeniedModel
+@{
+	ViewData["Title"] = "Access denied";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Access denied - Coaching Management</title>
+	<link rel="stylesheet" href="/bootstrap/bootstrap.min.css" />
+</head>
+<body class="bg-light">
+	<main class="container py-5" style="max-width: 640px">
+		<div class="alert alert-danger">
+			<h1 class="h4">Access denied</h1>
+			<p class="mb-0">Your account does not have permission to access this page.</p>
+		</div>
+		<a href="/" class="btn btn-primary">Return home</a>
+	</main>
+</body>
+</html>

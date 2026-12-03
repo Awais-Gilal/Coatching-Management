@@ -1,0 +1,123 @@
+@page "/"
+@page "/dashboard"
+@attribute [Authorize]
+
+@using Microsoft.AspNetCore.Components.Sections
+@using Microsoft.EntityFrameworkCore
+@using CoatchingManagement.Data
+@inject IDbContextFactory<AppDbContext> DbFactory
+
+<PageTitle>Dashboard</PageTitle>
+
+<SectionContent SectionName="TopBarLeft">
+    <h5 class="mb-0 fw-bold">Dashboard</h5>
+</SectionContent>
+
+<div class="container-fluid py-4">
+    @if (isLoading)
+    {
+        <div class="d-flex justify-content-center my-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading dashboard...</span>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- KPI Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm bg-light">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <p class="text-muted small mb-1">Total Users</p>
+                                <h3 class="mb-0 fw-bold">@totalUsers</h3>
+                            </div>
+                            <div style="font-size: 2rem; color: #007bff;">👥</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm bg-light">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <p class="text-muted small mb-1">Total Admins</p>
+                                <h3 class="mb-0 fw-bold">@totalAdmins</h3>
+                            </div>
+                            <div style="font-size: 2rem; color: #dc3545;">⚙️</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card border-0 shadow-sm bg-light">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <p class="text-muted small mb-1">Total Employees</p>
+                                <h3 class="mb-0 fw-bold">@totalEmployees</h3>
+                            </div>
+                            <div style="font-size: 2rem; color: #28a745;">💼</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="row">
+            <div class="col-12">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title fw-bold mb-3">Quick Actions</h5>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a href="/courses" class="btn btn-outline-primary">View Courses</a>
+                            <AuthorizeView Roles="Admin">
+                                <a href="/admin/settings" class="btn btn-outline-info">Manage Users</a>
+                            </AuthorizeView>
+                            <a href="/profile" class="btn btn-outline-secondary">My Profile</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private bool isLoading = true;
+    private int totalUsers = 0;
+    private int totalAdmins = 0;
+    private int totalEmployees = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+
+            totalUsers = await db.Users.AsNoTracking().CountAsync();
+
+            totalAdmins = await (from ur in db.UserRoles
+                                 join r in db.Roles on ur.RoleId equals r.Id
+                                 where r.Name == "Admin"
+                                 select ur.UserId).Distinct().CountAsync();
+
+            totalEmployees = await (from ur in db.UserRoles
+                                    join r in db.Roles on ur.RoleId equals r.Id
+                                    where r.Name == "Employee"
+                                    select ur.UserId).Distinct().CountAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading dashboard: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

@@ -1,10 +1,13 @@
-﻿using CoatchingManagement.Models;
+﻿using CoatchingManagement.Identity;
+using CoatchingManagement.Models;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+
 namespace CoatchingManagement.Data
 {
-    public class AppDbContext : DbContext
+    public class AppDbContext : IdentityDbContext<ApplicationUser>
     {
-        public AppDbContext(DbContextOptions opts) :base(opts)
+        public AppDbContext(DbContextOptions<AppDbContext> opts) : base(opts)
         { }
 
         public DbSet<Course> Courses { get; set; }

@@ -1,0 +1,122 @@
+@page "/account/register"
+@model RegisterModel
+@{
+    ViewData["Title"] = Model.IsFirstRun ? "Create Admin Account" : "Register";
+    ViewData["ContainerWidth"] = "760px";
+
+    var nameInvalid = ViewData.ModelState["Input.DisplayName"]?.Errors.Count > 0;
+    var emailInvalid = ViewData.ModelState["Input.Email"]?.Errors.Count > 0;
+    var passwordInvalid = ViewData.ModelState["Input.Password"]?.Errors.Count > 0;
+    var confirmInvalid = ViewData.ModelState["Input.ConfirmPassword"]?.Errors.Count > 0;
+    var questionInvalid = ViewData.ModelState["Input.SecurityQuestion"]?.Errors.Count > 0;
+    var answerInvalid = ViewData.ModelState["Input.SecurityAnswer"]?.Errors.Count > 0;
+}
+
+<section class="card shadow-sm border-0">
+    <div class="card-body p-4">
+        @if (Model.IsFirstRun)
+        {
+            <h1 class="h3 mb-2">First-Time Setup</h1>
+            <p class="text-muted mb-4">Create your admin account to get started with the Coaching Management System.</p>
+        }
+        else
+        {
+            <h1 class="h3 mb-2">Create Account</h1>
+            <p class="text-muted mb-4">Create a new user account for your organization.</p>
+        }
+
+        <form method="post" autocomplete="off">
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="Input.DisplayName" class="form-label fw-semibold">Full Name</label>
+                    <input asp-for="Input.DisplayName" class="form-control @(nameInvalid ? "is-invalid" : "")" autocomplete="off" required />
+                    <span asp-validation-for="Input.DisplayName" class="invalid-feedback"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Input.Email" class="form-label fw-semibold">Email Address</label>
+                    <input asp-for="Input.Email" type="email" class="form-control @(emailInvalid ? "is-invalid" : "")" autocomplete="off" required />
+                    <span asp-validation-for="Input.Email" class="invalid-feedback"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Input.Password" class="form-label fw-semibold">Password</label>
+                    <div class="input-group has-validation">
+                        <input asp-for="Input.Password"
+                               id="regPassword"
+                               type="password"
+                               class="form-control @(passwordInvalid ? "is-invalid" : "")"
+                               autocomplete="new-password"
+                               required />
+                        <button type="button"
+                                class="btn btn-outline-secondary"
+                                onclick="togglePasswordVisibility('regPassword', this)">
+                            Show
+                        </button>
+                        <span asp-validation-for="Input.Password" class="invalid-feedback"></span>
+                    </div>
+                    <small class="form-text text-muted">Minimum 10 characters</small>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Input.ConfirmPassword" class="form-label fw-semibold">Confirm Password</label>
+                    <div class="input-group has-validation">
+                        <input asp-for="Input.ConfirmPassword"
+                               id="regConfirmPassword"
+                               type="password"
+                               class="form-control @(confirmInvalid ? "is-invalid" : "")"
+                               autocomplete="new-password"
+                               required />
+                        <button type="button"
+                                class="btn btn-outline-secondary"
+                                onclick="togglePasswordVisibility('regConfirmPassword', this)">
+                            Show
+                        </button>
+                        <span asp-validation-for="Input.ConfirmPassword" class="invalid-feedback"></span>
+                    </div>
+                </div>
+
+                <div class="col-12">
+                    <hr class="my-2" />
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Input.SecurityQuestion" class="form-label fw-semibold">Security Question</label>
+                    <select asp-for="Input.SecurityQuestion" class="form-select @(questionInvalid ? "is-invalid" : "")" autocomplete="off" required>
+                        <option value="">Select a security question...</option>
+                        @foreach (var question in Model.Questions)
+                        {
+                            <option value="@question">@question</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Input.SecurityQuestion" class="invalid-feedback"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Input.SecurityAnswer" class="form-label fw-semibold">Security Answer</label>
+                    <input asp-for="Input.SecurityAnswer" class="form-control @(answerInvalid ? "is-invalid" : "")" autocomplete="off" required />
+                    <span asp-validation-for="Input.SecurityAnswer" class="invalid-feedback"></span>
+                    <div class="form-text">Stored securely as a hash and cannot be recovered.</div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 mt-4 fw-semibold">
+                @if (Model.IsFirstRun)
+                {
+                    <span>Create Admin Account</span>
+                }
+                else
+                {
+                    <span>Register</span>
+                }
+            </button>
+        </form>
+
+        @if (!Model.IsFirstRun)
+        {
+            <p class="mt-3 mb-0 text-center">Already registered? <a href="/account/login">Sign in</a></p>
+        }
+    </div>
+</section>

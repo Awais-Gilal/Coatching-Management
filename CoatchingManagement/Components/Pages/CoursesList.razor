@@ -1,4 +1,5 @@
 ﻿@page "/courses"
+@attribute [Authorize]
 @* @rendermode InteractiveServer *@
 @using CoatchingManagement.Models
 @using CoatchingManagement.Services
@@ -10,9 +11,11 @@
         <h3 class="fw-bold m-0">Courses Directory</h3>
         <p class="text-muted small m-0">Manage all coaching courses and fee structures</p>
     </div>
-    <a href="/courses/add" class="btn btn-primary d-flex align-items-center gap-1 fw-bold">
-        + Add New Course
-    </a>
+    <AuthorizeView Roles="Admin">
+        <a href="/courses/add" class="btn btn-primary d-flex align-items-center gap-1 fw-bold">
+            + Add New Course
+        </a>
+    </AuthorizeView>
 </div>
 
 @if (!string.IsNullOrEmpty(result.Message) && !result.Success)
@@ -35,8 +38,10 @@ else if (courses == null || !courses.Any())
 {
     <div class="alert text-center p-4">
         <h5>No Courses Available</h5>
-        <p class="mb-3">Start by adding your first course to the system.</p>
-        <a href="/courses/add" class="btn btn-sm btn-info text-white">+ Add Course Now</a>
+        <AuthorizeView Roles="Admin">
+            <p class="mb-3">Start by adding your first course to the system.</p>
+            <a href="/courses/add" class="btn btn-sm btn-info text-white">+ Add Course Now</a>
+        </AuthorizeView>
     </div>
 }
 else
@@ -73,17 +78,18 @@ else
                         </div>
 
                     </div>
-                    <!-- Action Buttons Footer -->
-                    <div class="card-footer bg-transparent border-0 pt-0 pb-3">
-                        <div class="d-flex gap-2">
-                            <a href="/courses/edit/@c.CourseId" class="btn btn-sm btn-outline-primary w-50 fw-bold">
-                                Edit
-                            </a>
-                            <button type="button" class="btn btn-sm btn-outline-danger w-50 fw-bold" @onclick="() => OpenDeleteModal(c)">
-                                Delete
-                            </button>
+                    <AuthorizeView Roles="Admin">
+                        <div class="card-footer bg-transparent border-0 pt-0 pb-3">
+                            <div class="d-flex gap-2">
+                                <a href="/courses/edit/@c.CourseId" class="btn btn-sm btn-outline-primary w-50 fw-bold">
+                                    Edit
+                                </a>
+                                <button type="button" class="btn btn-sm btn-outline-danger w-50 fw-bold" @onclick="() => OpenDeleteModal(c)">
+                                    Delete
+                                </button>
+                            </div>
                         </div>
-                    </div>
+                    </AuthorizeView>
                 </div>
             </div>
         }

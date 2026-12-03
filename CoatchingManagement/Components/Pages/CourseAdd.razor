@@ -1,4 +1,5 @@
 ﻿@page "/courses/add"
+@attribute [Authorize(Roles = "Admin")]
 @using CoatchingManagement.Models
 @using CoatchingManagement.Services
 @using CoatchingManagement.Services.Results

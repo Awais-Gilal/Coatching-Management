@@ -1,0 +1,206 @@
+@page "/admin/employees"
+@attribute [Authorize(Roles = "Admin")]
+@using System.ComponentModel.DataAnnotations
+@using CoatchingManagement.Identity
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<ApplicationUser> UserManager
+
+<PageTitle>Manage employees</PageTitle>
+<h1 class="h3 mb-4">Manage employees</h1>
+
+@if (!string.IsNullOrEmpty(message))
+{
+	<div class="alert @(hasError ? "alert-danger" : "alert-success")" role="alert">@message</div>
+}
+
+<div class="row g-4">
+	<div class="col-lg-5">
+		<div class="card shadow-sm border-0">
+			<div class="card-header fw-bold">Employee accounts</div>
+			<div class="list-group list-group-flush">
+				@foreach (var employee in employees)
+				{
+					<button type="button" class="list-group-item list-group-item-action text-start" @onclick="() => SelectEmployee(employee.Id)">
+						<span class="fw-semibold">@employee.FirstName</span>
+						<span class="d-block small text-muted">@employee.Email</span>
+					</button>
+				}
+				@if (employees.Count == 0)
+				{
+					<div class="list-group-item text-muted">No employee accounts found.</div>
+				}
+			</div>
+		</div>
+	</div>
+	<div class="col-lg-7">
+		@if (editModel is not null)
+		{
+			<div class="card shadow-sm border-0">
+				<div class="card-header fw-bold">Update employee account</div>
+				<div class="card-body">
+					<EditForm Model="editModel" OnValidSubmit="SaveEmployee" FormName="EditEmployeeForm">
+						<DataAnnotationsValidator />
+						<div class="mb-3">
+							<label class="form-label" for="displayName">Full name</label>
+							<InputText id="displayName" class="form-control" @bind-Value="editModel.DisplayName" />
+							<ValidationMessage For="() => editModel.DisplayName" />
+						</div>
+						<div class="mb-3">
+							<label class="form-label" for="email">Email</label>
+							<InputText id="email" type="email" class="form-control" @bind-Value="editModel.Email" />
+							<ValidationMessage For="() => editModel.Email" />
+						</div>
+						<hr />
+						<p class="small text-muted">Leave password blank to keep the current password.</p>
+						<div class="mb-3">
+							<label class="form-label" for="newPassword">New password</label>
+							<InputText id="newPassword" type="password" class="form-control" @bind-Value="editModel.NewPassword" autocomplete="new-password" />
+						</div>
+						<div class="mb-3">
+							<label class="form-label" for="confirmPassword">Confirm new password</label>
+							<InputText id="confirmPassword" type="password" class="form-control" @bind-Value="editModel.ConfirmPassword" autocomplete="new-password" />
+						</div>
+						<button type="submit" class="btn btn-primary" disabled="@isSaving">@(isSaving ? "Saving..." : "Save changes")</button>
+					</EditForm>
+				</div>
+			</div>
+		}
+		else
+		{
+			<div class="alert alert-info">Select an employee to update their account.</div>
+		}
+	</div>
+</div>
+
+@code {
+	private List<ApplicationUser> employees = [];
+	private EmployeeEditModel? editModel;
+	private string? message;
+	private bool hasError;
+	private bool isSaving;
+
+	protected override async Task OnInitializedAsync()
+	{
+		await LoadEmployees();
+	}
+
+	private async Task LoadEmployees()
+	{
+		employees = (await UserManager.GetUsersInRoleAsync(IdentityRoles.Employee))
+			.OrderBy(user => user.Email)
+			.ToList();
+	}
+
+	private void SelectEmployee(string userId)
+	{
+		var employee = employees.FirstOrDefault(user => user.Id == userId);
+		if (employee is null)
+		{
+			return;
+		}
+
+		editModel = new EmployeeEditModel
+		{
+			Id = employee.Id,
+			DisplayName = employee.FirstName,
+			Email = employee.Email ?? string.Empty
+		};
+		message = null;
+	}
+
+	private async Task SaveEmployee()
+	{
+		if (editModel is null)
+		{
+			return;
+		}
+
+		hasError = true;
+		if (!new EmailAddressAttribute().IsValid(editModel.Email))
+		{
+			message = "Enter a valid email address.";
+			return;
+		}
+		if (!string.IsNullOrEmpty(editModel.NewPassword)
+			&& (editModel.NewPassword.Length < 10 || editModel.NewPassword != editModel.ConfirmPassword))
+		{
+			message = "The new password must be at least 10 characters and match the confirmation.";
+			return;
+		}
+
+		isSaving = true;
+		var employee = await UserManager.FindByIdAsync(editModel.Id);
+		if (employee is null || !await UserManager.IsInRoleAsync(employee, IdentityRoles.Employee))
+		{
+			message = "The selected employee account could not be found.";
+			isSaving = false;
+			return;
+		}
+
+		var matchingUser = await UserManager.FindByEmailAsync(editModel.Email);
+		if (matchingUser is not null && matchingUser.Id != employee.Id)
+		{
+			message = "That email address is already in use.";
+			isSaving = false;
+			return;
+		}
+
+		employee.FirstName = editModel.DisplayName.Trim();
+		var emailResult = await UserManager.SetEmailAsync(employee, editModel.Email.Trim());
+		if (!emailResult.Succeeded)
+		{
+			message = string.Join(" ", emailResult.Errors.Select(error => error.Description));
+			isSaving = false;
+			return;
+		}
+
+		var usernameResult = await UserManager.SetUserNameAsync(employee, editModel.Email.Trim());
+		if (!usernameResult.Succeeded)
+		{
+			message = string.Join(" ", usernameResult.Errors.Select(error => error.Description));
+			isSaving = false;
+			return;
+		}
+
+		var updateResult = await UserManager.UpdateAsync(employee);
+		if (!updateResult.Succeeded)
+		{
+			message = string.Join(" ", updateResult.Errors.Select(error => error.Description));
+			isSaving = false;
+			return;
+		}
+
+		if (!string.IsNullOrEmpty(editModel.NewPassword))
+		{
+			var resetToken = await UserManager.GeneratePasswordResetTokenAsync(employee);
+			var passwordResult = await UserManager.ResetPasswordAsync(employee, resetToken, editModel.NewPassword);
+			if (!passwordResult.Succeeded)
+			{
+				message = string.Join(" ", passwordResult.Errors.Select(error => error.Description));
+				isSaving = false;
+				return;
+			}
+		}
+
+		await LoadEmployees();
+		SelectEmployee(employee.Id);
+		message = "Employee account updated.";
+		hasError = false;
+		isSaving = false;
+	}
+
+	private sealed class EmployeeEditModel
+	{
+		public string Id { get; set; } = string.Empty;
+
+		[Required, StringLength(100)]
+		public string DisplayName { get; set; } = string.Empty;
+
+		[Required, EmailAddress, StringLength(256)]
+		public string Email { get; set; } = string.Empty;
+
+		public string? NewPassword { get; set; }
+
+		public string? ConfirmPassword { get; set; }
+	}
+}

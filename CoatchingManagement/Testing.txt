@@ -1,0 +1,22 @@
+veirfy register user form						: Passed
+verify login user form							: Passed
+verify add user form							: Passed
+verify update-delete							: Passed
+verify profile									: Passed
+verify update profile-email-pass-username		: Passed
+verify forget password using sercurity question : Passed
+
+courses page, no of all coruses- no of active courses - no of inactive ourses,
+add new ocurse,
+form of add new ocurse
+list of courses
+update-delete course
+
+
+
+Student page
+add new student
+student form 
+student picture auto render on box
+student picture saving on the backend
+student list update/delete/view

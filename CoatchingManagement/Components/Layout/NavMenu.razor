@@ -6,30 +6,55 @@
 
 <input type="checkbox" title="Navigation menu" class="navbar-toggler" />
 
-<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+<div class="nav-scrollable" @onclick="() => ToggleNav()">
     <nav class="flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
-            </NavLink>
-        </div>
+        <AuthorizeView>
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="dashboard">Dashboard</NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="courses">Courses</NavLink>
+                </div>
+                <AuthorizeView Roles="Admin" Context="adminContext">
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="courses/add">Add course</NavLink>
+                    </div>
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="students/add">Register student</NavLink>
+                    </div>
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="admin/employees">Manage employees</NavLink>
+                    </div>
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="admin/settings">Admin Settings</NavLink>
+                    </div>
+                </AuthorizeView>
 
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="counter">
-                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Counter
-            </NavLink>
-        </div>
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="courses/add">
-                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Course
-            </NavLink>
-        </div>
+                <hr class="my-3" />
 
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="weather">
-                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Weather
-            </NavLink>
-        </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="profile">My Profile</NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <form method="post" action="/account/logout" class="px-3 py-2">
+                        <AntiforgeryToken />
+                        <button type="submit" class="btn btn-link nav-link p-0">Sign out</button>
+                    </form>
+                </div>
+            </Authorized>
+            <NotAuthorized>
+                <div class="nav-item px-3"><NavLink class="nav-link" href="account/login">Sign in</NavLink></div>
+                <div class="nav-item px-3"><NavLink class="nav-link" href="account/register">Register</NavLink></div>
+            </NotAuthorized>
+        </AuthorizeView>
     </nav>
 </div>
 
+@code {
+    private void ToggleNav()
+    {
+        // This will trigger the checkbox toggle in JavaScript if needed
+        // For now, Blazor handles the click event automatically
+    }
+}

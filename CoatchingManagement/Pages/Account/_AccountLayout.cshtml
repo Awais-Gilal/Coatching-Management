@@ -1,0 +1,45 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Coaching Management</title>
+    <link rel="stylesheet" href="/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="/js/bootstrapIcons.css" />
+    <link rel="stylesheet" href="/app.css" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="bg-light d-flex flex-column min-vh-100">
+    <main class="container py-5 my-auto" style="max-width: @(ViewData["ContainerWidth"] ?? "760px")">
+        @RenderBody()
+    </main>
+
+    <script>
+        /**
+         * @@param {string} inputId
+         * @@param {HTMLButtonElement} btn
+         */
+        function togglePasswordVisibility(inputId, btn) {
+            const input = /** @@type {HTMLInputElement | null} */ (document.getElementById(inputId));
+            if (!input) return;
+
+            const icon = btn.querySelector('i');
+            if (input.type === 'password') {
+                input.type = 'text';
+                if (icon) {
+                    icon.classList.remove('bi-eye');
+                    icon.classList.add('bi-eye-slash');
+                }
+            } else {
+                input.type = 'password';
+                if (icon) {
+                    icon.classList.remove('bi-eye-slash');
+                    icon.classList.add('bi-eye');
+                }
+            }
+        }
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

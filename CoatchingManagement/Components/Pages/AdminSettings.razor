@@ -1,0 +1,65 @@
+@page "/admin/settings"
+@attribute [Authorize(Roles = "Admin")]
+@using Microsoft.AspNetCore.Components.Sections
+@* @using CoatchingManagement.Components.Admin *@
+
+<PageTitle>Admin Settings</PageTitle>
+
+<SectionContent SectionName="TopBarLeft">
+    <h5 class="mb-0 fw-bold">Admin Settings</h5>
+</SectionContent>
+
+<div class="container-fluid py-3">
+    <ul class="nav nav-tabs mb-4" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(activeTab == "users" ? "active fw-semibold" : "")"
+                    type="button"
+                    @onclick='() => activeTab = "users"'>
+                Users
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(activeTab == "general" ? "active fw-semibold" : "")"
+                    type="button"
+                    @onclick='() => activeTab = "general"'>
+                General
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(activeTab == "security" ? "active fw-semibold" : "")"
+                    type="button"
+                    @onclick='() => activeTab = "security"'>
+                Security
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        @if (activeTab == "users")
+        {
+            <UsersManagementTab />
+        }
+        else if (activeTab == "general")
+        {
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <h6 class="fw-bold">General Settings</h6>
+                    <p class="text-muted mb-0">Institute and system configuration will go here.</p>
+                </div>
+            </div>
+        }
+        else if (activeTab == "security")
+        {
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <h6 class="fw-bold">Security Settings</h6>
+                    <p class="text-muted mb-0">Password and access policies will go here.</p>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private string activeTab = "users";
+}
