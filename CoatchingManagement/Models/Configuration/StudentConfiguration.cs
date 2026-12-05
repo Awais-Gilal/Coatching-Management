@@ -29,6 +29,7 @@ namespace CoatchingManagement.Models.Configuration
                 .HasMaxLength(50);
 
             builder.Property(s => s.FormB)
+                .HasMaxLength(15)
                 .IsRequired(false);
 
 

@@ -1,0 +1,27 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace CoatchingManagement.Models.Configuration
+{
+    public class FeeTRansactionConfiguration : IEntityTypeConfiguration<FeeTransaction>
+    {
+        public void Configure(EntityTypeBuilder<FeeTransaction> builder)
+        {
+            builder.HasKey(x => x.TransactionId);
+
+            builder.Property(x => x.AmountPaid)
+                .HasColumnType("decimal(18,2)")
+                .IsRequired();
+
+            builder.Property(x => x.PaymentDate)
+                .IsRequired();
+
+            builder.Property(x => x.PaymentMethod)
+                .HasMaxLength(50)
+                .IsRequired();
+
+            builder.Property(x => x.Remarks)
+                .HasMaxLength(200);
+        }
+    }
+}

@@ -2,23 +2,23 @@
 {
     public class Enrollment
     {
-        public int Id { get; set; }
-        public string? CertNo { get; set; } // Often alphanumeric (e.g., "ADM-2026-001") // This will go to enrollment field.
+        // primary Keys
+        public int KeyYear { get; set; }
+        public int KeyMon { get; set; }
+        public int KeyNo { get; set; }
+        public string CourseId { get; set; } = string.Empty;
+
+        //Additional Info
         public string? CompCode { get; set; } //This will be id of the student.
         public DateOnly EntryDate { get; set; } = DateOnly.FromDateTime(DateTime.Now);
-        public DateOnly? StartDate { get; set; }
-
+        
+        //Leaving Information
+        public string? CertNo { get; set; } // Often alphanumeric (e.g., "ADM-2026-001") // This will go to enrollment field.
+        
         //Relation Information
-        public int StudentId { get; set; }
         public Student Student { get; set; } = null!;
-
-        public string CourseId { get; set; } = string.Empty;
         public Course Course { get; set; } = null!;
 
-        //Leaving Information
-        public string Status { get; set; } = "Active"; //After leaving status will be Cancled, or Completing course status will be Certified 
-        public DateOnly? LeavingDate { get; set; }
-        public string? LeavingReason { get; set; }
-        public string? Notes { get; set; }
+        public List<EnrollmentSession> EnrollmentSessions { get; set; } = new List<EnrollmentSession>();
     }
 }

@@ -138,8 +138,7 @@ namespace CoatchingManagement.Migrations
                         .HasColumnType("date")
                         .HasDefaultValueSql("CAST(GETDATE() AS DATE)");
 
-                    b.Property<double?>("AdmissionFee")
-                        .IsRequired()
+                    b.Property<double>("AdmissionFee")
                         .HasColumnType("float");
 
                     b.Property<string>("CourseName")
@@ -147,8 +146,7 @@ namespace CoatchingManagement.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<double?>("MonthlyFee")
-                        .IsRequired()
+                    b.Property<double>("MonthlyFee")
                         .HasColumnType("float");
 
                     b.Property<string>("Status")
@@ -160,6 +158,58 @@ namespace CoatchingManagement.Migrations
                     b.HasKey("CourseId");
 
                     b.ToTable("Courses");
+                });
+
+            modelBuilder.Entity("CoatchingManagement.Models.Enrollment", b =>
+                {
+                    b.Property<int>("KeyYear")
+                        .HasColumnType("int");
+
+                    b.Property<int>("KeyMon")
+                        .HasColumnType("int");
+
+                    b.Property<int>("KeyNo")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CourseId")
+                        .HasColumnType("nvarchar(15)");
+
+                    b.Property<string>("CertNo")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CompCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly>("EntryDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("date")
+                        .HasDefaultValueSql("CAST(GETDATE() AS DATE)");
+
+                    b.Property<DateOnly?>("LeavingDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("LeavingReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly?>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasDefaultValue("Active");
+
+                    b.HasKey("KeyYear", "KeyMon", "KeyNo", "CourseId");
+
+                    b.HasIndex("CourseId");
+
+                    b.ToTable("Enrollment");
                 });
 
             modelBuilder.Entity("CoatchingManagement.Models.Student", b =>
@@ -212,7 +262,8 @@ namespace CoatchingManagement.Migrations
                         .HasColumnType("nvarchar(50)");
 
                     b.Property<string>("FormB")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
 
                     b.Property<string>("Gender")
                         .IsRequired()
@@ -244,7 +295,7 @@ namespace CoatchingManagement.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
-                    b.Property<DateOnly>("UpdatedDate")
+                    b.Property<DateOnly?>("UpdatedDate")
                         .HasColumnType("date");
 
                     b.HasKey("KeyYear", "KeyMon", "KeyNo");
@@ -385,6 +436,25 @@ namespace CoatchingManagement.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("CoatchingManagement.Models.Enrollment", b =>
+                {
+                    b.HasOne("CoatchingManagement.Models.Course", "Course")
+                        .WithMany("Enrollments")
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoatchingManagement.Models.Student", "Student")
+                        .WithMany("Enrollments")
+                        .HasForeignKey("KeyYear", "KeyMon", "KeyNo")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -434,6 +504,16 @@ namespace CoatchingManagement.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("CoatchingManagement.Models.Course", b =>
+                {
+                    b.Navigation("Enrollments");
+                });
+
+            modelBuilder.Entity("CoatchingManagement.Models.Student", b =>
+                {
+                    b.Navigation("Enrollments");
                 });
 #pragma warning restore 612, 618
         }

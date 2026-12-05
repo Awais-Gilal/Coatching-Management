@@ -18,9 +18,6 @@ namespace CoatchingManagement.Models
         public string? Email { get; set; }
         public string? Contact { get; set; }
 
-        public string Status { get; set; } = "Active";
-        public DateTime? EntryDate { get; set; } = DateTime.Now;
-
         public string? ProfilePicture { get; set; }
 
         //Guardians Details
@@ -30,8 +27,11 @@ namespace CoatchingManagement.Models
         public string? FatherContact { get; set; }
         public string? Address { get; set; }
         public string? Profession { get; set; }
-        public DateOnly UpdatedDate { get; set; } = DateOnly.FromDateTime(DateTime.Now);
-
-
+        
+        //Metadata
+        public DateOnly? UpdatedDate { get; set; } = DateOnly.FromDateTime(DateTime.Now);
+        public string Status { get; set; } = "Active";
+        public DateTime? EntryDate { get; set; } = DateTime.Now;
+        public List<Enrollment> Enrollments { get; set; } = new List<Enrollment>();
     }
 }

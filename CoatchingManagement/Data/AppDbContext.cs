@@ -12,6 +12,11 @@ namespace CoatchingManagement.Data
 
         public DbSet<Course> Courses { get; set; }
         public DbSet<Student> Students { get; set; }
+        public DbSet<Enrollment> Enrollments { get; set; }
+        public DbSet<EnrollmentSession> EnrollmentSessions { get; set; }
+        public DbSet<StudentFeeLedger> StudentFeeLedgers { get; set; }
+        public DbSet<FeeTransaction> FeeTransactions { get; set; }
+
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

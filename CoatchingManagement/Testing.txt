@@ -12,11 +12,19 @@ form of add new ocurse							: Passed
 list of courses									: Passed
 update-delete course							: Passed	
 
-Student page
-add new student
-student form 
-student picture auto render on box
-student picture saving on the backend
-student list update/delete/view
+
+service student add
+service studnet List + onerecord
+service student update
+service student delete
+
+Student page									:
+add new student									:
+student form									:
+student picture auto render on box				:
+student picture saving on the backend			:
+student list update/delete/view					:
 
 fee form
+
+check fee payments, there is a big problem circulating over there
