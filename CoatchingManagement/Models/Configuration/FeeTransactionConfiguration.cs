@@ -8,7 +8,9 @@ namespace CoatchingManagement.Models.Configuration
         public void Configure(EntityTypeBuilder<FeeTransaction> builder)
         {
             builder.HasKey(x => x.TransactionId);
-
+            builder.Property(x => x.TransactionId)
+                .ValueGeneratedOnAdd();
+            
             builder.Property(x => x.AmountPaid)
                 .HasColumnType("decimal(18,2)")
                 .IsRequired();
@@ -22,6 +24,12 @@ namespace CoatchingManagement.Models.Configuration
 
             builder.Property(x => x.Remarks)
                 .HasMaxLength(200);
+
+            builder.HasOne(x => x.StudentFeeLedger)
+                .WithMany(x => x.FeeTransactions)
+                .HasForeignKey(x => x.LedgerId)
+                .OnDelete(DeleteBehavior.Cascade);
+
         }
     }
 }

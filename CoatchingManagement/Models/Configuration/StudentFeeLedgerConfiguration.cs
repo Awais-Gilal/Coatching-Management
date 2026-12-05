@@ -6,13 +6,34 @@ namespace CoatchingManagement.Models.Configuration
     {
         public void Configure(EntityTypeBuilder<StudentFeeLedger> builder)
         {
-            builder.HasKey(x => new { x.SessionId, x.FeeMonth, x.FeeYear });
+            builder.HasKey(x => x.FeeLedgerId);
+            builder.Property(x => x.FeeLedgerId)
+                .ValueGeneratedOnAdd();
 
+            builder.HasIndex(x => new { x.SessionId, x.FeeMonth, x.FeeYear })
+                .IsUnique()
+                .HasFilter("[SessionId] IS NOT NULL");
+
+            builder.Property(x => x.StudentFullName)
+                .IsRequired()
+                .HasMaxLength(100);
+            builder.Property(x => x.CourseFullName)
+                .IsRequired()
+                .HasMaxLength(100);
+            builder.Property(x => x.Head)
+                .IsRequired()
+                .HasMaxLength(50);
             builder.Property(x => x.TotalAmount)
                 .HasColumnType("decimal(18,2)")
                 .IsRequired();
             builder.Property(x => x.CreatedAt)
                 .IsRequired();
+
+            builder.HasOne(x => x.EnrollmentSession)
+                .WithMany(x => x.StudentFeeLedger)
+                .HasForeignKey(x => x.SessionId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.SetNull);
         }
     
     }
