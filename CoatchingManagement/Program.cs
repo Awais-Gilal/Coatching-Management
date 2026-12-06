@@ -49,7 +49,7 @@ namespace CoatchingManagement
             });
 
             builder.Services.AddScoped<ICourseService, CourseService>();
-            builder.Services.AddScoped<IStudentService, StudentService>();
+            builder.Services.AddScoped<IStudentService,StudentService>();
             builder.Services.AddScoped<IUserService, UserService>();
             builder.Services.AddScoped<IImageService, ImageService>();
 

@@ -24,6 +24,11 @@
             new() { Success = true, Data = data, Message = message };
 
         public static ServiceResult<T> Fail(string message = "") =>
-            new() { Success = false, Message = message };
+            //new() { Success = false, Message = message, Errors.Add("NUll",new List<string> { "error"})};
+            new()
+            {
+                Success = false,
+                Message = message
+            };
     }
 }

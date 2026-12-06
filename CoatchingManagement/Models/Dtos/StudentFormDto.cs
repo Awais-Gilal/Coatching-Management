@@ -1,5 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
-
+using Microsoft.AspNetCore.Components.Forms;
 namespace CoatchingManagement.Models.Dtos
 {
     public class StudentFormDto
@@ -38,7 +38,7 @@ namespace CoatchingManagement.Models.Dtos
 
         public DateTime? EntryDate { get; set; } = DateTime.Now;
 
-        public string? ProfilePicture { get; set; }
+        public IBrowserFile? ProfilePicture { get; set; }
 
         // Guardian Details
         [StringLength(50)]

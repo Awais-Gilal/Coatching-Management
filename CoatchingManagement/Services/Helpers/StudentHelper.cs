@@ -1,4 +1,8 @@
-﻿namespace CoatchingManagement.Services.Helpers
+﻿using CoatchingManagement.Models;
+using CoatchingManagement.Models.Dtos;
+using CoatchingManagement.Services.Results;
+
+namespace CoatchingManagement.Services.Helpers
 {
     public class StudentIdHelper
     {

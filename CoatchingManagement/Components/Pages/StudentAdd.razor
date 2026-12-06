@@ -1,4 +1,4 @@
-﻿@page "/students/add"
+﻿@* @page "/students/add"
 @attribute [Authorize(Roles = "Admin")]
 
 @using CoatchingManagement.Models
@@ -445,4 +445,4 @@
 
     private string GetError(string fieldKey) =>
         HasError(fieldKey) ? string.Join(", ", result.Errors[fieldKey]) : string.Empty;
-}
+} *@

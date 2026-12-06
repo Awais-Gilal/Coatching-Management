@@ -8,9 +8,9 @@
         public int FeeYear { get; set; }
         public decimal TotalAmount { get; set; }
 
-        public string StudentFullName = string.Empty;
-        public string CourseFullName = string.Empty;
-        public string Head = string.Empty;
+        public string StudentFullName { get; set; } = string.Empty;
+        public string CourseFullName { get; set; } = string.Empty;
+        public string Head { get; set; } = string.Empty;
 
         public DateOnly CreatedAt { get; set; } = DateOnly.FromDateTime(DateTime.Now);
 
