@@ -7,7 +7,7 @@ namespace CoatchingManagement.Services
     public interface IStudentService
     {
         Task<string> GenerateStudentIdAsync();
-        Task<ServiceResult<StudentFormDto>> AddNewStudentAsync();
+        Task<ServiceResult<Student>> AddNewStudentAsync(Student Std, string CourseId,double Discount, double PaidAmount);
         //Task<ServiceResult<StudentDto>> UpdateStudentAsync(StudentDto studentDto);
         //Task<ServiceResult<StudentDto>> PrepareNewStudentAsync();
         //Task<ServiceResult<StudentDto>> AddStudentAsync(StudentDto studentDto);

@@ -4,6 +4,7 @@ using CoatchingManagement.Models.Dtos;
 using CoatchingManagement.Services.Helpers;
 using CoatchingManagement.Services.Results;
 using Microsoft.EntityFrameworkCore;
+using System.Reflection.Metadata.Ecma335;
 
 namespace CoatchingManagement.Services
 {
@@ -15,6 +16,8 @@ namespace CoatchingManagement.Services
         {
             _factory = factory;
         }
+
+
         // Prepare New Student Form (Auto ID Generation: "STU-2026-0000")
         public async Task<string> GenerateStudentIdAsync()
         {
@@ -31,9 +34,18 @@ namespace CoatchingManagement.Services
 
             return StudentIdHelper.FormatStudentId(currentYear, currentMonth, nextSeq);
         }
-        public Task<ServiceResult<StudentFormDto>> AddNewStudentAsync()
+        public async Task<ServiceResult<Student>> AddNewStudentAsync(Student Std, string CourseId, double Discount, double PaidAmount)
         {
+            ServiceResult<Student> serviceResult = new();
+            //data validation occus outside function-service
+            //add student in the database
+            using var context = await _factory.CreateDbContextAsync();
+            await context.Students.AddAsync(Std);
+            //add enrollment and enrollment sesssion 
+            //add fee details
+
             throw new NotImplementedException();
         }
+        
     }
 }

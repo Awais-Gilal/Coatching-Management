@@ -61,9 +61,9 @@ namespace CoatchingManagement.Models.Dtos
         
         // Other Enollment Data 
         public string? CourseId { get; set; }
-        public int? AdmissionFee { get; set; }
-        public int? Discount { get; set; }
-        public int? TotalAmount { get; set; }
-        public int? PaidAmount { get; set; }
+        public decimal? AdmissionFee { get; set; }
+        public decimal? Discount { get; set; }
+        public decimal? TotalAmount { get; set; }
+        public decimal? PaidAmount { get; set; }
     }
 }
