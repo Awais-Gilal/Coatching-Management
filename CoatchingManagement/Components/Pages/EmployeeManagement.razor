@@ -1,206 +1,311 @@
 @page "/admin/employees"
 @attribute [Authorize(Roles = "Admin")]
 @using System.ComponentModel.DataAnnotations
-@using CoatchingManagement.Identity
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Sections
 @using Microsoft.AspNetCore.Identity
-@inject UserManager<ApplicationUser> UserManager
+@using Microsoft.AspNetCore.Identity.EntityFrameworkCore
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.Options
+@using CoatchingManagement.Data
+@using CoatchingManagement.Identity
+@using CoatchingManagement.Models
+@using CoatchingManagement.Services
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject AlertService AlertService
+@inject IOptions<IdentityOptions> IdentityOptionsAccessor
+@inject IPasswordHasher<ApplicationUser> PasswordHasher
+@inject IEnumerable<IUserValidator<ApplicationUser>> UserValidators
+@inject IEnumerable<IPasswordValidator<ApplicationUser>> PasswordValidators
+@inject ILookupNormalizer KeyNormalizer
+@inject IdentityErrorDescriber Errors
+@inject IServiceProvider Services
+@inject ILogger<UserManager<ApplicationUser>> Logger
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 <PageTitle>Manage employees</PageTitle>
-<h1 class="h3 mb-4">Manage employees</h1>
 
-@if (!string.IsNullOrEmpty(message))
-{
-	<div class="alert @(hasError ? "alert-danger" : "alert-success")" role="alert">@message</div>
-}
+<SectionContent SectionName="TopBarLeft">
+    <h5 class="mb-0 fw-bold">Manage Employees</h5>
+</SectionContent>
 
-<div class="row g-4">
-	<div class="col-lg-5">
-		<div class="card shadow-sm border-0">
-			<div class="card-header fw-bold">Employee accounts</div>
-			<div class="list-group list-group-flush">
-				@foreach (var employee in employees)
-				{
-					<button type="button" class="list-group-item list-group-item-action text-start" @onclick="() => SelectEmployee(employee.Id)">
-						<span class="fw-semibold">@employee.FirstName</span>
-						<span class="d-block small text-muted">@employee.Email</span>
-					</button>
-				}
-				@if (employees.Count == 0)
-				{
-					<div class="list-group-item text-muted">No employee accounts found.</div>
-				}
-			</div>
-		</div>
-	</div>
-	<div class="col-lg-7">
-		@if (editModel is not null)
-		{
-			<div class="card shadow-sm border-0">
-				<div class="card-header fw-bold">Update employee account</div>
-				<div class="card-body">
-					<EditForm Model="editModel" OnValidSubmit="SaveEmployee" FormName="EditEmployeeForm">
-						<DataAnnotationsValidator />
-						<div class="mb-3">
-							<label class="form-label" for="displayName">Full name</label>
-							<InputText id="displayName" class="form-control" @bind-Value="editModel.DisplayName" />
-							<ValidationMessage For="() => editModel.DisplayName" />
-						</div>
-						<div class="mb-3">
-							<label class="form-label" for="email">Email</label>
-							<InputText id="email" type="email" class="form-control" @bind-Value="editModel.Email" />
-							<ValidationMessage For="() => editModel.Email" />
-						</div>
-						<hr />
-						<p class="small text-muted">Leave password blank to keep the current password.</p>
-						<div class="mb-3">
-							<label class="form-label" for="newPassword">New password</label>
-							<InputText id="newPassword" type="password" class="form-control" @bind-Value="editModel.NewPassword" autocomplete="new-password" />
-						</div>
-						<div class="mb-3">
-							<label class="form-label" for="confirmPassword">Confirm new password</label>
-							<InputText id="confirmPassword" type="password" class="form-control" @bind-Value="editModel.ConfirmPassword" autocomplete="new-password" />
-						</div>
-						<button type="submit" class="btn btn-primary" disabled="@isSaving">@(isSaving ? "Saving..." : "Save changes")</button>
-					</EditForm>
-				</div>
-			</div>
-		}
-		else
-		{
-			<div class="alert alert-info">Select an employee to update their account.</div>
-		}
-	</div>
+<div class="container-fluid py-3">
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white fw-bold">Employee accounts</div>
+                <div class="list-group list-group-flush">
+                    @foreach (var employee in employees)
+                    {
+                        <button type="button"
+                                class="list-group-item list-group-item-action text-start @(editModel?.Id == employee.Id ? "active" : "")"
+                                @onclick="() => SelectEmployee(employee.Id)">
+                            <span class="fw-semibold">@($"{employee.FirstName} {employee.LastName}".Trim())</span>
+                            <span class="d-block small @(editModel?.Id == employee.Id ? "text-white-50" : "text-muted")">@employee.Email</span>
+                        </button>
+                    }
+                    @if (employees.Count == 0)
+                    {
+                        <div class="list-group-item text-muted">No employee accounts found.</div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            @if (editModel is not null)
+            {
+                <div class="card shadow-sm border-0">
+                    <div class="card-header bg-white fw-bold">Update employee account</div>
+                    <div class="card-body">
+                        <EditForm Model="editModel" OnValidSubmit="SaveEmployee" FormName="EditEmployeeForm">
+                            <DataAnnotationsValidator />
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold" for="firstName">First Name</label>
+                                    <InputText id="firstName" class="form-control" @bind-Value="editModel.FirstName" />
+                                    <ValidationMessage For="() => editModel.FirstName" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold" for="lastName">Last Name</label>
+                                    <InputText id="lastName" class="form-control" @bind-Value="editModel.LastName" />
+                                    <ValidationMessage For="() => editModel.LastName" />
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold" for="email">Email</label>
+                                <InputText id="email" type="email" class="form-control" @bind-Value="editModel.Email" />
+                                <ValidationMessage For="() => editModel.Email" />
+                            </div>
+                            <hr />
+                            <p class="small text-muted">Leave password blank to keep the current password.</p>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold" for="newPassword">New password</label>
+                                    <InputText id="newPassword" type="password" class="form-control" @bind-Value="editModel.NewPassword" autocomplete="new-password" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold" for="confirmPassword">Confirm new password</label>
+                                    <InputText id="confirmPassword" type="password" class="form-control" @bind-Value="editModel.ConfirmPassword" autocomplete="new-password" />
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary fw-semibold" disabled="@isSaving">
+                                @(isSaving ? "Saving..." : "Save changes")
+                            </button>
+                        </EditForm>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-info">Select an employee to update their account.</div>
+            }
+        </div>
+    </div>
 </div>
 
 @code {
-	private List<ApplicationUser> employees = [];
-	private EmployeeEditModel? editModel;
-	private string? message;
-	private bool hasError;
-	private bool isSaving;
+    private List<ApplicationUser> employees = [];
+    private EmployeeEditModel? editModel;
+    private bool isSaving;
+    private string currentUserId = string.Empty;
+    private string currentActorName = "Admin";
 
-	protected override async Task OnInitializedAsync()
-	{
-		await LoadEmployees();
-	}
+    private UserManager<ApplicationUser> CreateIsolatedUserManager(AppDbContext db)
+    {
+        var store = new UserStore<ApplicationUser>(db);
+        return new UserManager<ApplicationUser>(
+            store,
+            IdentityOptionsAccessor,
+            PasswordHasher,
+            UserValidators,
+            PasswordValidators,
+            KeyNormalizer,
+            Errors,
+            Services,
+            Logger);
+    }
 
-	private async Task LoadEmployees()
-	{
-		employees = (await UserManager.GetUsersInRoleAsync(IdentityRoles.Employee))
-			.OrderBy(user => user.Email)
-			.ToList();
-	}
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        currentUserId = authState.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        await LoadEmployees();
+    }
 
-	private void SelectEmployee(string userId)
-	{
-		var employee = employees.FirstOrDefault(user => user.Id == userId);
-		if (employee is null)
-		{
-			return;
-		}
+    private async Task LoadEmployees()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
 
-		editModel = new EmployeeEditModel
-		{
-			Id = employee.Id,
-			DisplayName = employee.FirstName,
-			Email = employee.Email ?? string.Empty
-		};
-		message = null;
-	}
+        if (!string.IsNullOrWhiteSpace(currentUserId))
+        {
+            var actor = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == currentUserId);
+            if (actor is not null)
+            {
+                var combined = $"{actor.FirstName} {actor.LastName}".Trim();
+                currentActorName = !string.IsNullOrWhiteSpace(combined) ? combined : actor.Email ?? "Admin";
+            }
+        }
 
-	private async Task SaveEmployee()
-	{
-		if (editModel is null)
-		{
-			return;
-		}
+        var employeeRole = await db.Roles.AsNoTracking().FirstOrDefaultAsync(r => r.Name == IdentityRoles.Employee);
+        if (employeeRole is null)
+        {
+            employees = [];
+            return;
+        }
 
-		hasError = true;
-		if (!new EmailAddressAttribute().IsValid(editModel.Email))
-		{
-			message = "Enter a valid email address.";
-			return;
-		}
-		if (!string.IsNullOrEmpty(editModel.NewPassword)
-			&& (editModel.NewPassword.Length < 10 || editModel.NewPassword != editModel.ConfirmPassword))
-		{
-			message = "The new password must be at least 10 characters and match the confirmation.";
-			return;
-		}
+        var employeeIds = await db.UserRoles
+            .Where(ur => ur.RoleId == employeeRole.Id)
+            .Select(ur => ur.UserId)
+            .ToListAsync();
 
-		isSaving = true;
-		var employee = await UserManager.FindByIdAsync(editModel.Id);
-		if (employee is null || !await UserManager.IsInRoleAsync(employee, IdentityRoles.Employee))
-		{
-			message = "The selected employee account could not be found.";
-			isSaving = false;
-			return;
-		}
+        employees = await db.Users
+            .AsNoTracking()
+            .Where(u => employeeIds.Contains(u.Id))
+            .OrderBy(u => u.FirstName)
+            .ToListAsync();
+    }
 
-		var matchingUser = await UserManager.FindByEmailAsync(editModel.Email);
-		if (matchingUser is not null && matchingUser.Id != employee.Id)
-		{
-			message = "That email address is already in use.";
-			isSaving = false;
-			return;
-		}
+    private void SelectEmployee(string userId)
+    {
+        var employee = employees.FirstOrDefault(user => user.Id == userId);
+        if (employee is null) return;
 
-		employee.FirstName = editModel.DisplayName.Trim();
-		var emailResult = await UserManager.SetEmailAsync(employee, editModel.Email.Trim());
-		if (!emailResult.Succeeded)
-		{
-			message = string.Join(" ", emailResult.Errors.Select(error => error.Description));
-			isSaving = false;
-			return;
-		}
+        editModel = new EmployeeEditModel
+        {
+            Id = employee.Id,
+            FirstName = employee.FirstName,
+            LastName = employee.LastName,
+            Email = employee.Email ?? string.Empty
+        };
+    }
 
-		var usernameResult = await UserManager.SetUserNameAsync(employee, editModel.Email.Trim());
-		if (!usernameResult.Succeeded)
-		{
-			message = string.Join(" ", usernameResult.Errors.Select(error => error.Description));
-			isSaving = false;
-			return;
-		}
+    private async Task SaveEmployee()
+    {
+        if (editModel is null) return;
 
-		var updateResult = await UserManager.UpdateAsync(employee);
-		if (!updateResult.Succeeded)
-		{
-			message = string.Join(" ", updateResult.Errors.Select(error => error.Description));
-			isSaving = false;
-			return;
-		}
+        if (!new EmailAddressAttribute().IsValid(editModel.Email))
+        {
+            AlertService.Show("Enter a valid email address.", "alert-warning");
+            return;
+        }
 
-		if (!string.IsNullOrEmpty(editModel.NewPassword))
-		{
-			var resetToken = await UserManager.GeneratePasswordResetTokenAsync(employee);
-			var passwordResult = await UserManager.ResetPasswordAsync(employee, resetToken, editModel.NewPassword);
-			if (!passwordResult.Succeeded)
-			{
-				message = string.Join(" ", passwordResult.Errors.Select(error => error.Description));
-				isSaving = false;
-				return;
-			}
-		}
+        if (!string.IsNullOrEmpty(editModel.NewPassword)
+            && (editModel.NewPassword.Length < 5 || editModel.NewPassword != editModel.ConfirmPassword))
+        {
+            AlertService.Show("The new password must be at least 5 characters and match the confirmation.", "alert-warning");
+            return;
+        }
 
-		await LoadEmployees();
-		SelectEmployee(employee.Id);
-		message = "Employee account updated.";
-		hasError = false;
-		isSaving = false;
-	}
+        try
+        {
+            isSaving = true;
+            await using var db = await DbFactory.CreateDbContextAsync();
+            using var userManager = CreateIsolatedUserManager(db);
 
-	private sealed class EmployeeEditModel
-	{
-		public string Id { get; set; } = string.Empty;
+            var employee = await userManager.FindByIdAsync(editModel.Id);
+            if (employee is null || !await userManager.IsInRoleAsync(employee, IdentityRoles.Employee))
+            {
+                AlertService.Show("The selected employee account could not be found.", "alert-danger");
+                return;
+            }
 
-		[Required, StringLength(100)]
-		public string DisplayName { get; set; } = string.Empty;
+            var trimmedEmail = editModel.Email.Trim();
+            var oldEmail = employee.Email ?? string.Empty;
+            bool emailChanged = !string.Equals(oldEmail, trimmedEmail, StringComparison.OrdinalIgnoreCase);
 
-		[Required, EmailAddress, StringLength(256)]
-		public string Email { get; set; } = string.Empty;
+            if (emailChanged)
+            {
+                var matchingUser = await userManager.FindByEmailAsync(trimmedEmail);
+                if (matchingUser is not null && matchingUser.Id != employee.Id)
+                {
+                    AlertService.Show("That email address is already in use.", "alert-warning");
+                    return;
+                }
 
-		public string? NewPassword { get; set; }
+                var emailResult = await userManager.SetEmailAsync(employee, trimmedEmail);
+                if (!emailResult.Succeeded)
+                {
+                    AlertService.Show(string.Join(" ", emailResult.Errors.Select(error => error.Description)), "alert-danger");
+                    return;
+                }
 
-		public string? ConfirmPassword { get; set; }
-	}
+                var usernameResult = await userManager.SetUserNameAsync(employee, trimmedEmail);
+                if (!usernameResult.Succeeded)
+                {
+                    AlertService.Show(string.Join(" ", usernameResult.Errors.Select(error => error.Description)), "alert-danger");
+                    return;
+                }
+            }
+
+            employee.FirstName = editModel.FirstName.Trim();
+            employee.LastName = editModel.LastName.Trim();
+
+            var updateResult = await userManager.UpdateAsync(employee);
+            if (!updateResult.Succeeded)
+            {
+                AlertService.Show(string.Join(" ", updateResult.Errors.Select(error => error.Description)), "alert-danger");
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(editModel.NewPassword))
+            {
+                var resetToken = await userManager.GeneratePasswordResetTokenAsync(employee);
+                var passwordResult = await userManager.ResetPasswordAsync(employee, resetToken, editModel.NewPassword);
+                if (!passwordResult.Succeeded)
+                {
+                    AlertService.Show(string.Join(" ", passwordResult.Errors.Select(error => error.Description)), "alert-danger");
+                    return;
+                }
+            }
+
+            if (emailChanged)
+            {
+                var targetName = $"{employee.FirstName} {employee.LastName}".Trim();
+                db.UserAuditLogs.Add(new UserAuditLog
+                {
+                    ActionType = "EmailChanged",
+                    Description = $"{currentActorName} changed email for {targetName} from '{oldEmail}' to '{trimmedEmail}'.",
+                    TargetUserId = employee.Id,
+                    TargetUserName = targetName,
+                    TargetUserEmail = trimmedEmail,
+                    PerformedByUserId = currentUserId,
+                    PerformedByName = currentActorName,
+                    OldValue = oldEmail,
+                    NewValue = trimmedEmail,
+                    CreatedAt = DateTime.Now
+                });
+                await db.SaveChangesAsync();
+            }
+
+            await LoadEmployees();
+            SelectEmployee(employee.Id);
+            AlertService.Show("Employee account updated.", "alert-success");
+        }
+        catch (Exception ex)
+        {
+            AlertService.Show($"Error updating employee: {ex.Message}", "alert-danger");
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private sealed class EmployeeEditModel
+    {
+        public string Id { get; set; } = string.Empty;
+
+        [Required, StringLength(50)]
+        public string FirstName { get; set; } = string.Empty;
+
+        [Required, StringLength(50)]
+        public string LastName { get; set; } = string.Empty;
+
+        [Required, EmailAddress, StringLength(256)]
+        public string Email { get; set; } = string.Empty;
+
+        public string? NewPassword { get; set; }
+
+        public string? ConfirmPassword { get; set; }
+    }
 }

@@ -4,7 +4,8 @@
     ViewData["Title"] = Model.IsFirstRun ? "Create Admin Account" : "Register";
     ViewData["ContainerWidth"] = "760px";
 
-    var nameInvalid = ViewData.ModelState["Input.DisplayName"]?.Errors.Count > 0;
+    var firstNameInvalid = ViewData.ModelState["Input.FirstName"]?.Errors.Count > 0;
+    var lastNameInvalid = ViewData.ModelState["Input.LastName"]?.Errors.Count > 0;
     var emailInvalid = ViewData.ModelState["Input.Email"]?.Errors.Count > 0;
     var passwordInvalid = ViewData.ModelState["Input.Password"]?.Errors.Count > 0;
     var confirmInvalid = ViewData.ModelState["Input.ConfirmPassword"]?.Errors.Count > 0;
@@ -25,56 +26,94 @@
             <p class="text-muted mb-4">Create a new user account for your organization.</p>
         }
 
-        <form method="post" autocomplete="off">
+        <form method="post" autocomplete="off" novalidate>
             <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
             <div class="row g-3">
-                <div class="col-md-6">
-                    <label asp-for="Input.DisplayName" class="form-label fw-semibold">Full Name</label>
-                    <input asp-for="Input.DisplayName" class="form-control @(nameInvalid ? "is-invalid" : "")" autocomplete="off" required />
-                    <span asp-validation-for="Input.DisplayName" class="invalid-feedback"></span>
+                <div class="form-field col-md-6">
+                    <label asp-for="Input.FirstName" class="form-label fw-semibold">First Name</label>
+                    <input asp-for="Input.FirstName"
+                           class="form-control @(firstNameInvalid ? "is-invalid" : "")"
+                           aria-describedby="firstNameFeedback"
+                           aria-invalid="@(firstNameInvalid ? "true" : "false")"
+                           autocomplete="off"
+                           required />
+                    <div id="firstNameFeedback" class="invalid-feedback">
+                        <span asp-validation-for="Input.FirstName"></span>
+                    </div>
                 </div>
 
-                <div class="col-md-6">
+                <div class="form-field col-md-6">
+                    <label asp-for="Input.LastName" class="form-label fw-semibold">Last Name</label>
+                    <input asp-for="Input.LastName"
+                           class="form-control @(lastNameInvalid ? "is-invalid" : "")"
+                           aria-describedby="lastNameFeedback"
+                           aria-invalid="@(lastNameInvalid ? "true" : "false")"
+                           autocomplete="off"
+                           required />
+                    <div id="lastNameFeedback" class="invalid-feedback">
+                        <span asp-validation-for="Input.LastName"></span>
+                    </div>
+                </div>
+
+                <div class="form-field col-12">
                     <label asp-for="Input.Email" class="form-label fw-semibold">Email Address</label>
-                    <input asp-for="Input.Email" type="email" class="form-control @(emailInvalid ? "is-invalid" : "")" autocomplete="off" required />
-                    <span asp-validation-for="Input.Email" class="invalid-feedback"></span>
+                    <input asp-for="Input.Email"
+                           type="email"
+                           class="form-control @(emailInvalid ? "is-invalid" : "")"
+                           aria-describedby="emailFeedback"
+                           aria-invalid="@(emailInvalid ? "true" : "false")"
+                           autocomplete="off"
+                           required />
+                    <div id="emailFeedback" class="invalid-feedback">
+                        <span asp-validation-for="Input.Email"></span>
+                    </div>
                 </div>
 
-                <div class="col-md-6">
+                <div class="form-field col-md-6">
                     <label asp-for="Input.Password" class="form-label fw-semibold">Password</label>
-                    <div class="input-group has-validation">
+                    <div class="input-group">
                         <input asp-for="Input.Password"
                                id="regPassword"
                                type="password"
                                class="form-control @(passwordInvalid ? "is-invalid" : "")"
+                               aria-describedby="passwordFeedback"
+                               aria-invalid="@(passwordInvalid ? "true" : "false")"
                                autocomplete="new-password"
                                required />
                         <button type="button"
                                 class="btn btn-outline-secondary"
+                                aria-label="Show or hide password"
                                 onclick="togglePasswordVisibility('regPassword', this)">
-                            Show
+                            <i class="bi bi-eye"></i>
                         </button>
-                        <span asp-validation-for="Input.Password" class="invalid-feedback"></span>
                     </div>
-                    <small class="form-text text-muted">Minimum 10 characters</small>
+                    <div id="passwordFeedback" class="invalid-feedback @(passwordInvalid ? "d-block" : "")">
+                        <span asp-validation-for="Input.Password"></span>
+                    </div>
+                    <small class="form-text text-muted">Minimum 5 characters</small>
                 </div>
 
-                <div class="col-md-6">
+                <div class="form-field col-md-6">
                     <label asp-for="Input.ConfirmPassword" class="form-label fw-semibold">Confirm Password</label>
-                    <div class="input-group has-validation">
+                    <div class="input-group">
                         <input asp-for="Input.ConfirmPassword"
                                id="regConfirmPassword"
                                type="password"
                                class="form-control @(confirmInvalid ? "is-invalid" : "")"
+                               aria-describedby="confirmPasswordFeedback"
+                               aria-invalid="@(confirmInvalid ? "true" : "false")"
                                autocomplete="new-password"
                                required />
                         <button type="button"
                                 class="btn btn-outline-secondary"
+                                aria-label="Show or hide confirm password"
                                 onclick="togglePasswordVisibility('regConfirmPassword', this)">
-                            Show
+                            <i class="bi bi-eye"></i>
                         </button>
-                        <span asp-validation-for="Input.ConfirmPassword" class="invalid-feedback"></span>
+                    </div>
+                    <div id="confirmPasswordFeedback" class="invalid-feedback @(confirmInvalid ? "d-block" : "")">
+                        <span asp-validation-for="Input.ConfirmPassword"></span>
                     </div>
                 </div>
 
@@ -82,23 +121,36 @@
                     <hr class="my-2" />
                 </div>
 
-                <div class="col-md-6">
+                <div class="form-field col-md-6">
                     <label asp-for="Input.SecurityQuestion" class="form-label fw-semibold">Security Question</label>
-                    <select asp-for="Input.SecurityQuestion" class="form-select @(questionInvalid ? "is-invalid" : "")" autocomplete="off" required>
+                    <select asp-for="Input.SecurityQuestion"
+                            class="form-select @(questionInvalid ? "is-invalid" : "")"
+                            aria-describedby="questionFeedback"
+                            aria-invalid="@(questionInvalid ? "true" : "false")"
+                            autocomplete="off"
+                            required>
                         <option value="">Select a security question...</option>
                         @foreach (var question in Model.Questions)
                         {
                             <option value="@question">@question</option>
                         }
                     </select>
-                    <span asp-validation-for="Input.SecurityQuestion" class="invalid-feedback"></span>
+                    <div id="questionFeedback" class="invalid-feedback">
+                        <span asp-validation-for="Input.SecurityQuestion"></span>
+                    </div>
                 </div>
 
-                <div class="col-md-6">
+                <div class="form-field col-md-6">
                     <label asp-for="Input.SecurityAnswer" class="form-label fw-semibold">Security Answer</label>
-                    <input asp-for="Input.SecurityAnswer" class="form-control @(answerInvalid ? "is-invalid" : "")" autocomplete="off" required />
-                    <span asp-validation-for="Input.SecurityAnswer" class="invalid-feedback"></span>
-                    <div class="form-text">Stored securely as a hash and cannot be recovered.</div>
+                    <input asp-for="Input.SecurityAnswer"
+                           class="form-control @(answerInvalid ? "is-invalid" : "")"
+                           aria-describedby="answerFeedback"
+                           aria-invalid="@(answerInvalid ? "true" : "false")"
+                           autocomplete="off"
+                           required />
+                    <div id="answerFeedback" class="invalid-feedback">
+                        <span asp-validation-for="Input.SecurityAnswer"></span>
+                    </div>
                 </div>
             </div>
 

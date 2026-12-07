@@ -9,7 +9,9 @@ using Microsoft.EntityFrameworkCore;
 namespace CoatchingManagement.Pages.Account;
 
 [AllowAnonymous]
-public sealed class LoginModel(SignInManager<ApplicationUser> signInManager, UserManager<ApplicationUser> userManager) : PageModel
+public sealed class LoginModel(
+    SignInManager<ApplicationUser> signInManager,
+    UserManager<ApplicationUser> userManager) : PageModel
 {
     [BindProperty]
     public LoginInput Input { get; set; } = new();
@@ -42,7 +44,7 @@ public sealed class LoginModel(SignInManager<ApplicationUser> signInManager, Use
             email,
             Input.Password,
             Input.RememberMe,
-            lockoutOnFailure: false);
+            lockoutOnFailure: true);
 
         if (result.Succeeded)
         {
@@ -56,7 +58,7 @@ public sealed class LoginModel(SignInManager<ApplicationUser> signInManager, Use
 
         if (result.IsLockedOut)
         {
-            ModelState.AddModelError(string.Empty, "This account is locked. Please try again later.");
+            ModelState.AddModelError(string.Empty, "This account is locked due to multiple failed attempts. Please try again later.");
         }
         else
         {

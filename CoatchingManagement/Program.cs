@@ -23,17 +23,16 @@ namespace CoatchingManagement
             builder.Services.AddTransient<AppDbContext>(p =>
                 p.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContext());
 
-
             builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
-                {
-                    options.User.RequireUniqueEmail = true;
-                    options.Password.RequiredLength = 5;
-                    options.Password.RequireDigit = false;
-                    options.Password.RequireUppercase = false;
-                    options.Password.RequireNonAlphanumeric = false;
-                    options.Lockout.MaxFailedAccessAttempts = 5;
-                    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-                })
+            {
+                options.User.RequireUniqueEmail = true;
+                options.Password.RequiredLength = 5;
+                options.Password.RequireDigit = false;
+                options.Password.RequireUppercase = false;
+                options.Password.RequireNonAlphanumeric = false;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+            })
                 .AddEntityFrameworkStores<AppDbContext>()
                 .AddDefaultTokenProviders();
 
@@ -48,25 +47,23 @@ namespace CoatchingManagement
                 options.FallbackPolicy = options.DefaultPolicy;
             });
 
+            builder.Services.AddScoped<AlertService>();
             builder.Services.AddScoped<ICourseService, CourseService>();
-            builder.Services.AddScoped<IStudentService,StudentService>();
             builder.Services.AddScoped<IUserService, UserService>();
-            builder.Services.AddScoped<IImageService, ImageService>();
+            builder.Services.AddScoped<IFileService, FileService>();
 
             var app = builder.Build();
             await IdentitySeeder.SeedAsync(app.Services, builder.Configuration);
-            
-            // Configure the HTTP request pipeline.
+
             if (!app.Environment.IsDevelopment())
             {
                 app.UseExceptionHandler("/Error");
-                // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
             }
 
             app.UseHttpsRedirection();
-
             app.UseStaticFiles();
+
             app.UseAuthentication();
             app.UseAuthorization();
             app.UseAntiforgery();

@@ -21,42 +21,6 @@ public static class IdentitySeeder
                 EnsureSuccess(result, $"Could not create the {role} role");
             }
         }
-
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-
-        // Check if any users exist
-        var userCount = await userManager.Users.CountAsync();
-
-        // Only seed admin if no users exist in the database
-        if (userCount > 0)
-        {
-            return;
-        }
-
-        var adminEmail = configuration["InitialAdmin:Email"];
-        var adminPassword = configuration["InitialAdmin:Password"];
-
-        // If configuration is missing, skip seeding and allow first-run registration
-        if (string.IsNullOrWhiteSpace(adminEmail) || string.IsNullOrWhiteSpace(adminPassword))
-        {
-            return;
-        }
-
-        var admin = new ApplicationUser
-        {
-            UserName = adminEmail,
-            Email = adminEmail,
-            FirstName = configuration["InitialAdmin:DisplayName"] ?? "Administrator",
-            EmailConfirmed = true
-        };
-        var createResult = await userManager.CreateAsync(admin, adminPassword);
-        EnsureSuccess(createResult, "Could not create the configured initial administrator");
-
-        if (!await userManager.IsInRoleAsync(admin, IdentityRoles.Admin))
-        {
-            var roleResult = await userManager.AddToRoleAsync(admin, IdentityRoles.Admin);
-            EnsureSuccess(roleResult, "Could not assign the configured initial administrator role");
-        }
     }
 
     private static void EnsureSuccess(IdentityResult result, string message)
@@ -68,4 +32,3 @@ public static class IdentitySeeder
         }
     }
 }
-

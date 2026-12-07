@@ -17,7 +17,10 @@ namespace CoatchingManagement.Services
             _logger = logger;
         }
 
-        public Task<ServiceResult<string>> SaveImageAsync(Stream fileStream,string originalFileName,string subFolder = "students",
+        public Task<ServiceResult<string>> SaveImageAsync(
+            Stream fileStream,
+            string originalFileName,
+            string subFolder = "students",
             CancellationToken cancellationToken = default)
         {
             return SaveFileAsync(
@@ -29,7 +32,12 @@ namespace CoatchingManagement.Services
                 cancellationToken);
         }
 
-        public async Task<ServiceResult<string>> SaveFileAsync(Stream fileStream,string originalFileName,string subFolder,string[] allowedExtensions,long maxFileSizeBytes,
+        public async Task<ServiceResult<string>> SaveFileAsync(
+            Stream fileStream,
+            string originalFileName,
+            string subFolder,
+            string[] allowedExtensions,
+            long maxFileSizeBytes,
             CancellationToken cancellationToken = default)
         {
             if (fileStream == null || !fileStream.CanRead)
@@ -38,16 +46,12 @@ namespace CoatchingManagement.Services
             if (string.IsNullOrWhiteSpace(originalFileName))
                 return ServiceResult<string>.Fail("File name is required to detect file extension.");
 
+            if (string.IsNullOrWhiteSpace(subFolder))
+                return ServiceResult<string>.Fail("Target subfolder is required.");
+
             if (fileStream.CanSeek && fileStream.Length == 0)
                 return ServiceResult<string>.Fail("Uploaded file is empty.");
 
-            if (fileStream.CanSeek && fileStream.Length > maxFileSizeBytes)
-            {
-                double maxMb = Math.Round(maxFileSizeBytes / (1024.0 * 1024.0), 2);
-                return ServiceResult<string>.Fail($"File size exceeds the maximum limit of {maxMb} MB.");
-            }
-
-            
             var extension = Path.GetExtension(originalFileName).ToLowerInvariant();
             if (string.IsNullOrEmpty(extension) || !allowedExtensions.Contains(extension))
             {
@@ -59,12 +63,21 @@ namespace CoatchingManagement.Services
             try
             {
                 string webRoot = _env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
-                string targetDirectory = Path.Combine(webRoot, "uploads", subFolder);
+                string uploadsRoot = Path.GetFullPath(Path.Combine(webRoot, "uploads"));
+                string normalizedSubFolder = subFolder.Trim('/', '\\');
+                string targetDirectory = Path.GetFullPath(Path.Combine(uploadsRoot, normalizedSubFolder));
 
+                // Guard against path traversal outside wwwroot/uploads
+                if (!targetDirectory.StartsWith(uploadsRoot, StringComparison.OrdinalIgnoreCase))
+                {
+                    _logger.LogWarning("Blocked suspicious upload subfolder path: {SubFolder}", subFolder);
+                    return ServiceResult<string>.Fail("Invalid target folder path.");
+                }
+
+                // Automatically creates wwwroot, uploads, and subFolder if they do not exist
                 if (!Directory.Exists(targetDirectory))
                     Directory.CreateDirectory(targetDirectory);
 
-                // Rename to a pure random UUID (e.g., "3f2504e0-4f89-11d3-9a0c-0305e82c3301.jpg")
                 string uuidFileName = $"{Guid.NewGuid()}{extension}";
                 fullFilePath = Path.Combine(targetDirectory, uuidFileName);
 
@@ -80,15 +93,23 @@ namespace CoatchingManagement.Services
                     await outputStream.FlushAsync(cancellationToken);
                 }
 
-                // Final size check after stream copy
+                // Post-copy validation (handles non-seekable Blazor BrowserFileStream)
                 var fileInfo = new FileInfo(fullFilePath);
+                if (fileInfo.Length == 0)
+                {
+                    File.Delete(fullFilePath);
+                    return ServiceResult<string>.Fail("Uploaded file is empty.");
+                }
+
                 if (fileInfo.Length > maxFileSizeBytes)
                 {
                     File.Delete(fullFilePath);
-                    return ServiceResult<string>.Fail("Uploaded file exceeds the allowed size limit.");
+                    double maxMb = Math.Round(maxFileSizeBytes / (1024.0 * 1024.0), 2);
+                    return ServiceResult<string>.Fail($"Uploaded file exceeds the maximum limit of {maxMb} MB.");
                 }
 
-                string relativePath = $"/uploads/{subFolder}/{uuidFileName}";
+                string urlSubFolder = normalizedSubFolder.Replace('\\', '/');
+                string relativePath = $"/uploads/{urlSubFolder}/{uuidFileName}";
                 return ServiceResult<string>.Ok(relativePath, "File saved successfully.");
             }
             catch (OperationCanceledException)

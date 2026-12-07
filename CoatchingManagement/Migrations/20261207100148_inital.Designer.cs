@@ -12,15 +12,15 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace CoatchingManagement.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261128154510_AddProfileFieldsToApplicationUser")]
-    partial class AddProfileFieldsToApplicationUser
+    [Migration("20261207100148_inital")]
+    partial class inital
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.33")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -33,16 +33,15 @@ namespace CoatchingManagement.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
 
+                    b.Property<string>("AppPassword")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
-
-                    b.Property<string>("DisplayName")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Email")
                         .HasMaxLength(256)
@@ -54,6 +53,9 @@ namespace CoatchingManagement.Migrations
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsProfileCompleted")
+                        .HasColumnType("bit");
 
                     b.Property<string>("LastName")
                         .IsRequired()
@@ -82,18 +84,11 @@ namespace CoatchingManagement.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
 
-                    b.Property<byte[]>("ProfilePicture")
-                        .HasColumnType("varbinary(max)");
-
-                    b.Property<string>("ProfilePictureContentType")
+                    b.Property<string>("ProfilePicture")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("SecurityAnswer")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("SecurityAnswerHash")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
@@ -135,8 +130,7 @@ namespace CoatchingManagement.Migrations
                         .HasColumnType("date")
                         .HasDefaultValueSql("CAST(GETDATE() AS DATE)");
 
-                    b.Property<double?>("AdmissionFee")
-                        .IsRequired()
+                    b.Property<double>("AdmissionFee")
                         .HasColumnType("float");
 
                     b.Property<string>("CourseName")
@@ -144,8 +138,7 @@ namespace CoatchingManagement.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<double?>("MonthlyFee")
-                        .IsRequired()
+                    b.Property<double>("MonthlyFee")
                         .HasColumnType("float");
 
                     b.Property<string>("Status")
@@ -157,6 +150,121 @@ namespace CoatchingManagement.Migrations
                     b.HasKey("CourseId");
 
                     b.ToTable("Courses");
+                });
+
+            modelBuilder.Entity("CoatchingManagement.Models.Enrollment", b =>
+                {
+                    b.Property<int>("KeyYear")
+                        .HasColumnType("int");
+
+                    b.Property<int>("KeyMon")
+                        .HasColumnType("int");
+
+                    b.Property<int>("KeyNo")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CourseId")
+                        .HasColumnType("nvarchar(15)");
+
+                    b.Property<string>("CertNo")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CompCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly>("EntryDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("date")
+                        .HasDefaultValueSql("CAST(GETDATE() AS DATE)");
+
+                    b.HasKey("KeyYear", "KeyMon", "KeyNo", "CourseId");
+
+                    b.HasIndex("CourseId");
+
+                    b.ToTable("Enrollments");
+                });
+
+            modelBuilder.Entity("CoatchingManagement.Models.EnrollmentSession", b =>
+                {
+                    b.Property<int>("SessionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SessionId"));
+
+                    b.Property<string>("CourseId")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("KeyMon")
+                        .HasColumnType("int");
+
+                    b.Property<int>("KeyNo")
+                        .HasColumnType("int");
+
+                    b.Property<int>("KeyYear")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LeavingReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasDefaultValue("Active");
+
+                    b.HasKey("SessionId");
+
+                    b.HasIndex("KeyYear", "KeyMon", "KeyNo", "CourseId");
+
+                    b.ToTable("EnrollmentSessions");
+                });
+
+            modelBuilder.Entity("CoatchingManagement.Models.FeeTransaction", b =>
+                {
+                    b.Property<int>("TransactionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("TransactionId"));
+
+                    b.Property<decimal>("AmountPaid")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("LedgerId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("PaymentDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Remarks")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("TransactionId");
+
+                    b.HasIndex("LedgerId");
+
+                    b.ToTable("FeeTransactions");
                 });
 
             modelBuilder.Entity("CoatchingManagement.Models.Student", b =>
@@ -209,7 +317,8 @@ namespace CoatchingManagement.Migrations
                         .HasColumnType("nvarchar(50)");
 
                     b.Property<string>("FormB")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
 
                     b.Property<string>("Gender")
                         .IsRequired()
@@ -241,12 +350,59 @@ namespace CoatchingManagement.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
-                    b.Property<DateOnly>("UpdatedDate")
+                    b.Property<DateOnly?>("UpdatedDate")
                         .HasColumnType("date");
 
                     b.HasKey("KeyYear", "KeyMon", "KeyNo");
 
                     b.ToTable("Students");
+                });
+
+            modelBuilder.Entity("CoatchingManagement.Models.StudentFeeLedger", b =>
+                {
+                    b.Property<int>("FeeLedgerId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("FeeLedgerId"));
+
+                    b.Property<string>("CourseFullName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly>("CreatedAt")
+                        .HasColumnType("date");
+
+                    b.Property<int>("FeeMonth")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FeeYear")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Head")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("SessionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StudentFullName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("FeeLedgerId");
+
+                    b.HasIndex("SessionId", "FeeMonth", "FeeYear")
+                        .IsUnique()
+                        .HasFilter("[SessionId] IS NOT NULL");
+
+                    b.ToTable("StudentFeeLedgers");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -382,6 +538,57 @@ namespace CoatchingManagement.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("CoatchingManagement.Models.Enrollment", b =>
+                {
+                    b.HasOne("CoatchingManagement.Models.Course", "Course")
+                        .WithMany("Enrollments")
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CoatchingManagement.Models.Student", "Student")
+                        .WithMany("Enrollments")
+                        .HasForeignKey("KeyYear", "KeyMon", "KeyNo")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("CoatchingManagement.Models.EnrollmentSession", b =>
+                {
+                    b.HasOne("CoatchingManagement.Models.Enrollment", "Enrollment")
+                        .WithMany("EnrollmentSessions")
+                        .HasForeignKey("KeyYear", "KeyMon", "KeyNo", "CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Enrollment");
+                });
+
+            modelBuilder.Entity("CoatchingManagement.Models.FeeTransaction", b =>
+                {
+                    b.HasOne("CoatchingManagement.Models.StudentFeeLedger", "StudentFeeLedger")
+                        .WithMany("FeeTransactions")
+                        .HasForeignKey("LedgerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("StudentFeeLedger");
+                });
+
+            modelBuilder.Entity("CoatchingManagement.Models.StudentFeeLedger", b =>
+                {
+                    b.HasOne("CoatchingManagement.Models.EnrollmentSession", "EnrollmentSession")
+                        .WithMany("StudentFeeLedger")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("EnrollmentSession");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -431,6 +638,31 @@ namespace CoatchingManagement.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("CoatchingManagement.Models.Course", b =>
+                {
+                    b.Navigation("Enrollments");
+                });
+
+            modelBuilder.Entity("CoatchingManagement.Models.Enrollment", b =>
+                {
+                    b.Navigation("EnrollmentSessions");
+                });
+
+            modelBuilder.Entity("CoatchingManagement.Models.EnrollmentSession", b =>
+                {
+                    b.Navigation("StudentFeeLedger");
+                });
+
+            modelBuilder.Entity("CoatchingManagement.Models.Student", b =>
+                {
+                    b.Navigation("Enrollments");
+                });
+
+            modelBuilder.Entity("CoatchingManagement.Models.StudentFeeLedger", b =>
+                {
+                    b.Navigation("FeeTransactions");
                 });
 #pragma warning restore 612, 618
         }

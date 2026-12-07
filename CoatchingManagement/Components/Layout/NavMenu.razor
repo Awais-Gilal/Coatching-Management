@@ -1,12 +1,19 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
+﻿@implements IDisposable
+@inject NavigationManager NavigationManager
+
+<div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
         <a class="navbar-brand" href="">CoatchingManagement</a>
     </div>
 </div>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+<input type="checkbox"
+       title="Navigation menu"
+       class="navbar-toggler"
+       checked="@isMenuOpen"
+       @onchange="OnToggleChanged" />
 
-<div class="nav-scrollable" @onclick="() => ToggleNav()">
+<div class="nav-scrollable" @onclick="CloseMenu">
     <nav class="flex-column">
         <AuthorizeView>
             <Authorized>
@@ -31,7 +38,7 @@
                     </div>
                 </AuthorizeView>
 
-                <hr class="my-3" />
+                <hr class="my-3 text-white-50" />
 
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="profile">My Profile</NavLink>
@@ -45,16 +52,37 @@
             </Authorized>
             <NotAuthorized>
                 <div class="nav-item px-3"><NavLink class="nav-link" href="account/login">Sign in</NavLink></div>
-                <div class="nav-item px-3"><NavLink class="nav-link" href="account/register">Register</NavLink></div>
             </NotAuthorized>
         </AuthorizeView>
     </nav>
 </div>
 
 @code {
-    private void ToggleNav()
+    private bool isMenuOpen;
+
+    protected override void OnInitialized()
     {
-        // This will trigger the checkbox toggle in JavaScript if needed
-        // For now, Blazor handles the click event automatically
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnToggleChanged(ChangeEventArgs e)
+    {
+        isMenuOpen = e.Value is bool b && b;
+    }
+
+    private void CloseMenu()
+    {
+        isMenuOpen = false;
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        isMenuOpen = false;
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
     }
 }

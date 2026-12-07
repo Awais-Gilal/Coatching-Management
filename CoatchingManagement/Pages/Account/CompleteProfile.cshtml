@@ -1,0 +1,91 @@
+﻿@page "/account/complete-profile"
+@model CompleteProfileModel
+@{
+    ViewData["Title"] = "Complete Your Profile";
+    ViewData["ContainerWidth"] = "680px";
+
+    var firstNameInvalid = ViewData.ModelState["Input.FirstName"]?.Errors.Count > 0;
+    var lastNameInvalid = ViewData.ModelState["Input.LastName"]?.Errors.Count > 0;
+    var questionInvalid = ViewData.ModelState["Input.SecurityQuestion"]?.Errors.Count > 0;
+    var answerInvalid = ViewData.ModelState["Input.SecurityAnswer"]?.Errors.Count > 0;
+    var pictureInvalid = ViewData.ModelState["ProfileImage"]?.Errors.Count > 0;
+}
+
+<section class="card shadow-sm border-0">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h1 class="h3 mb-0">Complete Your Profile</h1>
+            <form method="post" asp-page="/Account/Logout" class="m-0">
+                <button type="submit" class="btn btn-sm btn-outline-danger">Sign out</button>
+            </form>
+        </div>
+        <p class="text-muted mb-4">Please verify your details, set your security question, and upload a profile picture to continue.</p>
+
+        <form method="post" enctype="multipart/form-data" autocomplete="off" novalidate>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label asp-for="ProfileImage" class="form-label fw-semibold">Profile Picture <span class="text-danger">*</span></label>
+                    <input asp-for="ProfileImage"
+                           type="file"
+                           accept=".jpg,.jpeg,.png,.webp"
+                           class="form-control @(pictureInvalid ? "is-invalid" : "")"
+                           required />
+                    <div class="invalid-feedback">
+                        <span asp-validation-for="ProfileImage"></span>
+                    </div>
+                    <small class="text-muted">Allowed: JPG, PNG, WEBP (Max 5 MB)</small>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Input.FirstName" class="form-label fw-semibold">First Name</label>
+                    <input asp-for="Input.FirstName"
+                           class="form-control @(firstNameInvalid ? "is-invalid" : "")"
+                           required />
+                    <div class="invalid-feedback">
+                        <span asp-validation-for="Input.FirstName"></span>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Input.LastName" class="form-label fw-semibold">Last Name</label>
+                    <input asp-for="Input.LastName"
+                           class="form-control @(lastNameInvalid ? "is-invalid" : "")"
+                           required />
+                    <div class="invalid-feedback">
+                        <span asp-validation-for="Input.LastName"></span>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Input.SecurityQuestion" class="form-label fw-semibold">Security Question</label>
+                    <select asp-for="Input.SecurityQuestion"
+                            class="form-select @(questionInvalid ? "is-invalid" : "")"
+                            required>
+                        <option value="">Select a security question...</option>
+                        @foreach (var question in Model.Questions)
+                        {
+                            <option value="@question">@question</option>
+                        }
+                    </select>
+                    <div class="invalid-feedback">
+                        <span asp-validation-for="Input.SecurityQuestion"></span>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Input.SecurityAnswer" class="form-label fw-semibold">Security Answer</label>
+                    <input asp-for="Input.SecurityAnswer"
+                           class="form-control @(answerInvalid ? "is-invalid" : "")"
+                           required />
+                    <div class="invalid-feedback">
+                        <span asp-validation-for="Input.SecurityAnswer"></span>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 mt-4 fw-semibold">
+                Save & Continue to Dashboard
+            </button>
+        </form>
+    </div>
+</section>

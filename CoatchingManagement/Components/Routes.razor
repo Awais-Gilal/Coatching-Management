@@ -2,7 +2,25 @@
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
             <NotAuthorized>
-                <p>You are not authorized to view this page. <a href="/account/login">Sign in</a></p>
+                @if (context.User.Identity?.IsAuthenticated == true)
+                {
+                    <div class="container py-5" style="max-width: 600px;">
+                        <div class="alert alert-danger shadow-sm">
+                            <h5 class="mb-1">Access Denied</h5>
+                            <p class="mb-2">You do not have permission to view this page.</p>
+                            <a href="/dashboard" class="btn btn-sm btn-primary">Return to Dashboard</a>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="container py-5" style="max-width: 600px;">
+                        <div class="alert alert-warning shadow-sm">
+                            <p class="mb-2">You are not signed in.</p>
+                            <a href="/account/login" class="btn btn-sm btn-primary">Sign in</a>
+                        </div>
+                    </div>
+                }
             </NotAuthorized>
         </AuthorizeRouteView>
         <FocusOnNavigate RouteData="routeData" Selector="h1" />

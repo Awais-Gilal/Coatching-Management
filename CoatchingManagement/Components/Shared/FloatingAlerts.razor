@@ -1,0 +1,33 @@
+﻿@using CoatchingManagement.Services
+@inject AlertService AlertService
+@implements IDisposable
+
+<div class="position-fixed end-0 px-3 px-md-4" style="top: 4.1rem; z-index: 1060; width: 100%; max-width: min(440px, 100%); pointer-events: none;">
+    @foreach (var alert in AlertService.Alerts)
+    {
+        <div @key="alert.Id" class="alert @alert.ThemeClass shadow d-flex align-items-center justify-content-between mb-2" style="pointer-events: auto;" role="alert">
+            <span class="small">@alert.Message</span>
+            <button type="button"
+                    class="btn-close ms-3"
+                    aria-label="Close"
+                    @onclick="() => AlertService.Remove(alert.Id)"></button>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        AlertService.OnChange += HandleStateChanged;
+    }
+
+    private void HandleStateChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        AlertService.OnChange -= HandleStateChanged;
+    }
+}

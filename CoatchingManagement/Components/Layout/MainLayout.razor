@@ -1,8 +1,13 @@
 ﻿@inherits LayoutComponentBase
+@using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Sections
-@using Microsoft.AspNetCore.Identity
-@inject UserManager<ApplicationUser> UserManager
+@using Microsoft.EntityFrameworkCore
+@using CoatchingManagement.Data
+@using CoatchingManagement.Components.Shared
+@inject IDbContextFactory<AppDbContext> DbFactory
 @inject AuthenticationStateProvider AuthenticationStateProvider
+@inject AlertService AlertService
+@implements IDisposable
 
 <div class="page">
     <div class="sidebar">
@@ -10,21 +15,23 @@
     </div>
 
     <main>
-        <div class="top-row px-4 d-flex align-items-center justify-content-between sticky-top bg-light border-bottom" style="z-index: 1020;">
-            <div class="d-flex align-items-center gap-2 flex-grow-1 me-3">
+        <div class="top-row px-3 px-md-4 d-flex align-items-center justify-content-between sticky-top bg-light border-bottom">
+            <div class="d-flex align-items-center gap-2 flex-grow-1 me-2 text-truncate">
                 <SectionOutlet SectionName="TopBarLeft" />
             </div>
 
-            <div class="text-nowrap">
+            <div class="text-nowrap d-none d-sm-block">
                 <AuthorizeView>
-                    <Authorized>
-                        <span class="text-muted small">Welcome back, <strong>@displayName</strong>!</span>
+                    <Authorized Context="authContext">
+                        <span class="text-muted small">Welcome back, <strong>@GetDisplayName(authContext.User)</strong>!</span>
                     </Authorized>
                 </AuthorizeView>
             </div>
         </div>
 
-        <article class="content px-4">
+        <FloatingAlerts />
+
+        <article class="content px-3 px-md-4">
             @Body
         </article>
     </main>
@@ -37,19 +44,91 @@
 </div>
 
 @code {
-    private string displayName = "User";
+    private string? cachedFullName;
+    private string? loadedForUserKey;
 
-    protected override async Task OnInitializedAsync()
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    protected override void OnInitialized()
     {
-        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
-        var principal = authState.User;
+        AlertService.OnProfileUpdated += HandleProfileUpdated;
+    }
 
-        if (principal.Identity?.IsAuthenticated == true)
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadUserFullNameAsync();
+    }
+
+    private async Task LoadUserFullNameAsync(bool forceReload = false)
+    {
+        var authState = AuthStateTask is not null
+            ? await AuthStateTask
+            : await AuthenticationStateProvider.GetAuthenticationStateAsync();
+
+        var principal = authState.User;
+        if (principal.Identity?.IsAuthenticated != true)
         {
-            var appUser = await UserManager.GetUserAsync(principal);
-            displayName = !string.IsNullOrWhiteSpace(appUser?.DisplayName)
-                ? appUser.DisplayName
-                : principal.Identity.Name ?? "User";
+            cachedFullName = null;
+            loadedForUserKey = null;
+            return;
         }
+
+        var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+        var email = principal.FindFirstValue(ClaimTypes.Email) ?? principal.Identity.Name;
+        var currentKey = $"{userId}|{email}";
+
+        if (!forceReload && loadedForUserKey == currentKey && !string.IsNullOrWhiteSpace(cachedFullName))
+        {
+            return;
+        }
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        var appUser = !string.IsNullOrWhiteSpace(userId)
+            ? await db.Users.AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => new { u.FirstName, u.LastName, u.Email })
+                .FirstOrDefaultAsync()
+            : null;
+
+        if (appUser is null && !string.IsNullOrWhiteSpace(email))
+        {
+            var normalizedEmail = email.Trim().ToUpperInvariant();
+            appUser = await db.Users.AsNoTracking()
+                .Where(u => u.NormalizedEmail == normalizedEmail || u.NormalizedUserName == normalizedEmail)
+                .Select(u => new { u.FirstName, u.LastName, u.Email })
+                .FirstOrDefaultAsync();
+        }
+
+        if (appUser is not null)
+        {
+            var combined = $"{appUser.FirstName} {appUser.LastName}".Trim();
+            cachedFullName = !string.IsNullOrWhiteSpace(combined)
+                ? combined
+                : appUser.Email ?? email ?? "User";
+            loadedForUserKey = currentKey;
+        }
+    }
+
+    private string GetDisplayName(ClaimsPrincipal user)
+    {
+        if (!string.IsNullOrWhiteSpace(cachedFullName))
+        {
+            return cachedFullName;
+        }
+
+        return user.Identity?.Name ?? "User";
+    }
+
+    private async void HandleProfileUpdated()
+    {
+        await LoadUserFullNameAsync(forceReload: true);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        AlertService.OnProfileUpdated -= HandleProfileUpdated;
     }
 }

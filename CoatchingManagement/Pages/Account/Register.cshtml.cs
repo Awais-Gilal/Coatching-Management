@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using CoatchingManagement.Data;
 using CoatchingManagement.Identity;
+using CoatchingManagement.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -9,125 +11,119 @@ using Microsoft.EntityFrameworkCore;
 namespace CoatchingManagement.Pages.Account;
 
 [AllowAnonymous]
-public sealed class RegisterModel(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager) : PageModel
+public sealed class RegisterModel(
+    UserManager<ApplicationUser> userManager,
+    SignInManager<ApplicationUser> signInManager,
+    IDbContextFactory<AppDbContext> dbFactory) : PageModel
 {
     [BindProperty]
     public RegisterInput Input { get; set; } = new();
 
     public bool IsFirstRun { get; private set; }
-
     public IReadOnlyList<string> Questions => SecurityQuestions.All;
 
     public async Task<IActionResult> OnGetAsync()
     {
-        IsFirstRun = !await userManager.Users.AnyAsync();
-
-        if (!IsFirstRun && !User.Identity?.IsAuthenticated == true)
+        var hasAnyUser = await userManager.Users.AnyAsync();
+        if (hasAnyUser)
         {
             return LocalRedirect(Url.Content("~/account/login"));
         }
 
+        IsFirstRun = true;
         return Page();
     }
 
     public async Task<IActionResult> OnPostAsync()
     {
-        var userCount = await userManager.Users.CountAsync();
-        if (userCount > 0 && !User.Identity?.IsAuthenticated == true)
+        var hasAnyUser = await userManager.Users.AnyAsync();
+        if (hasAnyUser)
         {
             return LocalRedirect(Url.Content("~/account/login"));
         }
 
-        IsFirstRun = userCount == 0;
-
-        if (!SecurityQuestions.All.Contains(Input.SecurityQuestion))
-        {
-            ModelState.AddModelError("Input.SecurityQuestion", "Select a valid security question.");
-        }
+        IsFirstRun = true;
 
         if (!ModelState.IsValid)
         {
             return Page();
         }
 
-        var existingUser = await userManager.FindByEmailAsync(Input.Email);
-        if (existingUser is not null)
-        {
-            ModelState.AddModelError("Input.Email", "This email address is already registered.");
-            return Page();
-        }
+        var fullName = $"{Input.FirstName.Trim()} {Input.LastName.Trim()}".Trim();
+        var email = Input.Email.Trim();
 
         var user = new ApplicationUser
         {
-            UserName = Input.Email,
-            Email = Input.Email,
-            DisplayName = Input.DisplayName.Trim(),
-            SecurityQuestion = Input.SecurityQuestion,
-            SecurityAnswer = Input.SecurityAnswer.Trim()
+            FirstName = Input.FirstName.Trim(),
+            LastName = Input.LastName.Trim(),
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true,
+            SecurityQuestion = Input.SecurityQuestion.Trim(),
+            SecurityAnswer = Input.SecurityAnswer.Trim(),
+            IsProfileCompleted = false,
+            CreatedAt = DateTime.Now
         };
-        user.SecurityAnswerHash = userManager.PasswordHasher.HashPassword(user, NormalizeAnswer(Input.SecurityAnswer));
 
         var createResult = await userManager.CreateAsync(user, Input.Password);
         if (!createResult.Succeeded)
         {
-            AddErrors(createResult);
+            foreach (var error in createResult.Errors)
+            {
+                ModelState.AddModelError(string.Empty, error.Description);
+            }
             return Page();
         }
 
-        var role = IsFirstRun ? IdentityRoles.Admin : IdentityRoles.Employee;
-        var roleResult = await userManager.AddToRoleAsync(user, role);
-        if (!roleResult.Succeeded)
+        await userManager.AddToRoleAsync(user, IdentityRoles.Admin);
+
+        // Save registration history
+        await using (var db = await dbFactory.CreateDbContextAsync())
         {
-            await userManager.DeleteAsync(user);
-            AddErrors(roleResult);
-            return Page();
+            db.UserAuditLogs.Add(new UserAuditLog
+            {
+                ActionType = "UserRegistered",
+                Description = $"First-time Admin account registered for {fullName} ({email}).",
+                TargetUserId = user.Id,
+                TargetUserName = fullName,
+                TargetUserEmail = email,
+                PerformedByUserId = user.Id,
+                PerformedByName = $"{fullName} (Self)",
+                NewValue = IdentityRoles.Admin,
+                CreatedAt = DateTime.Now
+            });
+            await db.SaveChangesAsync();
         }
 
         await signInManager.SignInAsync(user, isPersistent: false);
 
-        return LocalRedirect(Url.Content(IsFirstRun ? "~/dashboard" : "~/"));
-    }
+        TempData["AlertMessage"] = "Admin account created successfully!";
+        TempData["AlertTheme"] = "alert-success";
 
-    private void AddErrors(IdentityResult result)
-    {
-        foreach (var error in result.Errors)
-        {
-            if (error.Code.Contains("Email", StringComparison.OrdinalIgnoreCase) ||
-                error.Code.Contains("UserName", StringComparison.OrdinalIgnoreCase))
-            {
-                ModelState.AddModelError("Input.Email", error.Description);
-            }
-            else if (error.Code.Contains("Password", StringComparison.OrdinalIgnoreCase))
-            {
-                ModelState.AddModelError("Input.Password", error.Description);
-            }
-            else
-            {
-                ModelState.AddModelError(string.Empty, error.Description);
-            }
-        }
+        return LocalRedirect(Url.Content("~/dashboard"));
     }
-
-    private static string NormalizeAnswer(string answer) => answer.Trim().ToUpperInvariant();
 
     public sealed class RegisterInput
     {
-        [Required, StringLength(100)]
-        public string DisplayName { get; set; } = string.Empty;
+        [Required(ErrorMessage = "First name is required."), StringLength(50)]
+        public string FirstName { get; set; } = string.Empty;
 
-        [Required, EmailAddress, StringLength(256)]
+        [Required(ErrorMessage = "Last name is required."), StringLength(50)]
+        public string LastName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Email address is required."), EmailAddress, StringLength(256)]
         public string Email { get; set; } = string.Empty;
 
-        [Required, MinLength(10), DataType(DataType.Password)]
+        [Required(ErrorMessage = "Password is required."), MinLength(5), DataType(DataType.Password)]
         public string Password { get; set; } = string.Empty;
 
-        [Required, Compare(nameof(Password)), DataType(DataType.Password)]
+        [Required, Compare(nameof(Password), ErrorMessage = "Passwords do not match."), DataType(DataType.Password)]
         public string ConfirmPassword { get; set; } = string.Empty;
 
-        [Required]
+        [Required(ErrorMessage = "Please select a security question.")]
         public string SecurityQuestion { get; set; } = string.Empty;
 
-        [Required, StringLength(200, MinimumLength = 2), DataType(DataType.Password)]
+        [Required(ErrorMessage = "Security answer is required."), StringLength(200)]
         public string SecurityAnswer { get; set; } = string.Empty;
     }
 }

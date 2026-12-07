@@ -14,7 +14,6 @@ public sealed class ForgotPasswordModel(UserManager<ApplicationUser> userManager
     public ForgotPasswordInput Input { get; set; } = new();
 
     public bool IsEmailVerified { get; private set; }
-
     public string LoadedSecurityQuestion { get; private set; } = string.Empty;
 
     public IActionResult OnGet()
@@ -45,8 +44,7 @@ public sealed class ForgotPasswordModel(UserManager<ApplicationUser> userManager
             return Page();
         }
 
-        if (string.IsNullOrWhiteSpace(user.SecurityQuestion) ||
-            (string.IsNullOrWhiteSpace(user.SecurityAnswerHash) && string.IsNullOrWhiteSpace(user.SecurityAnswer)))
+        if (string.IsNullOrWhiteSpace(user.SecurityQuestion) || string.IsNullOrWhiteSpace(user.SecurityAnswer))
         {
             ModelState.AddModelError(string.Empty, "Security question is not configured for this account. Please contact your administrator.");
             return Page();
@@ -75,8 +73,7 @@ public sealed class ForgotPasswordModel(UserManager<ApplicationUser> userManager
             return Page();
         }
 
-        if (string.IsNullOrWhiteSpace(user.SecurityQuestion) ||
-            (string.IsNullOrWhiteSpace(user.SecurityAnswerHash) && string.IsNullOrWhiteSpace(user.SecurityAnswer)))
+        if (string.IsNullOrWhiteSpace(user.SecurityQuestion) || string.IsNullOrWhiteSpace(user.SecurityAnswer))
         {
             ModelState.AddModelError(string.Empty, "Security question is not configured for this account. Please contact your administrator.");
             return Page();
@@ -90,18 +87,10 @@ public sealed class ForgotPasswordModel(UserManager<ApplicationUser> userManager
             return Page();
         }
 
-        var normalizedInputAnswer = NormalizeAnswer(Input.SecurityAnswer);
-        var isAnswerValid = false;
-
-        if (!string.IsNullOrWhiteSpace(user.SecurityAnswerHash))
-        {
-            var verifyResult = userManager.PasswordHasher.VerifyHashedPassword(user, user.SecurityAnswerHash, normalizedInputAnswer);
-            isAnswerValid = verifyResult is PasswordVerificationResult.Success or PasswordVerificationResult.SuccessRehashNeeded;
-        }
-        else if (!string.IsNullOrWhiteSpace(user.SecurityAnswer))
-        {
-            isAnswerValid = string.Equals(NormalizeAnswer(user.SecurityAnswer), normalizedInputAnswer, StringComparison.Ordinal);
-        }
+        var isAnswerValid = string.Equals(
+            user.SecurityAnswer.Trim(),
+            Input.SecurityAnswer.Trim(),
+            StringComparison.OrdinalIgnoreCase);
 
         if (!isAnswerValid)
         {
@@ -120,10 +109,11 @@ public sealed class ForgotPasswordModel(UserManager<ApplicationUser> userManager
             return Page();
         }
 
-        return LocalRedirect(Url.Content("~/account/login?reset=1"));
-    }
+        TempData["AlertMessage"] = "Password reset successfully. Please sign in with your new password.";
+        TempData["AlertTheme"] = "alert-success";
 
-    private static string NormalizeAnswer(string answer) => answer.Trim().ToUpperInvariant();
+        return LocalRedirect(Url.Content("~/account/login"));
+    }
 
     public sealed class ForgotPasswordInput
     {
@@ -133,7 +123,7 @@ public sealed class ForgotPasswordModel(UserManager<ApplicationUser> userManager
         [Required, StringLength(200, MinimumLength = 1)]
         public string SecurityAnswer { get; set; } = string.Empty;
 
-        [Required, MinLength(10), DataType(DataType.Password)]
+        [Required, MinLength(5), DataType(DataType.Password)]
         public string NewPassword { get; set; } = string.Empty;
 
         [Required, Compare(nameof(NewPassword), ErrorMessage = "Passwords do not match."), DataType(DataType.Password)]

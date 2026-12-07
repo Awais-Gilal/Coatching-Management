@@ -6,7 +6,6 @@
 
     var emailInvalid = ViewData.ModelState["Input.Email"]?.Errors.Count > 0;
     var passwordInvalid = ViewData.ModelState["Input.Password"]?.Errors.Count > 0;
-    var isPasswordReset = Request.Query["reset"] == "1";
 }
 
 <section class="card shadow-sm border-0">
@@ -14,16 +13,7 @@
         <h1 class="h3 mb-2">Coaching Management</h1>
         <p class="text-muted mb-4">Sign in to your account</p>
 
-        @if (isPasswordReset)
-        {
-            <div class="alert alert-success py-2 small" role="alert">
-                Password reset successfully. Please sign in with your new password.
-            </div>
-        }
-
-        <form method="post" autocomplete="off">
-            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
-
+        <form method="post" autocomplete="off" novalidate>
             <div class="mb-3">
                 <label asp-for="Input.Email" class="form-label fw-semibold">Email Address</label>
                 <input asp-for="Input.Email"
@@ -37,7 +27,6 @@
             <div class="mb-3">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <label asp-for="Input.Password" class="form-label fw-semibold mb-0">Password</label>
-                   
                 </div>
                 <div class="input-group has-validation">
                     <input asp-for="Input.Password"
@@ -53,8 +42,7 @@
                     </button>
                     <span asp-validation-for="Input.Password" class="invalid-feedback"></span>
                 </div>
-                <div class="d-flex justify-content-between align-items-center mb-1">
-                   
+                <div class="d-flex justify-content-end align-items-center mt-1">
                     <a href="/account/forgot-password" class="small text-decoration-none">Forgot password?</a>
                 </div>
             </div>
