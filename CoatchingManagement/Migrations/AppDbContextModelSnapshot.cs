@@ -127,16 +127,16 @@ namespace CoatchingManagement.Migrations
                         .HasColumnType("date")
                         .HasDefaultValueSql("CAST(GETDATE() AS DATE)");
 
-                    b.Property<double>("AdmissionFee")
-                        .HasColumnType("float");
+                    b.Property<decimal>("AdmissionFee")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("CourseName")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<double>("MonthlyFee")
-                        .HasColumnType("float");
+                    b.Property<decimal>("MonthlyFee")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("Status")
                         .IsRequired()

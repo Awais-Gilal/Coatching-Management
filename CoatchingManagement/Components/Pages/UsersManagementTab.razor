@@ -1,5 +1,6 @@
 ﻿@using System.ComponentModel.DataAnnotations
 @using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.Identity
 @using Microsoft.AspNetCore.Identity.EntityFrameworkCore
 @using Microsoft.EntityFrameworkCore
@@ -32,42 +33,42 @@
 else
 {
     <!-- 3 KPI Boxes -->
-    <div class="row g-3 mb-4">
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm bg-light">
-                <div class="card-body">
+    <div class="row g-2 g-md-3 mb-4">
+        <div class="col-12 col-sm-4">
+            <div class="card border-0 shadow-sm bg-light h-100">
+                <div class="card-body py-3">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
                             <p class="text-muted small mb-1">Total Registered Users</p>
                             <h3 class="mb-0 fw-bold">@allUsers.Count</h3>
                         </div>
-                        <div style="font-size: 2rem;">👥</div>
+                        <div style="font-size: 1.8rem;">👥</div>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm bg-light">
-                <div class="card-body">
+        <div class="col-6 col-sm-4">
+            <div class="card border-0 shadow-sm bg-light h-100">
+                <div class="card-body py-3">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
                             <p class="text-muted small mb-1">Registered Admins</p>
                             <h3 class="mb-0 fw-bold">@adminsCount</h3>
                         </div>
-                        <div style="font-size: 2rem;">⚙️</div>
+                        <div style="font-size: 1.8rem;">⚙️</div>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card border-0 shadow-sm bg-light">
-                <div class="card-body">
+        <div class="col-6 col-sm-4">
+            <div class="card border-0 shadow-sm bg-light h-100">
+                <div class="card-body py-3">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
                             <p class="text-muted small mb-1">Registered Employees</p>
                             <h3 class="mb-0 fw-bold">@employeesCount</h3>
                         </div>
-                        <div style="font-size: 2rem;">💼</div>
+                        <div style="font-size: 1.8rem;">💼</div>
                     </div>
                 </div>
             </div>
@@ -75,27 +76,27 @@ else
     </div>
 
     <!-- Single-Line Bar: Filters (Left) + Search (Middle) + New Entry (Right) -->
-    <div class="d-flex flex-wrap flex-sm-nowrap align-items-center gap-2 mb-3">
+    <div class="d-flex flex-wrap flex-md-nowrap align-items-center gap-2 mb-3">
         <div class="btn-group flex-shrink-0" role="group">
             <button type="button"
-                    class="btn @(roleFilter == "All" ? "btn-primary" : "btn-outline-primary") fw-semibold"
+                    class="btn @(roleFilter == "All" ? "btn-primary" : "btn-outline-primary") fw-semibold text-nowrap"
                     @onclick='() => roleFilter = "All"'>
                 All (@allUsers.Count)
             </button>
             <button type="button"
-                    class="btn @(roleFilter == "Admin" ? "btn-primary" : "btn-outline-primary") fw-semibold"
+                    class="btn @(roleFilter == "Admin" ? "btn-primary" : "btn-outline-primary") fw-semibold text-nowrap"
                     @onclick='() => roleFilter = "Admin"'>
                 Admins (@adminsCount)
             </button>
             <button type="button"
-                    class="btn @(roleFilter == "Employee" ? "btn-primary" : "btn-outline-primary") fw-semibold"
+                    class="btn @(roleFilter == "Employee" ? "btn-primary" : "btn-outline-primary") fw-semibold text-nowrap"
                     @onclick='() => roleFilter = "Employee"'>
                 Employees (@employeesCount)
             </button>
         </div>
 
         <input type="text"
-               class="form-control"
+               class="form-control flex-grow-1"
                style="min-width: 160px;"
                autocomplete="off"
                placeholder="Search by name or email..."
@@ -122,12 +123,12 @@ else
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th>Name</th>
-                            <th>Email</th>
-                            <th>Role</th>
-                            <th>Profile</th>
-                            <th>Entry Date</th>
-                            <th class="text-end">Actions</th>
+                            <th class="text-nowrap">Name</th>
+                            <th class="text-nowrap">Email</th>
+                            <th class="text-nowrap">Role</th>
+                            <th class="text-nowrap">Profile</th>
+                            <th class="text-nowrap">Entry Date</th>
+                            <th class="text-end text-nowrap">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -138,20 +139,20 @@ else
                             var shownName = GetUserFullName(item.User);
 
                             <tr>
-                                <td class="fw-semibold">
+                                <td class="fw-semibold text-nowrap">
                                     @shownName
                                     @if (isCurrentUser)
                                     {
                                         <span class="badge bg-secondary ms-1">You</span>
                                     }
                                 </td>
-                                <td>@item.User.Email</td>
-                                <td>
+                                <td class="text-nowrap">@item.User.Email</td>
+                                <td class="text-nowrap">
                                     <span class="badge @(item.Role == "Admin" ? "bg-danger" : "bg-success")">
                                         @item.Role
                                     </span>
                                 </td>
-                                <td>
+                                <td class="text-nowrap">
                                     @if (item.User.IsProfileCompleted)
                                     {
                                         <span class="badge bg-success">Completed</span>
@@ -161,7 +162,7 @@ else
                                         <span class="badge bg-danger">Incomplete</span>
                                     }
                                 </td>
-                                <td>@item.User.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
+                                <td class="text-nowrap">@item.User.CreatedAt.ToString("dd MMM yyyy")</td>
                                 <td class="text-end text-nowrap">
                                     <button type="button"
                                             class="btn btn-sm btn-outline-secondary me-1"
@@ -195,26 +196,52 @@ else
 {
     var viewName = GetUserFullName(userToView.User);
 
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
-        <div class="modal-dialog modal-dialog-centered">
+    <div class="modal fade show d-block" tabindex="-1" style="z-index: 1055; background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered mx-2 mx-sm-auto">
             <div class="modal-content border-0 shadow">
                 <div class="modal-header border-bottom">
                     <h5 class="modal-title fw-bold">User Details</h5>
                     <button type="button" class="btn-close" @onclick="() => userToView = null"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="mb-2">
-                        <small class="text-muted d-block">Full Name</small>
-                        <strong>@viewName</strong>
+                    <!-- Top Row: Details Left + Profile Picture Right -->
+                    <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+                        <div class="flex-grow-1">
+                            <div class="mb-2">
+                                <small class="text-muted d-block">Full Name</small>
+                                <strong>@viewName</strong>
+                            </div>
+                            <div class="mb-2">
+                                <small class="text-muted d-block">Email</small>
+                                <span>@userToView.User.Email</span>
+                            </div>
+                            <div>
+                                <small class="text-muted d-block">Role</small>
+                                <span class="badge @(userToView.Role == "Admin" ? "bg-danger" : "bg-success")">@userToView.Role</span>
+                            </div>
+                        </div>
+
+                        <div class="flex-shrink-0 text-center">
+                            @if (!string.IsNullOrWhiteSpace(userToView.User.ProfilePicture))
+                            {
+                                <img src="@userToView.User.ProfilePicture"
+                                     alt="@viewName"
+                                     class="rounded-circle border shadow-sm object-fit-cover"
+                                     style="width: 84px; height: 84px;" />
+                            }
+                            else
+                            {
+                                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold border shadow-sm"
+                                     style="width: 84px; height: 84px; font-size: 1.75rem;">
+                                    @GetUserInitials(userToView.User)
+                                </div>
+                            }
+                            <div class="text-muted mt-1" style="font-size: 0.72rem;">
+                                @(string.IsNullOrWhiteSpace(userToView.User.ProfilePicture) ? "No Photo" : "Profile Photo")
+                            </div>
+                        </div>
                     </div>
-                    <div class="mb-2">
-                        <small class="text-muted d-block">Email</small>
-                        <span>@userToView.User.Email</span>
-                    </div>
-                    <div class="mb-2">
-                        <small class="text-muted d-block">Role</small>
-                        <span class="badge @(userToView.Role == "Admin" ? "bg-danger" : "bg-success")">@userToView.Role</span>
-                    </div>
+
                     <div class="mb-2">
                         <small class="text-muted d-block">Profile Status</small>
                         @if (userToView.User.IsProfileCompleted)
@@ -228,7 +255,7 @@ else
                     </div>
                     <div class="mb-2">
                         <small class="text-muted d-block">Entry Date</small>
-                        <span>@userToView.User.CreatedAt.ToLocalTime().ToString("dd MMM yyyy hh:mm tt")</span>
+                        <span>@userToView.User.CreatedAt.ToString("dd MMM yyyy hh:mm tt")</span>
                     </div>
                     @if (userToView.Role == "Admin")
                     {
@@ -266,18 +293,85 @@ else
 <!-- Add / Edit User Modal -->
 @if (showUserModal)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal fade show d-block" tabindex="-1" style="z-index: 1055; background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered modal-lg mx-2 mx-sm-auto">
             <div class="modal-content border-0 shadow">
                 <div class="modal-header border-bottom">
                     <h5 class="modal-title fw-bold">@(isEditingUser ? "Edit User" : "Add New User")</h5>
-                    <button type="button" class="btn-close" @onclick="CloseUserModal"></button>
+                    <button type="button" class="btn-close" @onclick="CloseUserModal" disabled="@savingUser"></button>
                 </div>
                 <div class="modal-body">
                     @if (!string.IsNullOrEmpty(modalErrorMessage))
                     {
                         <div class="alert alert-danger py-2 small">@modalErrorMessage</div>
                     }
+
+                    <!-- Profile Picture Upload / Remove Section -->
+                    <div class="d-flex flex-wrap align-items-center gap-3 p-3 bg-light rounded-3 border mb-3">
+                        <div class="flex-shrink-0">
+                            @if (!string.IsNullOrWhiteSpace(modalPreviewImageUrl))
+                            {
+                                <img src="@modalPreviewImageUrl"
+                                     alt="Preview"
+                                     class="rounded-circle border object-fit-cover"
+                                     style="width: 68px; height: 68px;" />
+                            }
+                            else if (!removeExistingPicture && !string.IsNullOrWhiteSpace(formModel.ExistingProfilePicture))
+                            {
+                                <img src="@formModel.ExistingProfilePicture"
+                                     alt="Profile Picture"
+                                     class="rounded-circle border object-fit-cover"
+                                     style="width: 68px; height: 68px;" />
+                            }
+                            else
+                            {
+                                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold"
+                                     style="width: 68px; height: 68px; font-size: 1.4rem;">
+                                    @GetFormInitials()
+                                </div>
+                            }
+                        </div>
+
+                        <div class="flex-grow-1">
+                            <div class="fw-semibold small text-dark mb-1">Profile Picture</div>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <label class="btn btn-sm btn-outline-primary mb-0" style="cursor: pointer;">
+                                    <i class="bi bi-camera me-1"></i>
+                                    @(HasActiveModalPhoto ? "Change Photo" : "Upload Photo")
+                                    <InputFile OnChange="OnModalImageSelected"
+                                               accept=".jpg,.jpeg,.png,.webp"
+                                               class="d-none" />
+                                </label>
+
+                                @if (!string.IsNullOrWhiteSpace(modalPreviewImageUrl))
+                                {
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-secondary"
+                                            @onclick="CancelModalImageSelection">
+                                        Cancel Selection
+                                    </button>
+                                }
+                                else if (!removeExistingPicture && !string.IsNullOrWhiteSpace(formModel.ExistingProfilePicture))
+                                {
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-danger"
+                                            @onclick="MarkExistingPhotoForRemoval">
+                                        Remove Photo
+                                    </button>
+                                }
+                                else if (removeExistingPicture && !string.IsNullOrWhiteSpace(formModel.ExistingProfilePicture))
+                                {
+                                    <span class="badge bg-warning text-dark">Photo will be removed on save</span>
+                                    <button type="button"
+                                            class="btn btn-sm btn-link text-decoration-none p-0 small"
+                                            @onclick="UndoPhotoRemoval">
+                                        Undo
+                                    </button>
+                                }
+                            </div>
+                            <small class="text-muted d-block mt-1" style="font-size: 0.74rem;">JPG, PNG, or WEBP (Max 5 MB).</small>
+                        </div>
+                    </div>
 
                     <div class="row g-3">
                         <div class="col-md-6">
@@ -348,7 +442,7 @@ else
                     </div>
                 </div>
                 <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-secondary" @onclick="CloseUserModal">Cancel</button>
+                    <button type="button" class="btn btn-secondary" @onclick="CloseUserModal" disabled="@savingUser">Cancel</button>
                     <button type="button" class="btn btn-primary fw-bold" @onclick="SaveUser" disabled="@savingUser">
                         @if (savingUser)
                         {
@@ -369,8 +463,8 @@ else
 <!-- Delete Confirmation Modal -->
 @if (userToDelete is not null)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
-        <div class="modal-dialog modal-dialog-centered">
+    <div class="modal fade show d-block" tabindex="-1" style="z-index: 1055; background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered mx-2 mx-sm-auto">
             <div class="modal-content border-0 shadow">
                 <div class="modal-header bg-danger text-white">
                     <h5 class="modal-title fw-bold">Confirm Delete</h5>
@@ -400,6 +494,9 @@ else
 }
 
 @code {
+    private const long MaxImageBytes = 5 * 1024 * 1024; // 5 MB
+    private static readonly string[] AllowedImageExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
+
     private bool isLoading = true;
     private string currentUserId = string.Empty;
     private string currentActorName = "Admin";
@@ -419,9 +516,18 @@ else
     private string modalErrorMessage = string.Empty;
     private bool savingUser = false;
 
+    // Modal Photo State
+    private IBrowserFile? selectedModalImageFile;
+    private string? modalPreviewImageUrl;
+    private bool removeExistingPicture = false;
+
     private UserRow? userToView;
     private UserRow? userToDelete;
     private bool deletingUser = false;
+
+    private bool HasActiveModalPhoto =>
+        !string.IsNullOrWhiteSpace(modalPreviewImageUrl) ||
+        (!removeExistingPicture && !string.IsNullOrWhiteSpace(formModel.ExistingProfilePicture));
 
     private IEnumerable<UserRow> FilteredUsers => allUsers.Where(u =>
         (roleFilter == "All" || u.Role == roleFilter) &&
@@ -457,6 +563,28 @@ else
         return !string.IsNullOrWhiteSpace(combined)
             ? combined
             : user.Email ?? user.UserName ?? "User";
+    }
+
+    private static string GetUserInitials(ApplicationUser user)
+    {
+        if (!string.IsNullOrWhiteSpace(user.FirstName) && !string.IsNullOrWhiteSpace(user.LastName))
+        {
+            return $"{char.ToUpperInvariant(user.FirstName.Trim()[0])}{char.ToUpperInvariant(user.LastName.Trim()[0])}";
+        }
+
+        var source = !string.IsNullOrWhiteSpace(user.FirstName) ? user.FirstName : (user.Email ?? "U");
+        return string.IsNullOrWhiteSpace(source) ? "U" : source.Trim()[0].ToString().ToUpperInvariant();
+    }
+
+    private string GetFormInitials()
+    {
+        if (!string.IsNullOrWhiteSpace(formModel.FirstName) && !string.IsNullOrWhiteSpace(formModel.LastName))
+        {
+            return $"{char.ToUpperInvariant(formModel.FirstName.Trim()[0])}{char.ToUpperInvariant(formModel.LastName.Trim()[0])}";
+        }
+
+        var source = !string.IsNullOrWhiteSpace(formModel.FirstName) ? formModel.FirstName : (formModel.Email ?? "U");
+        return string.IsNullOrWhiteSpace(source) ? "U" : source.Trim()[0].ToString().ToUpperInvariant();
     }
 
     private async Task LoadUsers()
@@ -504,11 +632,74 @@ else
 
     private void OpenViewModal(UserRow row) => userToView = row;
 
+    private void ResetModalPhotoState()
+    {
+        selectedModalImageFile = null;
+        modalPreviewImageUrl = null;
+        removeExistingPicture = false;
+    }
+
+    private async Task OnModalImageSelected(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file is null) return;
+
+        modalErrorMessage = string.Empty;
+
+        var ext = Path.GetExtension(file.Name).ToLowerInvariant();
+        if (!AllowedImageExtensions.Contains(ext))
+        {
+            modalErrorMessage = "Invalid image format. Only JPG, JPEG, PNG, and WEBP are allowed.";
+            return;
+        }
+
+        if (file.Size > MaxImageBytes)
+        {
+            modalErrorMessage = "Image size must not exceed 5 MB.";
+            return;
+        }
+
+        try
+        {
+            var resized = await file.RequestImageFileAsync(file.ContentType, 256, 256);
+            await using var stream = resized.OpenReadStream(MaxImageBytes);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var base64 = Convert.ToBase64String(ms.ToArray());
+
+            selectedModalImageFile = file;
+            modalPreviewImageUrl = $"data:{file.ContentType};base64,{base64}";
+            removeExistingPicture = false;
+        }
+        catch (Exception ex)
+        {
+            modalErrorMessage = $"Failed to preview image: {ex.Message}";
+        }
+    }
+
+    private void CancelModalImageSelection()
+    {
+        selectedModalImageFile = null;
+        modalPreviewImageUrl = null;
+    }
+
+    private void MarkExistingPhotoForRemoval()
+    {
+        CancelModalImageSelection();
+        removeExistingPicture = true;
+    }
+
+    private void UndoPhotoRemoval()
+    {
+        removeExistingPicture = false;
+    }
+
     private void OpenAddUserModal()
     {
         isEditingUser = false;
         showModalPassword = false;
         showModalAppPassword = false;
+        ResetModalPhotoState();
         formModel = new UserFormModel { Role = "Employee" };
         modalErrorMessage = string.Empty;
         showUserModal = true;
@@ -519,6 +710,7 @@ else
         isEditingUser = true;
         showModalPassword = false;
         showModalAppPassword = false;
+        ResetModalPhotoState();
         formModel = new UserFormModel
         {
             UserId = row.User.Id,
@@ -528,7 +720,8 @@ else
             Role = row.Role,
             AppPassword = row.User.AppPassword ?? string.Empty,
             SecurityQuestion = row.User.SecurityQuestion,
-            SecurityAnswer = row.User.SecurityAnswer
+            SecurityAnswer = row.User.SecurityAnswer,
+            ExistingProfilePicture = row.User.ProfilePicture ?? string.Empty
         };
         modalErrorMessage = string.Empty;
         showUserModal = true;
@@ -538,10 +731,13 @@ else
     {
         showUserModal = false;
         modalErrorMessage = string.Empty;
+        ResetModalPhotoState();
     }
 
     private async Task SaveUser()
     {
+        string? newlySavedImagePath = null;
+
         try
         {
             savingUser = true;
@@ -563,6 +759,20 @@ else
                 return;
             }
 
+            if (selectedModalImageFile is not null)
+            {
+                await using var uploadStream = selectedModalImageFile.OpenReadStream(MaxImageBytes);
+                var uploadResult = await FileService.SaveImageAsync(uploadStream, selectedModalImageFile.Name, subFolder: "users");
+
+                if (!uploadResult.Success || string.IsNullOrWhiteSpace(uploadResult.Data))
+                {
+                    modalErrorMessage = uploadResult.Message ?? "Failed to upload profile image.";
+                    return;
+                }
+
+                newlySavedImagePath = uploadResult.Data;
+            }
+
             await using var db = await DbFactory.CreateDbContextAsync();
             using var userManager = CreateIsolatedUserManager(db);
 
@@ -571,6 +781,7 @@ else
                 var user = await userManager.FindByIdAsync(formModel.UserId);
                 if (user is null)
                 {
+                    if (!string.IsNullOrWhiteSpace(newlySavedImagePath)) FileService.DeleteFile(newlySavedImagePath);
                     modalErrorMessage = "User not found.";
                     return;
                 }
@@ -578,9 +789,11 @@ else
                 var currentRoles = await userManager.GetRolesAsync(user);
                 var oldRole = currentRoles.Contains("Admin") ? "Admin" : (currentRoles.FirstOrDefault() ?? "Employee");
                 var oldEmail = user.Email ?? string.Empty;
+                var previousPicturePath = user.ProfilePicture;
 
                 if (oldRole == "Admin" && formModel.Role != "Admin" && adminsCount <= 1)
                 {
+                    if (!string.IsNullOrWhiteSpace(newlySavedImagePath)) FileService.DeleteFile(newlySavedImagePath);
                     modalErrorMessage = "Cannot remove Admin role. At least one Admin must exist in the system.";
                     return;
                 }
@@ -591,6 +804,7 @@ else
                     var duplicateUser = await userManager.FindByEmailAsync(trimmedEmail);
                     if (duplicateUser is not null && duplicateUser.Id != user.Id)
                     {
+                        if (!string.IsNullOrWhiteSpace(newlySavedImagePath)) FileService.DeleteFile(newlySavedImagePath);
                         modalErrorMessage = "This email address is already assigned to another user.";
                         return;
                     }
@@ -598,6 +812,7 @@ else
                     var emailResult = await userManager.SetEmailAsync(user, trimmedEmail);
                     if (!emailResult.Succeeded)
                     {
+                        if (!string.IsNullOrWhiteSpace(newlySavedImagePath)) FileService.DeleteFile(newlySavedImagePath);
                         modalErrorMessage = string.Join(", ", emailResult.Errors.Select(e => e.Description));
                         return;
                     }
@@ -605,6 +820,7 @@ else
                     var userNameResult = await userManager.SetUserNameAsync(user, trimmedEmail);
                     if (!userNameResult.Succeeded)
                     {
+                        if (!string.IsNullOrWhiteSpace(newlySavedImagePath)) FileService.DeleteFile(newlySavedImagePath);
                         modalErrorMessage = string.Join(", ", userNameResult.Errors.Select(e => e.Description));
                         return;
                     }
@@ -614,6 +830,7 @@ else
                 {
                     if (formModel.Password.Length < 5)
                     {
+                        if (!string.IsNullOrWhiteSpace(newlySavedImagePath)) FileService.DeleteFile(newlySavedImagePath);
                         modalErrorMessage = "New password must be at least 5 characters.";
                         return;
                     }
@@ -622,9 +839,19 @@ else
                     var pwdResult = await userManager.ResetPasswordAsync(user, resetToken, formModel.Password);
                     if (!pwdResult.Succeeded)
                     {
+                        if (!string.IsNullOrWhiteSpace(newlySavedImagePath)) FileService.DeleteFile(newlySavedImagePath);
                         modalErrorMessage = string.Join(", ", pwdResult.Errors.Select(e => e.Description));
                         return;
                     }
+                }
+
+                if (!string.IsNullOrWhiteSpace(newlySavedImagePath))
+                {
+                    user.ProfilePicture = newlySavedImagePath;
+                }
+                else if (removeExistingPicture)
+                {
+                    user.ProfilePicture = string.Empty;
                 }
 
                 user.FirstName = trimmedFirstName;
@@ -645,8 +872,16 @@ else
                 var updateResult = await userManager.UpdateAsync(user);
                 if (!updateResult.Succeeded)
                 {
+                    if (!string.IsNullOrWhiteSpace(newlySavedImagePath)) FileService.DeleteFile(newlySavedImagePath);
                     modalErrorMessage = string.Join(", ", updateResult.Errors.Select(e => e.Description));
                     return;
+                }
+
+                if (!string.IsNullOrWhiteSpace(previousPicturePath) &&
+                    (!string.IsNullOrWhiteSpace(newlySavedImagePath) || removeExistingPicture) &&
+                    !string.Equals(previousPicturePath, newlySavedImagePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    FileService.DeleteFile(previousPicturePath);
                 }
 
                 var targetFullName = GetUserFullName(user);
@@ -709,6 +944,7 @@ else
             {
                 if (string.IsNullOrWhiteSpace(formModel.Password) || formModel.Password.Length < 5)
                 {
+                    if (!string.IsNullOrWhiteSpace(newlySavedImagePath)) FileService.DeleteFile(newlySavedImagePath);
                     modalErrorMessage = "Password must be at least 5 characters.";
                     return;
                 }
@@ -716,9 +952,14 @@ else
                 var existing = await userManager.FindByEmailAsync(trimmedEmail);
                 if (existing is not null)
                 {
+                    if (!string.IsNullOrWhiteSpace(newlySavedImagePath)) FileService.DeleteFile(newlySavedImagePath);
                     modalErrorMessage = "This email is already registered.";
                     return;
                 }
+
+                var picturePath = newlySavedImagePath ?? string.Empty;
+                var secQ = formModel.SecurityQuestion?.Trim() ?? string.Empty;
+                var secA = formModel.SecurityAnswer?.Trim() ?? string.Empty;
 
                 var newUser = new ApplicationUser
                 {
@@ -726,12 +967,18 @@ else
                     Email = trimmedEmail,
                     FirstName = trimmedFirstName,
                     LastName = trimmedLastName,
+                    ProfilePicture = picturePath,
                     AppPassword = formModel.Role == "Admin" && !string.IsNullOrWhiteSpace(formModel.AppPassword)
                         ? formModel.AppPassword.Trim()
                         : null,
-                    SecurityQuestion = formModel.SecurityQuestion?.Trim() ?? string.Empty,
-                    SecurityAnswer = formModel.SecurityAnswer?.Trim() ?? string.Empty,
-                    IsProfileCompleted = false,
+                    SecurityQuestion = secQ,
+                    SecurityAnswer = secA,
+                    IsProfileCompleted =
+                        !string.IsNullOrWhiteSpace(trimmedFirstName) &&
+                        !string.IsNullOrWhiteSpace(trimmedLastName) &&
+                        !string.IsNullOrWhiteSpace(secQ) &&
+                        !string.IsNullOrWhiteSpace(secA) &&
+                        !string.IsNullOrWhiteSpace(picturePath),
                     EmailConfirmed = true,
                     CreatedAt = DateTime.Now
                 };
@@ -739,6 +986,7 @@ else
                 var createResult = await userManager.CreateAsync(newUser, formModel.Password);
                 if (!createResult.Succeeded)
                 {
+                    if (!string.IsNullOrWhiteSpace(newlySavedImagePath)) FileService.DeleteFile(newlySavedImagePath);
                     modalErrorMessage = string.Join(", ", createResult.Errors.Select(e => e.Description));
                     return;
                 }
@@ -767,6 +1015,10 @@ else
         }
         catch (Exception ex)
         {
+            if (!string.IsNullOrWhiteSpace(newlySavedImagePath))
+            {
+                FileService.DeleteFile(newlySavedImagePath);
+            }
             modalErrorMessage = $"Error saving user: {ex.Message}";
         }
         finally
@@ -888,5 +1140,6 @@ else
         public string AppPassword { get; set; } = string.Empty;
         public string SecurityQuestion { get; set; } = string.Empty;
         public string SecurityAnswer { get; set; } = string.Empty;
+        public string ExistingProfilePicture { get; set; } = string.Empty;
     }
 }

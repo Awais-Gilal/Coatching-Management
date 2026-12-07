@@ -9,7 +9,7 @@
 
 main {
     flex: 1;
-    min-width: 0; /* Prevents tables/cards from pushing main wider than viewport */
+    min-width: 0;
     max-width: 100%;
 }
 
@@ -44,10 +44,10 @@ main {
             text-overflow: ellipsis;
         }
 
-@media (max-width: 640.98px) {
+@media (max-width: 991.98px) {
     .top-row {
         justify-content: space-between;
-        position: static !important; /* Lets mobile sidebar sit cleanly at top */
+        position: static !important;
     }
 
         .top-row ::deep a, .top-row ::deep .btn-link {
@@ -55,7 +55,7 @@ main {
         }
 }
 
-@media (min-width: 641px) {
+@media (min-width: 992px) {
     .page {
         flex-direction: row;
     }

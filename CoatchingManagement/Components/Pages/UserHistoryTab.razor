@@ -1,0 +1,241 @@
+﻿@using Microsoft.EntityFrameworkCore
+@using CoatchingManagement.Data
+@using CoatchingManagement.Models
+@using CoatchingManagement.Services
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject AlertService AlertService
+
+@if (isLoading)
+{
+    <div class="d-flex justify-content-center my-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading account history...</span>
+        </div>
+    </div>
+}
+else
+{
+    <!-- Header Row with Subtle Info Trigger -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <h6 class="mb-0 fw-bold text-dark">Account Activity History</h6>
+            <span class="badge bg-secondary">@logs.Count</span>
+        </div>
+
+        <button type="button"
+                class="btn btn-link btn-sm text-muted text-decoration-none p-0 d-inline-flex align-items-center gap-1"
+                style="font-size: 0.82rem;"
+                @onclick="() => showInfoModal = true">
+            <i class="bi bi-info-circle"></i>
+            <span>How this history works</span>
+        </button>
+    </div>
+
+    <!-- Single-Line Bar: Action Filter (Left) + Search (Middle) + Refresh (Right) -->
+    <div class="d-flex flex-wrap flex-md-nowrap align-items-center gap-2 mb-3">
+        <div class="btn-group flex-shrink-0 overflow-auto" role="group">
+            <button type="button"
+                    class="btn btn-sm @(actionFilter == "All" ? "btn-primary" : "btn-outline-primary") fw-semibold text-nowrap"
+                    @onclick='() => actionFilter = "All"'>
+                All (@logs.Count)
+            </button>
+            <button type="button"
+                    class="btn btn-sm @(actionFilter == "UserCreated" ? "btn-primary" : "btn-outline-primary") fw-semibold text-nowrap"
+                    @onclick='() => actionFilter = "UserCreated"'>
+                Created
+            </button>
+            <button type="button"
+                    class="btn btn-sm @(actionFilter == "EmailChanged" ? "btn-primary" : "btn-outline-primary") fw-semibold text-nowrap"
+                    @onclick='() => actionFilter = "EmailChanged"'>
+                Email
+            </button>
+            <button type="button"
+                    class="btn btn-sm @(actionFilter == "RoleChanged" ? "btn-primary" : "btn-outline-primary") fw-semibold text-nowrap"
+                    @onclick='() => actionFilter = "RoleChanged"'>
+                Role
+            </button>
+            <button type="button"
+                    class="btn btn-sm @(actionFilter == "UserDeleted" ? "btn-primary" : "btn-outline-primary") fw-semibold text-nowrap"
+                    @onclick='() => actionFilter = "UserDeleted"'>
+                Deleted
+            </button>
+        </div>
+
+        <input type="text"
+               class="form-control form-control-sm flex-grow-1"
+               style="min-width: 160px;"
+               autocomplete="off"
+               placeholder="Search by user, admin, or description..."
+               @bind="searchQuery"
+               @bind:event="oninput" />
+
+        <button type="button"
+                class="btn btn-sm btn-outline-secondary flex-shrink-0 text-nowrap"
+                @onclick="LoadHistory">
+            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+        </button>
+    </div>
+
+    <!-- History Logs Table -->
+    @if (!FilteredLogs.Any())
+    {
+        <div class="card border-0 shadow-sm bg-white text-center p-4">
+            <h6 class="fw-bold mb-1">No History Records Found</h6>
+            <p class="text-muted mb-0 small">
+                @(logs.Count == 0
+                    ? "No account audit events have been recorded yet."
+                    : "No history records match your current filter or search query.")
+            </p>
+        </div>
+    }
+    else
+    {
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="text-nowrap">Action</th>
+                            <th>Activity Details</th>
+                            <th class="text-nowrap">Target Account</th>
+                            <th class="text-nowrap">Performed By</th>
+                            <th class="text-nowrap">Date &amp; Time</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var log in FilteredLogs)
+                        {
+                            <tr>
+                                <td class="text-nowrap">
+                                    <span class="badge @GetActionBadgeCss(log.ActionType)">
+                                        @GetActionLabel(log.ActionType)
+                                    </span>
+                                </td>
+                                <td style="min-width: 240px;">
+                                    <div class="small text-dark">@log.Description</div>
+                                    @if (!string.IsNullOrWhiteSpace(log.OldValue) || !string.IsNullOrWhiteSpace(log.NewValue))
+                                    {
+                                        <div class="mt-1 small">
+                                            @if (!string.IsNullOrWhiteSpace(log.OldValue))
+                                            {
+                                                <span class="badge bg-light text-muted border me-1">From: @log.OldValue</span>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(log.NewValue))
+                                            {
+                                                <span class="badge bg-light text-dark border">To: @log.NewValue</span>
+                                            }
+                                        </div>
+                                    }
+                                </td>
+                                <td class="text-nowrap">
+                                    <div class="fw-semibold small">@(string.IsNullOrWhiteSpace(log.TargetUserName) ? "-" : log.TargetUserName)</div>
+                                    <div class="text-muted" style="font-size: 0.78rem;">@log.TargetUserEmail</div>
+                                </td>
+                                <td class="text-nowrap small fw-semibold text-secondary">
+                                    @(string.IsNullOrWhiteSpace(log.PerformedByName) ? "System" : log.PerformedByName)
+                                </td>
+                                <td class="text-nowrap small text-muted">
+                                    @log.CreatedAt.ToString("dd MMM yyyy, hh:mm tt")
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+<!-- Subtle Info Modal (Only Close Button) -->
+@if (showInfoModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="z-index: 1055; background-color: rgba(0,0,0,0.45);" role="dialog">
+        <div class="modal-dialog modal-dialog-centered mx-2 mx-sm-auto">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-bottom py-2 px-3">
+                    <h6 class="modal-title fw-bold mb-0">
+                        <i class="bi bi-info-circle text-primary me-1"></i>About Account History
+                    </h6>
+                    <button type="button" class="btn-close" aria-label="Close" @onclick="() => showInfoModal = false"></button>
+                </div>
+                <div class="modal-body small text-secondary">
+                    <p class="text-dark mb-2">
+                        This section keeps an automatic record of important changes made to Admin and Employee accounts in the system.
+                    </p>
+                    <p class="fw-semibold text-dark mb-1">A history log is created whenever:</p>
+                    <ul class="mb-0 ps-3">
+                        <li class="mb-1"><strong>Account Created:</strong> A new Admin or Employee account is added.</li>
+                        <li class="mb-1"><strong>Email Changed:</strong> A user's login email is updated by an Admin.</li>
+                        <li class="mb-1"><strong>Role Changed:</strong> A user's role is switched between <em>Admin</em> and <em>Employee</em>.</li>
+                        <li><strong>Account Deleted:</strong> A user account is removed from the system.</li>
+                    </ul>
+                </div>
+                <div class="modal-footer border-top py-2 px-3">
+                    <button type="button" class="btn btn-sm btn-secondary px-3" @onclick="() => showInfoModal = false">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool isLoading = true;
+    private bool showInfoModal = false;
+    private List<UserAuditLog> logs = new();
+
+    private string actionFilter = "All";
+    private string searchQuery = string.Empty;
+
+    private IEnumerable<UserAuditLog> FilteredLogs => logs.Where(l =>
+        (actionFilter == "All" || string.Equals(l.ActionType, actionFilter, StringComparison.OrdinalIgnoreCase)) &&
+        (string.IsNullOrWhiteSpace(searchQuery) ||
+         (l.Description?.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ?? false) ||
+         (l.TargetUserName?.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ?? false) ||
+         (l.TargetUserEmail?.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ?? false) ||
+         (l.PerformedByName?.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ?? false)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadHistory();
+    }
+
+    private async Task LoadHistory()
+    {
+        try
+        {
+            isLoading = true;
+            await using var db = await DbFactory.CreateDbContextAsync();
+
+            logs = await db.UserAuditLogs
+                .AsNoTracking()
+                .OrderByDescending(l => l.CreatedAt)
+                .ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            AlertService.Show($"Error loading account history: {ex.Message}", "alert-danger");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private static string GetActionLabel(string? actionType) => actionType switch
+    {
+        "UserCreated" => "Created",
+        "EmailChanged" => "Email Changed",
+        "RoleChanged" => "Role Changed",
+        "UserDeleted" => "Deleted",
+        _ => string.IsNullOrWhiteSpace(actionType) ? "Activity" : actionType
+    };
+
+    private static string GetActionBadgeCss(string? actionType) => actionType switch
+    {
+        "UserCreated" => "bg-success",
+        "EmailChanged" => "bg-info text-dark",
+        "RoleChanged" => "bg-warning text-dark",
+        "UserDeleted" => "bg-danger",
+        _ => "bg-secondary"
+    };
+}

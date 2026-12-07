@@ -4,8 +4,8 @@
     {
         public string CourseId { get; set; } = String.Empty;
         public string CourseName { get; set; } = String.Empty;
-        public double MonthlyFee { get; set; }
-        public double AdmissionFee { get; set; }
+        public decimal MonthlyFee { get; set; }
+        public decimal AdmissionFee { get; set; }
         public string Status { get; set; } = "Active";
         public DateOnly AddedAt { get; set; } = DateOnly.FromDateTime(DateTime.Now);
 
