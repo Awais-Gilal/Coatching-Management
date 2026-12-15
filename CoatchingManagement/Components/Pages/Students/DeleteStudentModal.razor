@@ -1,31 +1,110 @@
-﻿@using CoatchingManagement.Models
+﻿@using System.Globalization
+@using CoatchingManagement.Data
+@using CoatchingManagement.Models
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Hosting
+@using Microsoft.EntityFrameworkCore
+
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IWebHostEnvironment WebHostEnvironment
 
 @if (IsOpen && Student is not null)
 {
-    <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" @onclick="OnClose">
-        <div class="bg-white rounded-lg shadow-xl border border-slate-200 w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden" @onclick:stopPropagation="true">
-            <div class="px-4 py-3 bg-rose-600 text-white flex items-center justify-between shrink-0">
-                <span class="text-xs font-bold uppercase tracking-wide flex items-center gap-1.5">
-                    <i class="bi bi-exclamation-triangle-fill"></i>
-                    <span>Delete Student Record</span>
-                </span>
-                <button type="button" class="border-0 bg-transparent text-white/80 hover:text-white cursor-pointer" @onclick="OnClose">
+    <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+         @onclick="HandleBackdropClick">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden"
+             @onclick:stopPropagation="true">
+
+            <!-- Modal Header -->
+            <div class="px-4 py-3 bg-rose-600 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="bi bi-exclamation-triangle-fill text-sm"></i>
+                    <h3 class="m-0 text-xs font-bold uppercase tracking-wide">Delete Student Record</h3>
+                </div>
+                <button type="button"
+                        disabled="@isDeleting"
+                        class="text-white/80 hover:text-white bg-transparent border-0 p-1 cursor-pointer disabled:opacity-50"
+                        @onclick="CloseModalAsync">
                     <i class="bi bi-x-lg text-xs"></i>
                 </button>
             </div>
 
-            <div class="p-6 overflow-y-auto flex-1 text-center text-xs text-slate-400">
-                <!-- Blank Delete Student Popup Shell (Fixed Layout) -->
-                <p class="m-0 font-semibold text-slate-600">Delete Confirmation Popup</p>
-                <p class="m-0 mt-1 text-[11px]">Target Student: @Student.StudentName (@Student.StudentId)</p>
-            </div>
+            <!-- Modal Body -->
+            <div class="p-4 space-y-3 text-xs">
+                @if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <div class="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] flex items-start gap-2">
+                        <i class="bi bi-x-circle-fill text-rose-500 mt-0.5 shrink-0"></i>
+                        <span>@errorMessage</span>
+                    </div>
+                }
 
-            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2 shrink-0">
-                <button type="button"
-                        class="h-8 px-4 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold cursor-pointer"
-                        @onclick="OnClose">
-                    Close
-                </button>
+                <!-- Warning Banner -->
+                <div class="p-3 rounded-lg bg-rose-50/80 border border-rose-200/90 text-rose-800 space-y-1">
+                    <div class="font-extrabold text-xs flex items-center gap-1.5">
+                        <i class="bi bi-shield-lock-fill text-rose-600"></i>
+                        <span>Permanent &amp; Irreversible Action</span>
+                    </div>
+                    <p class="m-0 text-[11px] leading-relaxed text-rose-700">
+                        Deleting this student will permanently remove their profile, all
+                        <strong>@Student.Enrollments.Count course enrollment(s)</strong>, fee ledgers, and payment transaction receipts from the database.
+                    </p>
+                </div>
+
+                <!-- Student Summary Card -->
+                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="font-extrabold text-slate-900 truncate">@Student.StudentName</div>
+                        <div class="text-[11px] text-slate-500 truncate">
+                            S/O @(string.IsNullOrWhiteSpace(Student.FatherName) ? "—" : Student.FatherName)
+                        </div>
+                    </div>
+                    <span class="font-mono text-[11px] font-bold bg-white text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md shrink-0">
+                        @Student.StudentId
+                    </span>
+                </div>
+
+                <!-- Confirmation Input -->
+                <div>
+                    <label for="confirmStudentIdInput" class="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Type <span class="font-mono font-bold text-rose-600 select-all">@Student.StudentId</span> to confirm deletion:
+                    </label>
+                    <input id="confirmStudentIdInput"
+                           type="text"
+                           autocomplete="off"
+                           placeholder="@Student.StudentId"
+                           disabled="@isDeleting"
+                           class="h-8 w-full px-2.5 rounded-lg border border-slate-300 font-mono text-xs focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500/30 disabled:bg-slate-100"
+                           @bind="confirmationInput"
+                           @bind:event="oninput" />
+                </div>
+
+                <!-- Footer Buttons -->
+                <div class="pt-2.5 border-t border-slate-100 flex items-center justify-end gap-2">
+                    <button type="button"
+                            disabled="@isDeleting"
+                            class="h-8 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 border-0 text-slate-700 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                            @onclick="CloseModalAsync">
+                        Cancel
+                    </button>
+
+                    <button type="button"
+                            disabled="@(!IsConfirmationMatched || isDeleting)"
+                            class="h-8 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 border-0 !text-white text-xs font-semibold shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                            @onclick="ConfirmDeleteAsync">
+                        @if (isDeleting)
+                        {
+                            <span class="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
+                            <span>Deleting...</span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-trash-fill"></i>
+                            <span>Permanently Delete</span>
+                        }
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -36,4 +115,148 @@
     [Parameter] public Student? Student { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnDeleted { get; set; }
+
+    private string confirmationInput = string.Empty;
+    private bool isDeleting;
+    private string? errorMessage;
+    private bool previousIsOpen;
+
+    private bool IsConfirmationMatched =>
+        Student is not null &&
+        string.Equals(confirmationInput.Trim(), Student.StudentId.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    protected override void OnParametersSet()
+    {
+        if (IsOpen && !previousIsOpen)
+        {
+            confirmationInput = string.Empty;
+            errorMessage = null;
+            isDeleting = false;
+        }
+        previousIsOpen = IsOpen;
+    }
+
+    private async Task HandleBackdropClick()
+    {
+        if (!isDeleting)
+            await CloseModalAsync();
+    }
+
+    private async Task CloseModalAsync()
+    {
+        if (isDeleting) return;
+        confirmationInput = string.Empty;
+        errorMessage = null;
+        await OnClose.InvokeAsync();
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (Student is null || !IsConfirmationMatched || isDeleting)
+            return;
+
+        errorMessage = null;
+        isDeleting = true;
+
+        try
+        {
+            // 1. Server-side Admin role verification
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            if (!authState.User.IsInRole("Admin"))
+            {
+                errorMessage = "Access denied. Only administrators can delete student records.";
+                return;
+            }
+
+            await using var db = await DbFactory.CreateDbContextAsync();
+            await using var tx = await db.Database.BeginTransactionAsync();
+
+            // 2. Load student with full dependent graph using composite key
+            var targetStudent = await db.Students
+                .Include(s => s.Enrollments)
+                    .ThenInclude(e => e.EnrollmentSessions)
+                        .ThenInclude(es => es.StudentFeeLedger!)
+                            .ThenInclude(l => l.FeeTransactions)
+                .FirstOrDefaultAsync(s =>
+                    s.KeyYear == Student.KeyYear &&
+                    s.KeyMon == Student.KeyMon &&
+                    s.KeyNo == Student.KeyNo);
+
+            if (targetStudent is null)
+            {
+                errorMessage = "Student record no longer exists in the database.";
+                return;
+            }
+
+            string? profileImageRelativePath = targetStudent.ProfilePicture;
+
+            // 3. Remove dependent child entities bottom-up to avoid FK constraint errors
+            var sessions = targetStudent.Enrollments
+                .SelectMany(e => e.EnrollmentSessions)
+                .ToList();
+
+            var ledgers = sessions
+                .Where(es => es.StudentFeeLedger is not null)
+                .SelectMany(es => es.StudentFeeLedger!)
+                .ToList();
+
+            var transactions = ledgers
+                .SelectMany(l => l.FeeTransactions)
+                .ToList();
+
+            if (transactions.Count > 0)
+                db.FeeTransactions.RemoveRange(transactions);
+
+            if (ledgers.Count > 0)
+                db.StudentFeeLedgers.RemoveRange(ledgers);
+
+            if (sessions.Count > 0)
+                db.EnrollmentSessions.RemoveRange(sessions);
+
+            if (targetStudent.Enrollments.Count > 0)
+                db.Enrollments.RemoveRange(targetStudent.Enrollments);
+
+            db.Students.Remove(targetStudent);
+
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+
+            // 4. Clean up local profile photo file if stored under wwwroot
+            TryDeleteLocalProfilePicture(profileImageRelativePath);
+
+            confirmationInput = string.Empty;
+            await OnDeleted.InvokeAsync();
+        }
+        catch (DbUpdateException dbEx)
+        {
+            errorMessage = $"Database constraint prevented deletion: {dbEx.InnerException?.Message ?? dbEx.Message}";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Unexpected error while deleting student: {ex.Message}";
+        }
+        finally
+        {
+            isDeleting = false;
+        }
+    }
+
+    private void TryDeleteLocalProfilePicture(string? relativeUrl)
+    {
+        if (string.IsNullOrWhiteSpace(relativeUrl) || string.IsNullOrWhiteSpace(WebHostEnvironment.WebRootPath))
+            return;
+
+        try
+        {
+            var cleaned = relativeUrl.TrimStart('~', '/', '\\').Replace('/', Path.DirectorySeparatorChar);
+            var fullPath = Path.Combine(WebHostEnvironment.WebRootPath, cleaned);
+
+            if (File.Exists(fullPath))
+                File.Delete(fullPath);
+        }
+        catch
+        {
+            // Non-critical file cleanup failure should not block completed DB deletion
+        }
+    }
 }

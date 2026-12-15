@@ -1,230 +1,291 @@
 ﻿using System.Globalization;
+using CoatchingManagement.Data;
 using CoatchingManagement.Models;
-using CoatchingManagement.Services;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.EntityFrameworkCore;
 
-namespace CoatchingManagement.Components.Pages.Students
+namespace CoatchingManagement.Components.Pages.Students;
+
+public partial class StudentDetails : ComponentBase
 {
-    public partial class StudentDetails : ComponentBase
+    [Parameter] public string StudentId { get; set; } = string.Empty;
+
+    [Inject] private IDbContextFactory<AppDbContext> DbFactory { get; set; } = default!;
+    [Inject] private AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
+    [Inject] private NavigationManager NavigationManager { get; set; } = default!;
+
+    private Student? student;
+    private bool isLoading = true;
+    private string? loadErrorMessage;
+
+    // Real Role & Permission State
+    private bool isAdmin;
+    private bool employeeFullHistoryPermitted;
+    private bool CanViewFullFeeHistory => isAdmin || employeeFullHistoryPermitted;
+
+    // Filter State
+    private string selectedLedgerCourseFilter = "ALL";
+
+    // Popup Modal Visibility States
+    private bool showCollectFeeModal;
+    private bool showEnrollCourseModal;
+    private bool showEditStudentModal;
+    private bool showManageCourseModal;
+    private bool showFeeSlipModal;
+    private bool showDeleteStudentModal;
+
+    private Enrollment? selectedEnrollmentForModal;
+    private StudentFeeLedger? selectedLedgerForSlip;
+
+    protected override async Task OnParametersSetAsync()
     {
-        [Parameter] public string StudentId { get; set; } = string.Empty;
+        await ResolveCurrentUserRoleAsync();
+        await ReloadStudentAsync();
+    }
 
-        [Inject] private IStudentService StudentService { get; set; } = default!;
-        [Inject] private AlertService AlertService { get; set; } = default!;
-        [Inject] private NavigationManager NavigationManager { get; set; } = default!;
+    private async Task ResolveCurrentUserRoleAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
 
-        private Student? student;
-        private bool isLoading = true;
-        private string? loadErrorMessage;
+        isAdmin = user.IsInRole("Admin");
+        employeeFullHistoryPermitted = isAdmin || user.HasClaim("Permission", "FullFeeHistory");
+    }
 
-        // Preview Role & Permission State
-        private string previewRole = "Admin";
-        private bool employeeFullHistoryPermitted = false;
+    private async Task ReloadStudentAsync()
+    {
+        isLoading = true;
+        loadErrorMessage = null;
 
-        private bool IsAdminView => string.Equals(previewRole, "Admin", StringComparison.OrdinalIgnoreCase);
-        private bool CanViewFullFeeHistory => IsAdminView || employeeFullHistoryPermitted;
-
-        private string selectedLedgerCourseFilter = "ALL";
-
-        // Modular Popup States & Selected Payloads
-        private bool showEditStudentModal;
-        private bool showManageCourseModal;
-        private Enrollment? selectedEnrollmentForModal;
-
-        private bool showDeleteStudentModal;
-        private bool showCollectFeeModal;
-        private bool showEnrollCourseModal;
-
-        private bool showFeeSlipModal;
-        private StudentFeeLedger? selectedLedgerForSlip;
-
-        protected override async Task OnParametersSetAsync()
+        try
         {
-            await ReloadStudentAsync();
-        }
-
-        private async Task ReloadStudentAsync()
-        {
-            isLoading = true;
-            loadErrorMessage = null;
-
-            var result = await StudentService.GetStudentByFormattedIdAsync(StudentId);
-            if (result.Success && result.Data is not null)
-            {
-                student = result.Data;
-            }
-            else
+            if (!TryParseStudentCompositeKey(StudentId, out int keyYear, out int keyMon, out int keyNo))
             {
                 student = null;
-                loadErrorMessage = result.Message ?? "Failed to load student details.";
-                AlertService.Show(loadErrorMessage, "alert-danger");
+                loadErrorMessage = $"Invalid Student ID format '{StudentId}'. Expected format like STU-2026-1201.";
+                return;
             }
 
+            await using var db = await DbFactory.CreateDbContextAsync();
+
+            student = await db.Students
+                .AsNoTracking()
+                .Include(s => s.Enrollments)
+                    .ThenInclude(e => e.Course)
+                .Include(s => s.Enrollments)
+                    .ThenInclude(e => e.EnrollmentSessions)
+                        .ThenInclude(es => es.StudentFeeLedger!)
+                            .ThenInclude(l => l.FeeTransactions)
+                .FirstOrDefaultAsync(s => s.KeyYear == keyYear && s.KeyMon == keyMon && s.KeyNo == keyNo);
+        }
+        catch (Exception ex)
+        {
+            student = null;
+            loadErrorMessage = $"Failed to load student details: {ex.Message}";
+        }
+        finally
+        {
             isLoading = false;
         }
+    }
 
-        private void SetPreviewMode(string role, bool hasFullHistoryPermission)
+    // =========================================================================
+    // LEDGER & TRANSACTION FILTERING (WITH ROLE VISIBILITY RULES)
+    // =========================================================================
+    private List<StudentFeeLedger> AllStudentLedgers
+    {
+        get
         {
-            previewRole = role;
-            employeeFullHistoryPermitted = hasFullHistoryPermission;
-        }
+            if (student is null) return new();
 
-        // All Ledgers flattened across student's enrollments & sessions
-        private List<StudentFeeLedger> AllStudentLedgers =>
-            student?.Enrollments
+            var query = student.Enrollments
+                .Where(e => selectedLedgerCourseFilter == "ALL" || e.CourseId == selectedLedgerCourseFilter)
                 .SelectMany(e => e.EnrollmentSessions)
                 .Where(es => es.StudentFeeLedger is not null)
-                .SelectMany(es => es.StudentFeeLedger!)
-                .ToList()
-            ?? new List<StudentFeeLedger>();
+                .SelectMany(es => es.StudentFeeLedger!);
 
-        private IEnumerable<StudentFeeLedger> CourseFilteredLedgers
-        {
-            get
-            {
-                if (student is null) return Enumerable.Empty<StudentFeeLedger>();
-
-                var enrollments = selectedLedgerCourseFilter == "ALL"
-                    ? student.Enrollments
-                    : student.Enrollments.Where(e => e.CourseId == selectedLedgerCourseFilter);
-
-                return enrollments
-                    .SelectMany(e => e.EnrollmentSessions)
-                    .Where(es => es.StudentFeeLedger is not null)
-                    .SelectMany(es => es.StudentFeeLedger!);
-            }
-        }
-
-        private List<StudentFeeLedger> VisibleLedgers
-        {
-            get
-            {
-                var now = DateTime.Now;
-                var currentMonthStart = new DateOnly(now.Year, now.Month, 1);
-                var previousMonthStart = currentMonthStart.AddMonths(-1);
-
-                return CourseFilteredLedgers
-                    .Where(l =>
-                    {
-                        if (CanViewFullFeeHistory) return true;
-                        decimal paid = l.FeeTransactions.Sum(t => t.AmountPaid);
-                        decimal due = Math.Max(0, l.TotalAmount - paid);
-                        if (due > 0) return true;
-
-                        int safeMonth = Math.Clamp(l.FeeMonth, 1, 12);
-                        int safeYear = l.FeeYear > 0 ? l.FeeYear : now.Year;
-                        var ledgerMonth = new DateOnly(safeYear, safeMonth, 1);
-                        return ledgerMonth >= previousMonthStart;
-                    })
-                    .OrderByDescending(l => l.FeeYear)
-                    .ThenByDescending(l => l.FeeMonth)
-                    .ThenByDescending(l => l.FeeLedgerId)
-                    .ToList();
-            }
-        }
-
-        private int HiddenOlderPaidCount => CourseFilteredLedgers.Count() - VisibleLedgers.Count;
-
-        private decimal VisibleNetPayable => VisibleLedgers.Sum(l => l.TotalAmount);
-        private decimal VisibleTotalDiscount => VisibleLedgers.Sum(l => l.DiscountAmount);
-        private decimal VisibleTotalPaid => VisibleLedgers.SelectMany(l => l.FeeTransactions).Sum(t => t.AmountPaid);
-        private decimal VisibleRemainingDue => Math.Max(0, VisibleNetPayable - VisibleTotalPaid);
-
-        private List<TransactionRowVm> VisibleTransactions =>
-            VisibleLedgers
-                .SelectMany(l => l.FeeTransactions.Select(t => new TransactionRowVm
-                {
-                    TransactionId = t.TransactionId,
-                    CourseName = l.CourseFullName,
-                    PaymentMethod = string.IsNullOrWhiteSpace(t.PaymentMethod) ? "Cash" : t.PaymentMethod,
-                    PaymentDate = t.PaymentDate,
-                    AmountPaid = t.AmountPaid
-                }))
-                .OrderByDescending(t => t.PaymentDate)
-                .ThenByDescending(t => t.TransactionId)
+            return query
+                .OrderByDescending(l => l.FeeYear)
+                .ThenByDescending(l => l.FeeMonth)
+                .ThenByDescending(l => l.FeeLedgerId)
                 .ToList();
-
-        // Popup Open / Close Handlers
-        private void OpenEditStudentPopup() => showEditStudentModal = true;
-
-        private void OpenManageCoursePopup(Enrollment enrollment)
-        {
-            selectedEnrollmentForModal = enrollment;
-            showManageCourseModal = true;
-        }
-
-        private void OpenDeleteStudentPopup() => showDeleteStudentModal = true;
-        private void OpenCollectFeePopup() => showCollectFeeModal = true;
-        private void OpenEnrollCoursePopup() => showEnrollCourseModal = true;
-
-        private void OpenFeeSlipPopup(StudentFeeLedger? ledger)
-        {
-            selectedLedgerForSlip = ledger;
-            showFeeSlipModal = true;
-        }
-
-        private void CloseAllPopups()
-        {
-            showEditStudentModal = false;
-            showManageCourseModal = false;
-            selectedEnrollmentForModal = null;
-            showDeleteStudentModal = false;
-            showCollectFeeModal = false;
-            showEnrollCourseModal = false;
-            showFeeSlipModal = false;
-            selectedLedgerForSlip = null;
-        }
-
-        private void HandleStudentDeleted()
-        {
-            CloseAllPopups();
-            NavigationManager.NavigateTo("students");
-        }
-
-        private static string GetEnrollmentStatusBadgeCss(string status) => status switch
-        {
-            "Active" => "text-[10px] font-bold px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200",
-            "Disabled" => "text-[10px] font-bold px-2.5 py-0.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200",
-            "Completed" => "text-[10px] font-bold px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200",
-            "Cancelled" or "Left" => "text-[10px] font-bold px-2.5 py-0.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200",
-            _ => "text-[10px] font-bold px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-600 border border-slate-200"
-        };
-
-        private static string FormatDobWithAge(DateOnly? dob)
-        {
-            if (!dob.HasValue) return "—";
-            var today = DateOnly.FromDateTime(DateTime.Today);
-            int age = today.Year - dob.Value.Year;
-            if (dob.Value > today.AddYears(-age)) age--;
-            return $"{dob.Value:dd MMM yyyy} ({Math.Max(0, age)}y)";
-        }
-
-        private static string FormatMonthYear(int year, int month)
-        {
-            int safeMonth = Math.Clamp(month, 1, 12);
-            int safeYear = year > 0 ? year : DateTime.Now.Year;
-            string monthName = CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedMonthName(safeMonth);
-            return $"{monthName} {safeYear}";
-        }
-
-        private static string GetInitials(string name)
-        {
-            if (string.IsNullOrWhiteSpace(name)) return "ST";
-            var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 1) return parts[0][..1].ToUpperInvariant();
-            return $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant();
-        }
-
-        private static string CleanPhone(string phone) =>
-            new string(phone.Where(char.IsDigit).ToArray());
-
-        private sealed class TransactionRowVm
-        {
-            public int TransactionId { get; set; }
-            public string CourseName { get; set; } = string.Empty;
-            public string PaymentMethod { get; set; } = string.Empty;
-            public DateTime PaymentDate { get; set; }
-            public decimal AmountPaid { get; set; }
         }
     }
+
+    private List<StudentFeeLedger> VisibleLedgers
+    {
+        get
+        {
+            var all = AllStudentLedgers;
+            if (CanViewFullFeeHistory) return all;
+
+            var now = DateTime.Now;
+            var prevMonthDate = now.AddMonths(-1);
+
+            return all.Where(l =>
+            {
+                decimal paid = l.FeeTransactions.Sum(t => t.AmountPaid);
+                decimal due = Math.Max(0, l.TotalAmount - paid);
+
+                bool isCurrentOrPrevMonth =
+                    (l.FeeYear == now.Year && l.FeeMonth == now.Month) ||
+                    (l.FeeYear == prevMonthDate.Year && l.FeeMonth == prevMonthDate.Month);
+
+                return isCurrentOrPrevMonth || due > 0;
+            }).ToList();
+        }
+    }
+
+    private int HiddenOlderPaidCount => Math.Max(0, AllStudentLedgers.Count - VisibleLedgers.Count);
+
+    private decimal VisibleNetPayable => VisibleLedgers.Sum(l => l.TotalAmount);
+    private decimal VisibleTotalDiscount => VisibleLedgers.Sum(l => l.DiscountAmount);
+    private decimal VisibleTotalPaid => VisibleLedgers.SelectMany(l => l.FeeTransactions).Sum(t => t.AmountPaid);
+    private decimal VisibleRemainingDue => Math.Max(0, VisibleNetPayable - VisibleTotalPaid);
+
+    private List<TransactionRowView> VisibleTransactions => VisibleLedgers
+        .SelectMany(l => l.FeeTransactions.Select(t => new TransactionRowView(
+            t.TransactionId,
+            l.CourseFullName,
+            string.IsNullOrWhiteSpace(t.PaymentMethod) ? "Cash" : t.PaymentMethod,
+            t.PaymentDate,
+            t.AmountPaid)))
+        .OrderByDescending(x => x.PaymentDate)
+        .ThenByDescending(x => x.TransactionId)
+        .ToList();
+
+    private sealed record TransactionRowView(
+        int TransactionId,
+        string CourseName,
+        string PaymentMethod,
+        DateTime PaymentDate,
+        decimal AmountPaid);
+
+    // =========================================================================
+    // MODAL HANDLERS
+    // =========================================================================
+    private void CloseAllPopups()
+    {
+        showCollectFeeModal = false;
+        showEnrollCourseModal = false;
+        showEditStudentModal = false;
+        showManageCourseModal = false;
+        showFeeSlipModal = false;
+        showDeleteStudentModal = false;
+        selectedEnrollmentForModal = null;
+        selectedLedgerForSlip = null;
+    }
+
+    private void OpenCollectFeePopup()
+    {
+        CloseAllPopups();
+        showCollectFeeModal = true;
+    }
+
+    private void OpenEnrollCoursePopup()
+    {
+        CloseAllPopups();
+        showEnrollCourseModal = true;
+    }
+
+    private void OpenEditStudentPopup()
+    {
+        CloseAllPopups();
+        showEditStudentModal = true;
+    }
+
+    private void OpenManageCoursePopup(Enrollment enrollment)
+    {
+        CloseAllPopups();
+        selectedEnrollmentForModal = enrollment;
+        showManageCourseModal = true;
+    }
+
+    private void OpenFeeSlipPopup(StudentFeeLedger? ledger)
+    {
+        CloseAllPopups();
+        selectedLedgerForSlip = ledger;
+        showFeeSlipModal = true;
+    }
+
+    private void OpenDeleteStudentPopup()
+    {
+        if (!isAdmin) return;
+        CloseAllPopups();
+        showDeleteStudentModal = true;
+    }
+
+    private void HandleStudentDeleted()
+    {
+        CloseAllPopups();
+        NavigationManager.NavigateTo("students");
+    }
+
+    // =========================================================================
+    // DISPLAY & PARSING HELPERS
+    // =========================================================================
+    private static bool TryParseStudentCompositeKey(string rawId, out int keyYear, out int keyMon, out int keyNo)
+    {
+        keyYear = 0;
+        keyMon = 0;
+        keyNo = 0;
+
+        if (string.IsNullOrWhiteSpace(rawId)) return false;
+
+        var cleaned = rawId.Trim().ToUpperInvariant();
+        if (cleaned.StartsWith("STU-"))
+            cleaned = cleaned[4..];
+
+        var parts = cleaned.Split('-', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 2) return false;
+
+        if (!int.TryParse(parts[0], out keyYear)) return false;
+
+        var tail = parts[1];
+        if (tail.Length < 3) return false;
+
+        if (!int.TryParse(tail[..2], out keyMon)) return false;
+        if (!int.TryParse(tail[2..], out keyNo)) return false;
+
+        return keyYear > 2000 && keyMon is >= 1 and <= 12 && keyNo > 0;
+    }
+
+    private static string GetInitials(string? fullName)
+    {
+        if (string.IsNullOrWhiteSpace(fullName)) return "ST";
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length >= 2)
+            return $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[1][0])}";
+        return parts[0].Length >= 2 ? parts[0][..2].ToUpperInvariant() : parts[0].ToUpperInvariant();
+    }
+
+    private static string CleanPhone(string phone) =>
+        new string(phone.Where(char.IsDigit).ToArray());
+
+    private static string FormatDobWithAge(DateOnly? dob)
+    {
+        if (dob is null) return "—";
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        int age = today.Year - dob.Value.Year;
+        if (dob.Value > today.AddYears(-age)) age--;
+        return $"{dob.Value:dd MMM yyyy} ({Math.Max(0, age)}y)";
+    }
+
+    private static string FormatMonthYear(int year, int month)
+    {
+        int safeMonth = Math.Clamp(month, 1, 12);
+        int safeYear = year > 0 ? year : DateTime.Now.Year;
+        string monthName = CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedMonthName(safeMonth);
+        return $"{monthName} {safeYear}";
+    }
+
+    private static string GetEnrollmentStatusBadgeCss(string status) => status switch
+    {
+        "Active" => "text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200",
+        "Completed" => "text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200",
+        "Disabled" => "text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200",
+        "Left" or "Cancelled" => "text-[10px] font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200",
+        _ => "text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200"
+    };
 }

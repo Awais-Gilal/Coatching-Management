@@ -9,34 +9,68 @@
 @inject AlertService AlertService
 @implements IDisposable
 
-<div class="cm-shell">
+<style>
+    #blazor-error-ui {
+        background: #fef9c3;
+        bottom: 0;
+        box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.15);
+        display: none;
+        left: 0;
+        padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+        position: fixed;
+        width: 100%;
+        z-index: 1100;
+    }
+
+        #blazor-error-ui .dismiss {
+            cursor: pointer;
+            position: absolute;
+            right: 0.75rem;
+            top: 0.5rem;
+        }
+</style>
+
+<div class="flex flex-col min-[992px]:flex-row min-h-screen w-full bg-[#f6f7fb] text-slate-800">
     <!-- Left Dark Navy Sidebar -->
-    <aside class="cm-sidebar">
+    <aside class="bg-[#181a38] text-slate-300 border-b min-[992px]:border-b-0 min-[992px]:border-r border-[#272b59] relative z-[1040] shrink-0 min-[992px]:w-[236px] min-[992px]:h-screen min-[992px]:sticky min-[992px]:top-0">
         <NavMenu DisplayName="@GetFallbackName()"
                  RoleLabel="@cachedRoleLabel"
-                 Initials="@cachedInitials" />
+                 Initials="@cachedInitials"
+                 ProfilePictureUrl="@cachedProfilePicture" />
     </aside>
 
     <!-- Right Main Workspace -->
-    <div class="cm-main-wrap">
-        <header class="cm-topbar">
+    <div class="flex-1 min-w-0 flex flex-col">
+        <header class="h-14 bg-white border-b border-slate-200/90 px-4 min-[992px]:px-6 flex items-center justify-between gap-4 sticky top-0 z-[1020]">
             <!-- Left: SectionContent / Page Title -->
-            <div class="cm-topbar-left text-truncate">
+            <div class="flex items-center gap-2 min-w-0 flex-1 truncate">
                 <SectionOutlet SectionName="TopBarLeft" />
             </div>
 
-            <!-- Right: User Greeting & Initials Badge -->
-            <div class="cm-topbar-right">
+            <!-- Right: User Greeting & Profile Picture / Initials Badge -->
+            <div class="flex items-center gap-3 shrink-0">
                 <AuthorizeView>
                     <Authorized Context="authContext">
-                        <div class="cm-user-chip">
-                            <div class="cm-user-greeting d-none d-sm-block">
-                                <span class="cm-greeting-sub">Welcome back,</span>
-                                <span class="cm-greeting-name">@GetDisplayName(authContext.User)!</span>
+                        <div class="flex items-center gap-2.5 pl-3 border-l border-slate-200">
+                            <div class="hidden sm:block text-right leading-tight">
+                                <span class="block text-[11px] text-slate-400 font-medium">Welcome back,</span>
+                                <span class="block text-[12.5px] font-bold text-slate-800">@GetDisplayName(authContext.User)!</span>
                             </div>
-                            <div class="cm-avatar-circle" title="@GetDisplayName(authContext.User)">
-                                @cachedInitials
-                            </div>
+
+                            <a href="profile"
+                               title="@GetDisplayName(authContext.User)"
+                               class="w-8 h-8 rounded-full bg-indigo-600 !text-white text-xs font-bold flex items-center justify-center overflow-hidden shadow-xs ring-2 ring-indigo-100 !no-underline shrink-0">
+                                @if (!string.IsNullOrWhiteSpace(cachedProfilePicture))
+                                {
+                                    <img src="@cachedProfilePicture"
+                                         alt="@GetDisplayName(authContext.User)"
+                                         class="w-full h-full object-cover block" />
+                                }
+                                else
+                                {
+                                    @cachedInitials
+                                }
+                            </a>
                         </div>
                     </Authorized>
                 </AuthorizeView>
@@ -45,7 +79,7 @@
 
         <FloatingAlerts />
 
-        <main class="cm-content">
+        <main class="flex-1 p-4 min-[992px]:px-6 min-[992px]:py-5 min-w-0">
             @Body
         </main>
     </div>
@@ -61,6 +95,7 @@
     private string? cachedFullName;
     private string cachedRoleLabel = "Staff Member";
     private string cachedInitials = "CM";
+    private string? cachedProfilePicture;
     private string? loadedForUserKey;
 
     [CascadingParameter]
@@ -88,6 +123,7 @@
             cachedFullName = null;
             cachedRoleLabel = "Guest";
             cachedInitials = "CM";
+            cachedProfilePicture = null;
             loadedForUserKey = null;
             return;
         }
@@ -108,7 +144,7 @@
         var appUser = !string.IsNullOrWhiteSpace(userId)
             ? await db.Users.AsNoTracking()
                 .Where(u => u.Id == userId)
-                .Select(u => new { u.FirstName, u.LastName, u.Email })
+                .Select(u => new { u.FirstName, u.LastName, u.Email, u.ProfilePicture })
                 .FirstOrDefaultAsync()
             : null;
 
@@ -117,7 +153,7 @@
             var normalizedEmail = email.Trim().ToUpperInvariant();
             appUser = await db.Users.AsNoTracking()
                 .Where(u => u.NormalizedEmail == normalizedEmail || u.NormalizedUserName == normalizedEmail)
-                .Select(u => new { u.FirstName, u.LastName, u.Email })
+                .Select(u => new { u.FirstName, u.LastName, u.Email, u.ProfilePicture })
                 .FirstOrDefaultAsync();
         }
 
@@ -127,11 +163,13 @@
             cachedFullName = !string.IsNullOrWhiteSpace(combined)
                 ? combined
                 : appUser.Email ?? email ?? "User";
+            cachedProfilePicture = string.IsNullOrWhiteSpace(appUser.ProfilePicture) ? null : appUser.ProfilePicture;
             loadedForUserKey = currentKey;
         }
         else
         {
             cachedFullName = email ?? "User";
+            cachedProfilePicture = null;
         }
 
         cachedInitials = BuildInitials(cachedFullName);
