@@ -9,32 +9,46 @@
 @inject AlertService AlertService
 @implements IDisposable
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
+<div class="cm-shell">
+    <!-- Left Dark Navy Sidebar -->
+    <aside class="cm-sidebar">
+        <NavMenu DisplayName="@GetFallbackName()"
+                 RoleLabel="@cachedRoleLabel"
+                 Initials="@cachedInitials" />
+    </aside>
 
-    <main>
-        <div class="top-row px-3 px-md-4 d-flex align-items-center justify-content-between sticky-top bg-light border-bottom">
-            <div class="d-flex align-items-center gap-2 flex-grow-1 me-2 text-truncate">
+    <!-- Right Main Workspace -->
+    <div class="cm-main-wrap">
+        <header class="cm-topbar">
+            <!-- Left: SectionContent / Page Title -->
+            <div class="cm-topbar-left text-truncate">
                 <SectionOutlet SectionName="TopBarLeft" />
             </div>
 
-            <div class="text-nowrap d-none d-sm-block">
+            <!-- Right: User Greeting & Initials Badge -->
+            <div class="cm-topbar-right">
                 <AuthorizeView>
                     <Authorized Context="authContext">
-                        <span class="text-muted small">Welcome back, <strong>@GetDisplayName(authContext.User)</strong>!</span>
+                        <div class="cm-user-chip">
+                            <div class="cm-user-greeting d-none d-sm-block">
+                                <span class="cm-greeting-sub">Welcome back,</span>
+                                <span class="cm-greeting-name">@GetDisplayName(authContext.User)!</span>
+                            </div>
+                            <div class="cm-avatar-circle" title="@GetDisplayName(authContext.User)">
+                                @cachedInitials
+                            </div>
+                        </div>
                     </Authorized>
                 </AuthorizeView>
             </div>
-        </div>
+        </header>
 
         <FloatingAlerts />
 
-        <article class="content px-3 px-md-4">
+        <main class="cm-content">
             @Body
-        </article>
-    </main>
+        </main>
+    </div>
 </div>
 
 <div id="blazor-error-ui">
@@ -45,6 +59,8 @@
 
 @code {
     private string? cachedFullName;
+    private string cachedRoleLabel = "Staff Member";
+    private string cachedInitials = "CM";
     private string? loadedForUserKey;
 
     [CascadingParameter]
@@ -70,9 +86,13 @@
         if (principal.Identity?.IsAuthenticated != true)
         {
             cachedFullName = null;
+            cachedRoleLabel = "Guest";
+            cachedInitials = "CM";
             loadedForUserKey = null;
             return;
         }
+
+        cachedRoleLabel = principal.IsInRole("Admin") ? "Super Administrator" : "Staff Member";
 
         var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
         var email = principal.FindFirstValue(ClaimTypes.Email) ?? principal.Identity.Name;
@@ -109,7 +129,29 @@
                 : appUser.Email ?? email ?? "User";
             loadedForUserKey = currentKey;
         }
+        else
+        {
+            cachedFullName = email ?? "User";
+        }
+
+        cachedInitials = BuildInitials(cachedFullName);
     }
+
+    private static string BuildInitials(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return "CM";
+
+        var parts = name.Split(new[] { ' ', '@', '.' }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length >= 2)
+            return $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[1][0])}";
+
+        return parts[0].Length >= 2
+            ? parts[0][..2].ToUpperInvariant()
+            : parts[0].ToUpperInvariant();
+    }
+
+    private string GetFallbackName() => !string.IsNullOrWhiteSpace(cachedFullName) ? cachedFullName : "User";
 
     private string GetDisplayName(ClaimsPrincipal user)
     {

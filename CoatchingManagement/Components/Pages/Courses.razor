@@ -160,7 +160,14 @@
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center small mb-1">
                                         <span class="text-muted">Admission Fee</span>
-                                        <span class="fw-bold text-dark">PKR @c.AdmissionFee.ToString("N0")</span>
+                                        @if (c.AdmissionFee == 0)
+                                        {
+                                            <span class="badge bg-info bg-opacity-10 text-info border border-info-subtle">No Admission Fee (PKR 0)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="fw-bold text-dark">PKR @c.AdmissionFee.ToString("N0")</span>
+                                        }
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center small pt-1 border-top">
                                         <span class="text-muted">Added On</span>
@@ -218,6 +225,35 @@
                         </div>
                     }
 
+                    @if (showZeroAdmissionWarning)
+                    {
+                        <div class="alert alert-warning border-warning shadow-sm mb-3" role="alert">
+                            <div class="d-flex align-items-start gap-2">
+                                <span style="font-size: 1.25rem;">⚠️</span>
+                                <div class="flex-grow-1">
+                                    <h6 class="fw-bold mb-1 text-dark">No Admission Fee Confirmation</h6>
+                                    <p class="small mb-2 text-dark">
+                                        You left the <strong>Admission Fee</strong> empty or <strong>PKR 0</strong>. Is this course without an admission fee?
+                                    </p>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <button type="button"
+                                                class="btn btn-sm btn-warning fw-bold text-dark"
+                                                @onclick="ConfirmZeroAdmissionAndSave"
+                                                disabled="@isSubmitting">
+                                            ✓ Yes, Save without Admission Fee
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary fw-semibold"
+                                                @onclick="CancelZeroAdmissionWarning"
+                                                disabled="@isSubmitting">
+                                            No, I will enter fee
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
                     <div class="row g-3">
                         <!-- Course ID -->
                         <div class="col-12 col-md-6">
@@ -253,7 +289,7 @@
                                    maxlength="100"
                                    required
                                    @bind="formModel.CourseName"
-                                   placeholder="e.g. Web Development" />
+                                   placeholder="e.g. English Language" />
                             @if (HasError("CourseName"))
                             {
                                 <div class="invalid-feedback d-block">@GetError("CourseName")</div>
@@ -269,7 +305,7 @@
                                    class="@GetInputCss("MonthlyFee")"
                                    autocomplete="off"
                                    min="1"
-                                   step="any"
+                                   step="1"
                                    required
                                    @bind="formModel.MonthlyFee"
                                    placeholder="e.g. 3000" />
@@ -282,16 +318,16 @@
                         <!-- Admission Fee -->
                         <div class="col-12 col-sm-4">
                             <label class="form-label fw-semibold small mb-1">
-                                Admission Fee (PKR) <span class="text-danger">*</span>
+                                Admission Fee (PKR) <span class="text-muted fw-normal">(0 = None)</span>
                             </label>
                             <input type="number"
                                    class="@GetInputCss("AdmissionFee")"
                                    autocomplete="off"
-                                   min="1"
-                                   step="any"
-                                   required
-                                   @bind="formModel.AdmissionFee"
-                                   placeholder="e.g. 1500" />
+                                   min="0"
+                                   step="1"
+                                   value="@formModel.AdmissionFee"
+                                   @oninput="OnAdmissionFeeInput"
+                                   placeholder="0 for no admission fee" />
                             @if (HasError("AdmissionFee"))
                             {
                                 <div class="invalid-feedback d-block">@GetError("AdmissionFee")</div>
@@ -317,7 +353,7 @@
                 </div>
                 <div class="modal-footer border-top">
                     <button type="button" class="btn btn-secondary" @onclick="CloseCourseModal" disabled="@isSubmitting">Cancel</button>
-                    <button type="button" class="btn btn-primary fw-bold px-4" @onclick="SaveCourse" disabled="@isSubmitting">
+                    <button type="button" class="btn btn-primary fw-bold px-4" @onclick="() => SaveCourse(false)" disabled="@isSubmitting">
                         @if (isSubmitting)
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status"></span>
@@ -380,6 +416,7 @@
     private CourseFormModel formModel = new();
     private ServiceResult<Course> modalResult = new();
     private bool isSubmitting = false;
+    private bool showZeroAdmissionWarning = false;
 
     // Delete Modal State
     private Course? courseToDelete;
@@ -421,6 +458,7 @@
     private void OpenAddCourseModal()
     {
         isEditingCourse = false;
+        showZeroAdmissionWarning = false;
         formModel = new CourseFormModel
         {
             Status = "Active",
@@ -433,12 +471,13 @@
     private void OpenEditCourseModal(Course existing)
     {
         isEditingCourse = true;
+        showZeroAdmissionWarning = false;
         formModel = new CourseFormModel
         {
             CourseId = existing.CourseId,
             CourseName = existing.CourseName,
-            MonthlyFee = existing.MonthlyFee,
-            AdmissionFee = existing.AdmissionFee,
+            MonthlyFee = (int)Math.Round(existing.MonthlyFee, 0),
+            AdmissionFee = (int)Math.Round(existing.AdmissionFee, 0),
             Status = existing.Status,
             AddedAt = existing.AddedAt
         };
@@ -449,7 +488,22 @@
     private void CloseCourseModal()
     {
         showCourseModal = false;
+        showZeroAdmissionWarning = false;
         modalResult = new();
+    }
+
+    private void OnAdmissionFeeInput(ChangeEventArgs e)
+    {
+        showZeroAdmissionWarning = false;
+        var raw = e.Value?.ToString();
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            formModel.AdmissionFee = null;
+        }
+        else if (int.TryParse(raw, out int parsed))
+        {
+            formModel.AdmissionFee = parsed;
+        }
     }
 
     private bool ValidateRequiredFields()
@@ -471,9 +525,9 @@
             errors["MonthlyFee"] = new List<string> { "Monthly Fee is required and must be greater than 0." };
         }
 
-        if (!formModel.AdmissionFee.HasValue || formModel.AdmissionFee.Value <= 0)
+        if (formModel.AdmissionFee.HasValue && formModel.AdmissionFee.Value < 0)
         {
-            errors["AdmissionFee"] = new List<string> { "Admission Fee is required and must be greater than 0." };
+            errors["AdmissionFee"] = new List<string> { "Admission Fee cannot be negative." };
         }
 
         if (string.IsNullOrWhiteSpace(formModel.Status))
@@ -495,10 +549,32 @@
         return true;
     }
 
-    private async Task SaveCourse()
+    private async Task ConfirmZeroAdmissionAndSave()
     {
+        formModel.AdmissionFee = 0;
+        showZeroAdmissionWarning = false;
+        await SaveCourse(confirmZeroAdmission: true);
+    }
+
+    private void CancelZeroAdmissionWarning()
+    {
+        showZeroAdmissionWarning = false;
+    }
+
+    private async Task SaveCourse(bool confirmZeroAdmission)
+    {
+        modalResult = new();
+
         if (!ValidateRequiredFields())
         {
+            return;
+        }
+
+        int resolvedAdmissionFee = formModel.AdmissionFee ?? 0;
+
+        if (resolvedAdmissionFee == 0 && !confirmZeroAdmission)
+        {
+            showZeroAdmissionWarning = true;
             return;
         }
 
@@ -509,14 +585,14 @@
             CourseId = formModel.CourseId.Trim(),
             CourseName = formModel.CourseName.Trim(),
             MonthlyFee = formModel.MonthlyFee!.Value,
-            AdmissionFee = formModel.AdmissionFee!.Value,
+            AdmissionFee = resolvedAdmissionFee,
             Status = formModel.Status.Trim(),
             AddedAt = formModel.AddedAt
         };
 
         if (isEditingCourse)
         {
-            modalResult = await CourseService.UpdateCourseAsync(entity);
+            modalResult = await CourseService.UpdateCourseAsync(entity, default);
             if (modalResult.Success)
             {
                 var updatedName = entity.CourseName;
@@ -527,7 +603,7 @@
         }
         else
         {
-            modalResult = await CourseService.AddCourseAsync(entity);
+            modalResult = await CourseService.AddCourseAsync(entity, default);
             if (modalResult.Success)
             {
                 var addedName = entity.CourseName;
@@ -591,8 +667,8 @@
     {
         public string CourseId { get; set; } = string.Empty;
         public string CourseName { get; set; } = string.Empty;
-        public decimal? MonthlyFee { get; set; }
-        public decimal? AdmissionFee { get; set; }
+        public int? MonthlyFee { get; set; }
+        public int? AdmissionFee { get; set; }
         public string Status { get; set; } = "Active";
         public DateOnly AddedAt { get; set; } = DateOnly.FromDateTime(DateTime.Now);
     }

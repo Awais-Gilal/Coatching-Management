@@ -1,63 +1,177 @@
 ﻿@implements IDisposable
 @inject NavigationManager NavigationManager
 
-<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">CoatchingManagement</a>
+<!-- Mobile / Small Screen Top Bar (Only visible below 992px) -->
+<div class="min-[992px]:hidden h-14 px-4 bg-[#181a38] border-b border-white/10 flex items-center justify-between select-none">
+    <div class="flex items-center gap-2.5 min-w-0">
+        <button type="button"
+                class="w-9 h-9 rounded-xl border-0 bg-white/10 hover:bg-white/15 !text-white flex items-center justify-center transition cursor-pointer shrink-0"
+                aria-label="Open navigation"
+                aria-expanded="@isMenuOpen"
+                @onclick="OpenMenu">
+            <i class="bi bi-list text-lg"></i>
+        </button>
+
+        <a class="flex items-center gap-2 !no-underline min-w-0" href="dashboard" @onclick="CloseMenu">
+            <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-blue-600 !text-white flex items-center justify-center shadow-sm shrink-0">
+                <i class="bi bi-mortarboard-fill text-xs"></i>
+            </div>
+            <span class="text-sm font-bold !text-white tracking-tight truncate">CoatchingManagement</span>
+        </a>
     </div>
 </div>
 
-<input type="checkbox"
-       title="Navigation menu"
-       class="navbar-toggler"
-       checked="@isMenuOpen"
-       @onchange="OnToggleChanged" />
+<!-- Dark Backdrop Overlay (Below 992px when Drawer is Open) -->
+@if (isMenuOpen)
+{
+    <div class="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-[1px] min-[992px]:hidden transition-opacity"
+         @onclick="CloseMenu"></div>
+}
 
-<div class="nav-scrollable" @onclick="CloseMenu">
-    <nav class="flex-column">
+<!-- Left Slide-In Drawer (<992px) + Fixed Sidebar (>=992px) -->
+<div class="fixed inset-y-0 left-0 z-50 w-64 max-w-[80vw] min-[992px]:static min-[992px]:w-full min-[992px]:max-w-none h-full bg-[#181a38] text-slate-300 flex flex-col select-none shadow-2xl min-[992px]:shadow-none transform transition-transform duration-300 ease-out @(isMenuOpen ? "translate-x-0" : "-translate-x-full") min-[992px]:translate-x-0">
+
+    <!-- Drawer / Sidebar Brand Header -->
+    <div class="h-14 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
+        <a class="flex items-center gap-2.5 !no-underline group min-w-0" href="dashboard" @onclick="CloseMenu">
+            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 !text-white flex items-center justify-center shadow-md shadow-indigo-950/50 shrink-0">
+                <i class="bi bi-mortarboard-fill text-sm"></i>
+            </div>
+            <span class="text-[14px] font-bold !text-white tracking-tight truncate">CoatchingManagement</span>
+        </a>
+
+        <!-- Close Drawer Button (<992px Only) -->
+        <button type="button"
+                class="min-[992px]:hidden w-8 h-8 rounded-xl border-0 bg-white/10 hover:bg-white/15 !text-slate-200 hover:!text-white flex items-center justify-center transition cursor-pointer shrink-0"
+                aria-label="Close navigation"
+                @onclick="CloseMenu">
+            <i class="bi bi-x-lg text-sm"></i>
+        </button>
+    </div>
+
+    <!-- Scrollable Navigation Menu -->
+    <div class="flex flex-col flex-1 justify-between overflow-y-auto py-3 px-2.5">
+        <nav class="space-y-1 text-[13px] font-medium">
+            <AuthorizeView>
+                <Authorized>
+                    <NavLink class="@NavLinkClasses" href="dashboard" @onclick="CloseMenu">
+                        <span class="flex items-center gap-3 min-w-0">
+                            <i class="bi bi-house-door text-[15px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                            <span class="truncate">Dashboard</span>
+                        </span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
+                    </NavLink>
+
+                    <NavLink class="@NavLinkClasses" href="courses" Match="NavLinkMatch.All" @onclick="CloseMenu">
+                        <span class="flex items-center gap-3 min-w-0">
+                            <i class="bi bi-book text-[15px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                            <span class="truncate">Courses</span>
+                        </span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
+                    </NavLink>
+
+                    <AuthorizeView Roles="Admin" Context="adminContext">
+                        <NavLink class="@NavLinkClasses" href="courses/add" @onclick="CloseMenu">
+                            <span class="flex items-center gap-3 min-w-0">
+                                <i class="bi bi-plus-lg text-[15px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                                <span class="truncate">Add Course</span>
+                            </span>
+                            <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
+                        </NavLink>
+
+                        <NavLink class="@NavLinkClasses" href="students/add" @onclick="CloseMenu">
+                            <span class="flex items-center gap-3 min-w-0">
+                                <i class="bi bi-person-plus text-[15px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                                <span class="truncate">Register Student</span>
+                            </span>
+                            <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
+                        </NavLink>
+
+                        <NavLink class="@NavLinkClasses" href="admin/employees" @onclick="CloseMenu">
+                            <span class="flex items-center gap-3 min-w-0">
+                                <i class="bi bi-people text-[15px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                                <span class="truncate">Manage Employees</span>
+                            </span>
+                            <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
+                        </NavLink>
+
+                        <NavLink class="@NavLinkClasses" href="students" Match="NavLinkMatch.Prefix" @onclick="CloseMenu">
+                            <span class="flex items-center gap-3 min-w-0">
+                                <i class="bi bi-person-vcard text-[15px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                                <span class="truncate">Students</span>
+                            </span>
+                            <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
+                        </NavLink>
+
+                        <NavLink class="@NavLinkClasses" href="admin/settings" @onclick="CloseMenu">
+                            <span class="flex items-center gap-3 min-w-0">
+                                <i class="bi bi-gear text-[15px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                                <span class="truncate">Admin Settings</span>
+                            </span>
+                            <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
+                        </NavLink>
+                    </AuthorizeView>
+                </Authorized>
+
+                <NotAuthorized>
+                    <NavLink class="@NavLinkClasses" href="account/login" @onclick="CloseMenu">
+                        <span class="flex items-center gap-3 min-w-0">
+                            <i class="bi bi-box-arrow-in-right text-[15px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                            <span class="truncate">Sign in</span>
+                        </span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
+                    </NavLink>
+                </NotAuthorized>
+            </AuthorizeView>
+        </nav>
+
+        <!-- Bottom Pinned User Section -->
         <AuthorizeView>
             <Authorized>
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="dashboard">Dashboard</NavLink>
-                </div>
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="courses">Courses</NavLink>
-                </div>
-                <AuthorizeView Roles="Admin" Context="adminContext">
-                    <div class="nav-item px-3">
-                        <NavLink class="nav-link" href="courses/add">Add course</NavLink>
-                    </div>
-                    <div class="nav-item px-3">
-                        <NavLink class="nav-link" href="students/add">Register student</NavLink>
-                    </div>
-                    <div class="nav-item px-3">
-                        <NavLink class="nav-link" href="admin/employees">Manage employees</NavLink>
-                    </div>
-                    <div class="nav-item px-3">
-                        <NavLink class="nav-link" href="admin/settings">Admin Settings</NavLink>
-                    </div>
-                </AuthorizeView>
+                <div class="pt-3 mt-4 border-t border-white/10 space-y-1 text-[13px] font-medium">
+                    <NavLink class="@NavLinkClasses" href="profile" @onclick="CloseMenu">
+                        <span class="flex items-center gap-3 min-w-0">
+                            <i class="bi bi-person-circle text-[15px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                            <span class="truncate">My Profile</span>
+                        </span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
+                    </NavLink>
 
-                <hr class="my-3 text-white-50" />
-
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="profile">My Profile</NavLink>
-                </div>
-                <div class="nav-item px-3">
-                    <form method="post" action="/account/logout" class="px-3 py-2">
+                    <form method="post" action="/account/logout" class="m-0">
                         <AntiforgeryToken />
-                        <button type="submit" class="btn btn-link nav-link p-0">Sign out</button>
+                        <button type="submit"
+                                class="w-full flex items-center gap-3 px-3 py-2 rounded-xl border-0 bg-transparent !text-slate-200 hover:!text-rose-300 hover:bg-rose-500/10 transition cursor-pointer text-left">
+                            <i class="bi bi-box-arrow-right text-[15px] text-slate-400"></i>
+                            <span class="truncate">Sign out</span>
+                        </button>
                     </form>
+
+                    <!-- Admin Avatar Badge -->
+                    <div class="mt-2 pt-2.5 px-2.5 flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-sky-400 p-[1.5px] shrink-0">
+                            <div class="w-full h-full rounded-full bg-[#181a38] flex items-center justify-center !text-white text-[11px] font-bold">
+                                @Initials
+                            </div>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="m-0 text-xs font-semibold !text-white truncate">@DisplayName</p>
+                            <p class="m-0 text-[10px] text-slate-400 truncate">@RoleLabel</p>
+                        </div>
+                    </div>
                 </div>
             </Authorized>
-            <NotAuthorized>
-                <div class="nav-item px-3"><NavLink class="nav-link" href="account/login">Sign in</NavLink></div>
-            </NotAuthorized>
         </AuthorizeView>
-    </nav>
+    </div>
 </div>
 
 @code {
+    [Parameter] public string DisplayName { get; set; } = "User";
+    [Parameter] public string RoleLabel { get; set; } = "Staff Member";
+    [Parameter] public string Initials { get; set; } = "CM";
+
+    private const string NavLinkClasses =
+        "group flex items-center justify-between px-3 py-2 rounded-xl !no-underline !text-slate-200 hover:!text-white hover:bg-white/[0.07] [&.active]:py-2.5 [&.active]:bg-white/[0.13] [&.active]:!text-white [&.active]:font-semibold [&.active]:border [&.active]:border-white/10 transition";
+
     private bool isMenuOpen;
 
     protected override void OnInitialized()
@@ -65,15 +179,8 @@
         NavigationManager.LocationChanged += OnLocationChanged;
     }
 
-    private void OnToggleChanged(ChangeEventArgs e)
-    {
-        isMenuOpen = e.Value is bool b && b;
-    }
-
-    private void CloseMenu()
-    {
-        isMenuOpen = false;
-    }
+    private void OpenMenu() => isMenuOpen = true;
+    private void CloseMenu() => isMenuOpen = false;
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {

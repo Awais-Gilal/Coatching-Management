@@ -7,8 +7,8 @@ namespace CoatchingManagement.Services
     {
         Task<ServiceResult<List<Course>>> GetAllCoursesAsync();
         Task<ServiceResult<Course>> GetCourseByIdAsync(string courseId);
-        Task<ServiceResult<Course>> AddCourseAsync(Course course);
-        Task<ServiceResult<Course>> UpdateCourseAsync(Course course);
+        Task<ServiceResult<Course>> AddCourseAsync(Course course, CancellationToken cancellationToken);
+        Task<ServiceResult<Course>> UpdateCourseAsync(Course course, CancellationToken cancellationToken);
         Task<ServiceResult<bool>> DeleteCourseAsync(string courseId);
     }
 }

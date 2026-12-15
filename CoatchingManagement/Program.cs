@@ -17,6 +17,7 @@ namespace CoatchingManagement
                 .AddInteractiveServerComponents();
             builder.Services.AddCascadingAuthenticationState();
             builder.Services.AddRazorPages();
+            builder.Services.AddControllers();
 
             builder.Services.AddDbContextFactory<AppDbContext>(options =>
                 options.UseSqlServer(builder.Configuration.GetConnectionString("ConStr")));
@@ -48,9 +49,18 @@ namespace CoatchingManagement
             });
 
             builder.Services.AddScoped<AlertService>();
+            builder.Services.AddScoped<IFileService, FileService>();
             builder.Services.AddScoped<ICourseService, CourseService>();
             builder.Services.AddScoped<IUserService, UserService>();
-            builder.Services.AddScoped<IFileService, FileService>();
+            builder.Services.AddScoped<IStudentService, StudentService>();
+            builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
+            builder.Services.AddScoped<IFeeService, FeeService>();
+
+            builder.Services.AddControllers()
+                .AddJsonOptions(options =>
+                {
+                    options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
+                });
 
             var app = builder.Build();
             await IdentitySeeder.SeedAsync(app.Services, builder.Configuration);
@@ -71,6 +81,7 @@ namespace CoatchingManagement
             app.MapRazorPages();
             app.MapRazorComponents<App>()
                 .AddInteractiveServerRenderMode();
+            app.MapControllers();
 
             app.Run();
         }

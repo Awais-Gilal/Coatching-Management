@@ -14,24 +14,21 @@ namespace CoatchingManagement.Models.Configuration
                 s.KeyNo
             });
 
-
             builder.Property(s => s.StudentName)
                 .IsRequired()
-                .HasMaxLength(50);
-
+                .HasMaxLength(100);
 
             builder.Property(s => s.Gender)
                 .IsRequired()
-                .HasMaxLength(50);
+                .HasMaxLength(100);
 
             builder.Property(s => s.Caste)
                 .IsRequired()
-                .HasMaxLength(50);
+                .HasMaxLength(100);
 
             builder.Property(s => s.FormB)
-                .HasMaxLength(15)
+                .HasMaxLength(100)
                 .IsRequired(false);
-
 
             builder.Property(s => s.DOB)
                 .IsRequired(false);
@@ -40,38 +37,35 @@ namespace CoatchingManagement.Models.Configuration
                 .IsRequired(false)
                 .HasMaxLength(500);
 
-
             builder.Property(s => s.Contact)
                 .IsRequired()
-                .HasMaxLength(50);
+                .HasMaxLength(100);
 
             builder.Property(s => s.Email)
                 .IsRequired(false)
                 .HasMaxLength(100);
 
             builder.Property(s => s.EntryDate)
-                .IsRequired(false)
-                .HasDefaultValueSql("GETDATE()");
+                .IsRequired(false);
 
             builder.Property(s => s.Status)
                 .HasDefaultValue("Active");
 
             builder.Property(s => s.FatherName)
                .IsRequired()
-               .HasMaxLength(50);
+               .HasMaxLength(100);
 
             builder.Property(s => s.FatherCNIC)
                 .IsRequired(false)
-                .HasMaxLength(15);
+                .HasMaxLength(100);
 
             builder.Property(s => s.FatherContact)
                 .IsRequired(false)
-                .HasMaxLength(50);
-
+                .HasMaxLength(100);
 
             builder.Property(x => x.Religion)
                 .IsRequired(false)
-                .HasMaxLength(50)
+                .HasMaxLength(100)
                 .HasDefaultValue("Islam");
 
             builder.Property(s => s.Profession)
@@ -81,6 +75,19 @@ namespace CoatchingManagement.Models.Configuration
             builder.Property(s => s.Address)
                 .IsRequired(false);
 
+            builder.HasOne(s => s.CreatedByUser)
+                .WithMany()
+                .HasForeignKey(s => s.CreatedByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            builder.HasOne(s => s.UpdatedByUser)
+                .WithMany()
+                .HasForeignKey(s => s.UpdatedByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            builder.Property(s => s.CreatedByUserId).IsRequired(false).HasMaxLength(450);
+            builder.Property(s => s.CreatedByName).IsRequired(false).HasMaxLength(100);
+            builder.Property(s => s.UpdatedByUserId).IsRequired(false).HasMaxLength(450);
         }
     }
 }

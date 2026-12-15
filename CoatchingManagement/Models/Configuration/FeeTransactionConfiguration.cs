@@ -22,8 +22,9 @@ namespace CoatchingManagement.Models.Configuration
                 .HasMaxLength(50)
                 .IsRequired();
 
-            builder.Property(x => x.Remarks)
-                .HasMaxLength(200);
+            builder.Property(x => x.Remarks).HasMaxLength(200);
+            builder.Property(x => x.ReceivedByUserId).IsRequired(false).HasMaxLength(450);
+            builder.Property(x => x.ReceivedByName).IsRequired(false).HasMaxLength(100);
 
             builder.HasOne(x => x.StudentFeeLedger)
                 .WithMany(x => x.FeeTransactions)

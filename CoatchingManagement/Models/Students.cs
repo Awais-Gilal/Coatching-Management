@@ -1,4 +1,7 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using CoatchingManagement.Identity;
+using CoatchingManagement.Services.Helpers;
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace CoatchingManagement.Models
 {
@@ -7,7 +10,9 @@ namespace CoatchingManagement.Models
         public int KeyYear { get; set; } 
         public int KeyMon { get; set; }
         public int KeyNo { get; set; }
-
+        
+        [NotMapped]
+        public string StudentId { get => StudentIdHelper.FormatStudentId(KeyYear,KeyMon,KeyNo); } 
 
         public string StudentName { get; set; } = string.Empty;
         public string Gender { get; set; } = string.Empty;
@@ -27,8 +32,15 @@ namespace CoatchingManagement.Models
         public string? FatherContact { get; set; }
         public string? Address { get; set; }
         public string? Profession { get; set; }
-        
+
         //Metadata
+        public string? CreatedByUserId { get; set; } = null;
+        public ApplicationUser? CreatedByUser { get; set; } = null;
+        public string? CreatedByName { get; set; } = null;
+        public string? UpdatedByUserId { get; set; } = null;
+        public ApplicationUser? UpdatedByUser { get; set; } = null;
+        public string? UpdatedByName { get; set; } = null;
+        
         public DateOnly? UpdatedDate { get; set; } = DateOnly.FromDateTime(DateTime.Now);
         public string Status { get; set; } = "Active";
         public DateTime? EntryDate { get; set; } = DateTime.Now;

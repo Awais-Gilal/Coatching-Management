@@ -1,17 +1,21 @@
 ﻿using CoatchingManagement.Data;
 using CoatchingManagement.Models;
 using CoatchingManagement.Services.Results;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace CoatchingManagement.Services
 {
     public class CourseService : ICourseService
     {
         private readonly IDbContextFactory<AppDbContext> _factory;
+        private readonly AuthenticationStateProvider _authStateProvider;
 
-        public CourseService(IDbContextFactory<AppDbContext> factory)
+        public CourseService(IDbContextFactory<AppDbContext> factory, AuthenticationStateProvider authProvider)
         {
             _factory = factory;
+            _authStateProvider = authProvider;
         }
 
         // Get All Courses
@@ -80,7 +84,7 @@ namespace CoatchingManagement.Services
         }
 
         // Add New Course
-        public async Task<ServiceResult<Course>> AddCourseAsync(Course course)
+        public async Task<ServiceResult<Course>> AddCourseAsync(Course course,CancellationToken cancellationToken)
         {
             var result = ValidateCourse(course);
 
@@ -92,10 +96,10 @@ namespace CoatchingManagement.Services
             }
 
             using var context = await _factory.CreateDbContextAsync();
+            var (actorUserId, actorUserName) = await GetCurrentActorAsync(context, cancellationToken);
 
             try
             {
-                
                 bool exists = await context.Courses.AnyAsync(c => c.CourseId == course.CourseId);
                 if (exists)
                 {
@@ -103,7 +107,7 @@ namespace CoatchingManagement.Services
                     result.Message = "Duplicate course record.";
                     return result;
                 }
-
+                course.CreatedByUserId = actorUserId;
                 context.Courses.Add(course);
                 await context.SaveChangesAsync();
 
@@ -121,7 +125,7 @@ namespace CoatchingManagement.Services
         }
 
         // update Existing Course
-        public async Task<ServiceResult<Course>> UpdateCourseAsync(Course course)
+        public async Task<ServiceResult<Course>> UpdateCourseAsync(Course course,CancellationToken cancellationToken)
         {
             var result = ValidateCourse(course);
 
@@ -132,7 +136,7 @@ namespace CoatchingManagement.Services
             }
 
             using var context = await _factory.CreateDbContextAsync();
-
+            var (actorUserId, actorUserName) = await GetCurrentActorAsync(context, cancellationToken);
             try
             {
                 var existingCourse = await context.Courses.FindAsync(course.CourseId);
@@ -148,6 +152,7 @@ namespace CoatchingManagement.Services
                 existingCourse.MonthlyFee = course.MonthlyFee;
                 existingCourse.AdmissionFee = course.AdmissionFee;
                 existingCourse.Status = course.Status;
+                existingCourse.UpdatedByUserId = actorUserId;
 
                 context.Courses.Update(existingCourse);
                 await context.SaveChangesAsync();
@@ -236,6 +241,41 @@ namespace CoatchingManagement.Services
             }
 
             return result;
+        }
+        private async Task<(string? UserId, string UserName)> GetCurrentActorAsync(AppDbContext db, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var authState = await _authStateProvider.GetAuthenticationStateAsync();
+                var principal = authState.User;
+
+                if (principal.Identity?.IsAuthenticated != true)
+                    return (null, "System");
+
+                var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+                var email = principal.FindFirstValue(ClaimTypes.Email) ?? principal.Identity.Name;
+
+                if (!string.IsNullOrWhiteSpace(userId))
+                {
+                    var user = await db.Users
+                        .AsNoTracking()
+                        .Where(u => u.Id == userId)
+                        .Select(u => new { u.FirstName, u.LastName, u.Email })
+                        .FirstOrDefaultAsync(cancellationToken);
+
+                    if (user is not null)
+                    {
+                        var fullName = $"{user.FirstName} {user.LastName}".Trim();
+                        return (userId, !string.IsNullOrWhiteSpace(fullName) ? fullName : (user.Email ?? email ?? "User"));
+                    }
+                }
+
+                return (userId, email ?? "User");
+            }
+            catch
+            {
+                return (null, "System");
+            }
         }
 
     }

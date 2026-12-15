@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CoatchingManagement.Migrations
 {
     /// <inheritdoc />
-    public partial class inital : Migration
+    public partial class thisis1 : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -59,49 +59,25 @@ namespace CoatchingManagement.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "Courses",
+                name: "UserAuditLogs",
                 columns: table => new
                 {
-                    CourseId = table.Column<string>(type: "nvarchar(15)", maxLength: 15, nullable: false),
-                    CourseName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    MonthlyFee = table.Column<double>(type: "float", nullable: false),
-                    AdmissionFee = table.Column<double>(type: "float", nullable: false),
-                    Status = table.Column<string>(type: "nvarchar(max)", nullable: false, defaultValue: "Active"),
-                    AddedAt = table.Column<DateOnly>(type: "date", nullable: false, defaultValueSql: "CAST(GETDATE() AS DATE)")
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    ActionType = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    TargetUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    TargetUserName = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
+                    TargetUserEmail = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false),
+                    PerformedByUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    PerformedByName = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
+                    OldValue = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    NewValue = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_Courses", x => x.CourseId);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "Students",
-                columns: table => new
-                {
-                    KeyYear = table.Column<int>(type: "int", nullable: false),
-                    KeyMon = table.Column<int>(type: "int", nullable: false),
-                    KeyNo = table.Column<int>(type: "int", nullable: false),
-                    StudentName = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    Gender = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    Caste = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    FormB = table.Column<string>(type: "nvarchar(15)", maxLength: 15, nullable: true),
-                    DOB = table.Column<DateOnly>(type: "date", nullable: true),
-                    Religion = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true, defaultValue: "Islam"),
-                    Email = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    Contact = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    ProfilePicture = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    FatherName = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    FatherCNIC = table.Column<string>(type: "nvarchar(15)", maxLength: 15, nullable: true),
-                    FatherContact = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
-                    Address = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    Profession = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    UpdatedDate = table.Column<DateOnly>(type: "date", nullable: true),
-                    Status = table.Column<string>(type: "nvarchar(max)", nullable: false, defaultValue: "Active"),
-                    EntryDate = table.Column<DateTime>(type: "datetime2", nullable: true, defaultValueSql: "GETDATE()")
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_Students", x => new { x.KeyYear, x.KeyMon, x.KeyNo });
+                    table.PrimaryKey("PK_UserAuditLogs", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -211,6 +187,79 @@ namespace CoatchingManagement.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "Courses",
+                columns: table => new
+                {
+                    CourseId = table.Column<string>(type: "nvarchar(15)", maxLength: 15, nullable: false),
+                    CourseName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    MonthlyFee = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
+                    AdmissionFee = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
+                    Status = table.Column<string>(type: "nvarchar(max)", nullable: false, defaultValue: "Active"),
+                    AddedAt = table.Column<DateOnly>(type: "date", nullable: false, defaultValueSql: "CAST(GETDATE() AS DATE)"),
+                    CreatedByUserId = table.Column<string>(type: "nvarchar(450)", nullable: true),
+                    UpdatedByUserId = table.Column<string>(type: "nvarchar(450)", nullable: true),
+                    CreatedByName = table.Column<string>(type: "nvarchar(max)", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Courses", x => x.CourseId);
+                    table.ForeignKey(
+                        name: "FK_Courses_AspNetUsers_CreatedByUserId",
+                        column: x => x.CreatedByUserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id");
+                    table.ForeignKey(
+                        name: "FK_Courses_AspNetUsers_UpdatedByUserId",
+                        column: x => x.UpdatedByUserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id");
+                });
+
+            migrationBuilder.CreateTable(
+                name: "Students",
+                columns: table => new
+                {
+                    KeyYear = table.Column<int>(type: "int", nullable: false),
+                    KeyMon = table.Column<int>(type: "int", nullable: false),
+                    KeyNo = table.Column<int>(type: "int", nullable: false),
+                    StudentName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    Gender = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    Caste = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    FormB = table.Column<string>(type: "nvarchar(13)", maxLength: 13, nullable: true),
+                    DOB = table.Column<DateOnly>(type: "date", nullable: true),
+                    Religion = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true, defaultValue: "Islam"),
+                    Email = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    Contact = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    ProfilePicture = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    FatherName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    FatherCNIC = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    FatherContact = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    Address = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    Profession = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    CreatedByUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    CreatedByName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    UpdatedByUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    UpdatedByName = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    UpdatedDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    Status = table.Column<string>(type: "nvarchar(max)", nullable: false, defaultValue: "Active"),
+                    EntryDate = table.Column<DateTime>(type: "datetime2", nullable: true, defaultValueSql: "GETDATE()")
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Students", x => new { x.KeyYear, x.KeyMon, x.KeyNo });
+                    table.ForeignKey(
+                        name: "FK_Students_AspNetUsers_CreatedByUserId",
+                        column: x => x.CreatedByUserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id");
+                    table.ForeignKey(
+                        name: "FK_Students_AspNetUsers_UpdatedByUserId",
+                        column: x => x.UpdatedByUserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id");
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Enrollments",
                 columns: table => new
                 {
@@ -220,11 +269,24 @@ namespace CoatchingManagement.Migrations
                     CourseId = table.Column<string>(type: "nvarchar(15)", nullable: false),
                     CompCode = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
                     EntryDate = table.Column<DateOnly>(type: "date", nullable: false, defaultValueSql: "CAST(GETDATE() AS DATE)"),
-                    CertNo = table.Column<string>(type: "nvarchar(max)", nullable: true)
+                    CertNo = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    CreatedByUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    UpdatedByUserId = table.Column<string>(type: "nvarchar(450)", nullable: true),
+                    CreatedByName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Enrollments", x => new { x.KeyYear, x.KeyMon, x.KeyNo, x.CourseId });
+                    table.ForeignKey(
+                        name: "FK_Enrollments_AspNetUsers_CreatedByUserId",
+                        column: x => x.CreatedByUserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id");
+                    table.ForeignKey(
+                        name: "FK_Enrollments_AspNetUsers_UpdatedByUserId",
+                        column: x => x.UpdatedByUserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_Enrollments_Courses_CourseId",
                         column: x => x.CourseId,
@@ -253,11 +315,31 @@ namespace CoatchingManagement.Migrations
                     EndDate = table.Column<DateOnly>(type: "date", nullable: true),
                     Status = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false, defaultValue: "Active"),
                     LeavingReason = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(max)", nullable: true)
+                    Notes = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    CreatedByUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    UpdatedByUserId = table.Column<string>(type: "nvarchar(450)", nullable: true),
+                    CreatedByName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    ClosedByUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    ClosedByName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_EnrollmentSessions", x => x.SessionId);
+                    table.ForeignKey(
+                        name: "FK_EnrollmentSessions_AspNetUsers_ClosedByUserId",
+                        column: x => x.ClosedByUserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id");
+                    table.ForeignKey(
+                        name: "FK_EnrollmentSessions_AspNetUsers_CreatedByUserId",
+                        column: x => x.CreatedByUserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id");
+                    table.ForeignKey(
+                        name: "FK_EnrollmentSessions_AspNetUsers_UpdatedByUserId",
+                        column: x => x.UpdatedByUserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_EnrollmentSessions_Enrollments_KeyYear_KeyMon_KeyNo_CourseId",
                         columns: x => new { x.KeyYear, x.KeyMon, x.KeyNo, x.CourseId },
@@ -276,10 +358,13 @@ namespace CoatchingManagement.Migrations
                     FeeMonth = table.Column<int>(type: "int", nullable: false),
                     FeeYear = table.Column<int>(type: "int", nullable: false),
                     TotalAmount = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
+                    DiscountAmount = table.Column<decimal>(type: "decimal(18,2)", nullable: false, defaultValue: 0m),
                     StudentFullName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     CourseFullName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     Head = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    CreatedAt = table.Column<DateOnly>(type: "date", nullable: false)
+                    CreatedAt = table.Column<DateOnly>(type: "date", nullable: false),
+                    CreatedByUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    CreatedByName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true)
                 },
                 constraints: table =>
                 {
@@ -302,7 +387,9 @@ namespace CoatchingManagement.Migrations
                     AmountPaid = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
                     PaymentDate = table.Column<DateTime>(type: "datetime2", nullable: false),
                     PaymentMethod = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    Remarks = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false)
+                    Remarks = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
+                    ReceivedByUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    ReceivedByName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true)
                 },
                 constraints: table =>
                 {
@@ -355,14 +442,49 @@ namespace CoatchingManagement.Migrations
                 filter: "[NormalizedUserName] IS NOT NULL");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Courses_CreatedByUserId",
+                table: "Courses",
+                column: "CreatedByUserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Courses_UpdatedByUserId",
+                table: "Courses",
+                column: "UpdatedByUserId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Enrollments_CourseId",
                 table: "Enrollments",
                 column: "CourseId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Enrollments_CreatedByUserId",
+                table: "Enrollments",
+                column: "CreatedByUserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Enrollments_UpdatedByUserId",
+                table: "Enrollments",
+                column: "UpdatedByUserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EnrollmentSessions_ClosedByUserId",
+                table: "EnrollmentSessions",
+                column: "ClosedByUserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EnrollmentSessions_CreatedByUserId",
+                table: "EnrollmentSessions",
+                column: "CreatedByUserId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_EnrollmentSessions_KeyYear_KeyMon_KeyNo_CourseId",
                 table: "EnrollmentSessions",
                 columns: new[] { "KeyYear", "KeyMon", "KeyNo", "CourseId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EnrollmentSessions_UpdatedByUserId",
+                table: "EnrollmentSessions",
+                column: "UpdatedByUserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_FeeTransactions_LedgerId",
@@ -375,6 +497,16 @@ namespace CoatchingManagement.Migrations
                 columns: new[] { "SessionId", "FeeMonth", "FeeYear" },
                 unique: true,
                 filter: "[SessionId] IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Students_CreatedByUserId",
+                table: "Students",
+                column: "CreatedByUserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Students_UpdatedByUserId",
+                table: "Students",
+                column: "UpdatedByUserId");
         }
 
         /// <inheritdoc />
@@ -399,10 +531,10 @@ namespace CoatchingManagement.Migrations
                 name: "FeeTransactions");
 
             migrationBuilder.DropTable(
-                name: "AspNetRoles");
+                name: "UserAuditLogs");
 
             migrationBuilder.DropTable(
-                name: "AspNetUsers");
+                name: "AspNetRoles");
 
             migrationBuilder.DropTable(
                 name: "StudentFeeLedgers");
@@ -418,6 +550,9 @@ namespace CoatchingManagement.Migrations
 
             migrationBuilder.DropTable(
                 name: "Students");
+
+            migrationBuilder.DropTable(
+                name: "AspNetUsers");
         }
     }
 }

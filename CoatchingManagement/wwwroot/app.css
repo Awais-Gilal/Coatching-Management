@@ -49,3 +49,376 @@ h1:focus {
 .darker-border-checkbox.form-check-input {
     border-color: #929292;
 }
+/* ==========================================================================
+   COATCHING MANAGEMENT — DARK NAVY SIDEBAR & TOPBAR LAYOUT
+   ========================================================================== */
+
+html, body {
+    margin: 0;
+    padding: 0;
+    background-color: #f6f7fb;
+    color: #1e293b;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.cm-shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    width: 100%;
+    background-color: #f6f7fb;
+}
+
+/* Left Sidebar */
+.cm-sidebar {
+    background-color: #181a38;
+    color: #cbd5e1;
+    border-bottom: 1px solid #272b59;
+    position: relative;
+    z-index: 1040;
+    flex-shrink: 0;
+}
+
+.cm-sidebar-inner {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.cm-brand-bar {
+    height: 3.5rem;
+    padding: 0 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    flex-shrink: 0;
+}
+
+.cm-brand-link {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    text-decoration: none;
+    min-width: 0;
+}
+
+.cm-brand-badge {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.65rem;
+    background: linear-gradient(135deg, #6366f1 0%, #2563eb 100%);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    box-shadow: 0 4px 10px rgba(20, 22, 46, 0.55);
+    flex-shrink: 0;
+}
+
+.cm-brand-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #ffffff;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cm-mobile-toggle {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #cbd5e1;
+    border-radius: 0.5rem;
+    width: 2.1rem;
+    height: 2.1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    cursor: pointer;
+}
+
+    .cm-mobile-toggle:hover {
+        background-color: rgba(255, 255, 255, 0.1);
+        color: #ffffff;
+    }
+
+.cm-menu-wrapper {
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.75rem 0.625rem;
+}
+
+    .cm-menu-wrapper.is-open {
+        display: flex;
+        max-height: calc(100vh - 3.5rem);
+    }
+
+.cm-nav-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.cm-nav-link {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: rgba(203, 213, 225, 0.9) !important;
+    text-decoration: none !important;
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+    .cm-nav-link:hover {
+        background-color: rgba(255, 255, 255, 0.07);
+        color: #ffffff !important;
+    }
+
+.cm-nav-left {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.cm-nav-icon {
+    font-size: 0.95rem;
+    color: #94a3b8;
+    width: 1rem;
+    text-align: center;
+}
+
+.cm-nav-link:hover .cm-nav-icon {
+    color: #e2e8f0;
+}
+
+.cm-active-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background-color: #818cf8;
+    opacity: 0;
+}
+
+.cm-nav-link.active {
+    background-color: rgba(255, 255, 255, 0.13) !important;
+    color: #ffffff !important;
+    font-weight: 600;
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+    .cm-nav-link.active .cm-nav-icon {
+        color: #a5b4fc;
+    }
+
+    .cm-nav-link.active .cm-active-dot {
+        opacity: 1;
+    }
+
+/* Sidebar Bottom User Card */
+.cm-sidebar-footer {
+    padding-top: 0.75rem;
+    margin-top: 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.cm-logout-btn {
+    text-align: left;
+}
+
+    .cm-logout-btn:hover {
+        background-color: rgba(244, 63, 94, 0.14);
+        color: #fda4af !important;
+    }
+
+        .cm-logout-btn:hover .cm-nav-icon {
+            color: #fda4af;
+        }
+
+.cm-sidebar-usercard {
+    margin-top: 0.5rem;
+    padding: 0.625rem 0.625rem 0.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+}
+
+.cm-sidebar-avatar-ring {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 9999px;
+    background: linear-gradient(45deg, #6366f1, #38bdf8);
+    padding: 1.5px;
+    flex-shrink: 0;
+}
+
+.cm-sidebar-avatar-inner {
+    width: 100%;
+    height: 100%;
+    border-radius: 9999px;
+    background-color: #181a38;
+    color: #ffffff;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cm-sidebar-usertext {
+    min-width: 0;
+}
+
+.cm-sidebar-username {
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cm-sidebar-userrole {
+    margin: 0;
+    font-size: 0.65rem;
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Right Main Workspace & Topbar */
+.cm-main-wrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.cm-topbar {
+    height: 3.5rem;
+    background-color: #ffffff;
+    border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+    padding: 0 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+}
+
+.cm-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    flex: 1;
+}
+
+.cm-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+}
+
+.cm-user-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding-left: 0.75rem;
+    border-left: 1px solid #e2e8f0;
+}
+
+.cm-user-greeting {
+    text-align: right;
+    line-height: 1.2;
+}
+
+.cm-greeting-sub {
+    display: block;
+    font-size: 0.6875rem;
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+.cm-greeting-name {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #1e293b;
+}
+
+.cm-avatar-circle {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 9999px;
+    background-color: #4f46e5;
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 2px rgba(79, 70, 229, 0.25);
+    outline: 2px solid #e0e7ff;
+}
+
+.cm-content {
+    flex: 1;
+    padding: 1rem;
+    min-width: 0;
+}
+
+/* Desktop Breakpoint */
+@media (min-width: 992px) {
+    .cm-shell {
+        flex-direction: row;
+    }
+
+    .cm-sidebar {
+        width: 236px;
+        height: 100vh;
+        position: sticky;
+        top: 0;
+        border-bottom: none;
+        border-right: 1px solid #272b59;
+    }
+
+    .cm-mobile-toggle {
+        display: none;
+    }
+
+    .cm-menu-wrapper,
+    .cm-menu-wrapper.is-open {
+        display: flex;
+        max-height: none;
+    }
+
+    .cm-topbar {
+        padding: 0 1.5rem;
+    }
+
+    .cm-content {
+        padding: 1.25rem 1.5rem;
+    }
+}

@@ -1,0 +1,307 @@
+﻿@page "/students"
+@using Microsoft.AspNetCore.Components.Sections
+
+<PageTitle>Students Directory</PageTitle>
+
+<SectionContent SectionName="TopBarLeft">
+    <div>
+        <div class="text-[11px] font-medium text-slate-400">Dashboard / Students Directory</div>
+        <h5 class="m-0 text-base sm:text-[17px] font-extrabold text-slate-900 tracking-tight">
+            Students Directory
+        </h5>
+    </div>
+</SectionContent>
+
+<div class="flex flex-col gap-3.5">
+    <!-- 4 Real Metric Cards (One Line on Desktop) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <!-- Card 1: Total Registered -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+                <span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-base">
+                    <i class="bi bi-mortarboard-fill"></i>
+                </span>
+                <span class="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2.5 py-0.5 rounded-full">
+                    +@NewAdmissionsCount this month
+                </span>
+            </div>
+            <div class="mt-3">
+                <p class="m-0 text-xs font-medium text-slate-500">Total Registered Students</p>
+                <p class="m-0 mt-0.5 text-2xl font-extrabold text-slate-900 tracking-tight">@TotalRegisteredCount</p>
+            </div>
+        </div>
+
+        <!-- Card 2: Active Students -->
+        <div class="bg-gradient-to-br from-emerald-50/70 via-white to-emerald-50/40 rounded-2xl border border-emerald-200/70 p-4 shadow-2xs flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+                <span class="w-9 h-9 rounded-xl bg-emerald-100/80 text-emerald-600 flex items-center justify-center text-base">
+                    <i class="bi bi-check-circle-fill"></i>
+                </span>
+                <span class="text-[11px] font-semibold text-emerald-700">@ActivePercentage% Active</span>
+            </div>
+            <div class="mt-3">
+                <p class="m-0 text-xs font-medium text-slate-600">Active Students</p>
+                <p class="m-0 mt-0.5 text-2xl font-extrabold text-slate-900 tracking-tight">@ActiveStudentsCount</p>
+            </div>
+        </div>
+
+        <!-- Card 3: Due Fees / Pending -->
+        <div class="bg-gradient-to-br from-amber-50/80 via-white to-orange-50/40 rounded-2xl border border-amber-200/70 p-4 shadow-2xs flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+                <span class="w-9 h-9 rounded-xl bg-amber-100/80 text-amber-600 flex items-center justify-center text-base">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                </span>
+                <span class="text-[11px] font-semibold text-amber-700">PKR @TotalDueAmount.ToString("N0") Due</span>
+            </div>
+            <div class="mt-3">
+                <p class="m-0 text-xs font-medium text-slate-600">Fee Defaulters / Pending</p>
+                <p class="m-0 mt-0.5 text-2xl font-extrabold text-slate-900 tracking-tight">@DueStudentsCount</p>
+            </div>
+        </div>
+
+        <!-- Card 4: Total Revenue -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+                <span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-base">
+                    <i class="bi bi-cash-stack"></i>
+                </span>
+                <span class="text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">FY @DateTime.Now.Year</span>
+            </div>
+            <div class="mt-3">
+                <p class="m-0 text-xs font-medium text-slate-500">Total Collected Revenue</p>
+                <p class="m-0 mt-0.5 text-2xl font-extrabold text-slate-900 tracking-tight">PKR @TotalCollectedRevenue.ToString("N0")</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Full-Width Students Directory Card -->
+    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col overflow-hidden">
+        <!-- Header & Segmented Tabs -->
+        <div class="p-4 pb-3 border-b border-slate-100 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2">
+                    <h2 class="m-0 text-sm sm:text-base font-extrabold text-slate-900">Students List</h2>
+                    <button type="button"
+                            class="w-7 h-7 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 flex items-center justify-center transition cursor-pointer"
+                            title="Refresh directory"
+                            @onclick="LoadStudentsAsync"
+                            disabled="@isLoading">
+                        <i class="bi bi-arrow-clockwise text-xs @(isLoading ? "animate-spin" : "")"></i>
+                    </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1 bg-slate-100/90 p-1 rounded-xl text-[11px] font-semibold">
+                    <button type="button" class="@GetTabCss("ALL")" @onclick='() => activeTab = "ALL"'>
+                        All (@AllStudents.Count)
+                    </button>
+                    <button type="button" class="@GetTabCss("ACTIVE")" @onclick='() => activeTab = "ACTIVE"'>
+                        Active (@ActiveStudentsCount)
+                    </button>
+                    <button type="button" class="@GetTabCss("INACTIVE")" @onclick='() => activeTab = "INACTIVE"'>
+                        Inactive (@InactiveStudentsCount)
+                    </button>
+                    <button type="button" class="@GetTabCss("DEFAULTERS")" @onclick='() => activeTab = "DEFAULTERS"'>
+                        Fee Defaulters (@DueStudentsCount)
+                    </button>
+                    <button type="button" class="@GetTabCss("NEW")" @onclick='() => activeTab = "NEW"'>
+                        New Admissions (@NewAdmissionsCount)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search, Course Filter & Register Button -->
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <div class="relative flex-1">
+                    <i class="bi bi-search text-xs text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input type="text"
+                           class="h-9 w-full pl-9 pr-3.5 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+                           placeholder="Search by ID (STU-2026-...), name, father, contact, CNIC, caste..."
+                           @bind="searchQuery"
+                           @bind:event="oninput" />
+                </div>
+
+                <div class="sm:w-56">
+                    <select class="h-9 w-full px-3 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+                            @bind="selectedCourseFilter">
+                        <option value="ALL">All Enrolled Courses</option>
+                        @foreach (var courseName in AvailableCourses)
+                        {
+                            <option value="@courseName">@courseName</option>
+                        }
+                    </select>
+                </div>
+
+                <AuthorizeView Roles="Admin">
+                    <a href="students/add"
+                       class="h-9 px-4 rounded-full bg-indigo-600 hover:bg-indigo-700 !text-white text-xs font-semibold !no-underline shadow-2xs transition inline-flex items-center justify-center gap-1.5 shrink-0">
+                        <i class="bi bi-plus-lg"></i>
+                        <span>Register Student</span>
+                    </a>
+                </AuthorizeView>
+            </div>
+        </div>
+
+        <!-- Students Table -->
+        <div class="flex-1 overflow-x-auto">
+            @if (isLoading)
+            {
+                <div class="py-16 flex flex-col items-center justify-center gap-2 text-slate-400">
+                    <div class="w-8 h-8 rounded-full border-3 border-indigo-600 border-t-transparent animate-spin"></div>
+                    <span class="text-xs font-semibold">Loading students from database...</span>
+                </div>
+            }
+            else
+            {
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-slate-50/90 sticky top-0 z-10 border-b border-slate-200/80 text-[11px] font-bold text-slate-500">
+                        <tr>
+                            <th class="py-3 pl-4 pr-3 whitespace-nowrap">Student ID</th>
+                            <th class="py-3 px-3 whitespace-nowrap">Student</th>
+                            <th class="py-3 px-3 whitespace-nowrap">Father Name</th>
+                            <th class="py-3 px-3 whitespace-nowrap">Contact</th>
+                            <th class="py-3 px-3 whitespace-nowrap">Enrolled Courses</th>
+                            <th class="py-3 px-3 whitespace-nowrap">Fee Summary</th>
+                            <th class="py-3 px-3 whitespace-nowrap">Status</th>
+                            <th class="py-3 pl-3 pr-4 text-right whitespace-nowrap">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-xs">
+                        @if (!FilteredStudents.Any())
+                        {
+                            <tr>
+                                <td colspan="8" class="py-12 text-center text-slate-400 text-xs font-semibold">
+                                    No students found matching your current search or filter.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var st in FilteredStudents)
+                            {
+                                <tr class="hover:bg-slate-50/90 transition-colors">
+                                    <td class="py-3 pl-4 pr-3 whitespace-nowrap">
+                                        <span class="font-mono text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80">
+                                            @st.StudentId
+                                        </span>
+                                    </td>
+
+                                    <td class="py-3 px-3 whitespace-nowrap">
+                                        <div class="flex items-center gap-2.5">
+                                            @if (!string.IsNullOrWhiteSpace(st.AvatarUrl))
+                                            {
+                                                <img src="@st.AvatarUrl" alt="@st.StudentName"
+                                                     class="w-9 h-9 rounded-full object-cover border border-slate-200 bg-slate-100 shrink-0" />
+                                            }
+                                            else
+                                            {
+                                                <div class="w-9 h-9 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 font-bold text-xs flex items-center justify-center shrink-0">
+                                                    @GetInitials(st.StudentName)
+                                                </div>
+                                            }
+                                            <div>
+                                                <div class="font-bold text-slate-900 leading-tight">@st.StudentName</div>
+                                                <div class="text-[11px] text-slate-400 mt-0.5">@st.Caste • @st.Gender</div>
+                                            </div>
+                                        </div>
+                                    </td>
+
+                                    <td class="py-3 px-3 whitespace-nowrap">
+                                        <div class="font-medium text-slate-700">@st.FatherName</div>
+                                        @if (!string.IsNullOrWhiteSpace(st.Profession))
+                                        {
+                                            <div class="text-[11px] text-slate-400">@st.Profession</div>
+                                        }
+                                    </td>
+
+                                    <td class="py-3 px-3 whitespace-nowrap font-mono text-[11px] text-slate-600">
+                                        @st.Contact
+                                    </td>
+
+                                    <td class="py-3 px-3">
+                                        @if (st.CourseTitles.Any())
+                                        {
+                                            <div class="flex flex-wrap gap-1 max-w-[230px]">
+                                                @foreach (var courseTitle in st.CourseTitles)
+                                                {
+                                                    <span class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 whitespace-nowrap">
+                                                        @courseTitle
+                                                    </span>
+                                                }
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-[11px] text-slate-400 italic">No course enrolled</span>
+                                        }
+                                    </td>
+
+                                    <td class="py-3 px-3 whitespace-nowrap">
+                                        <div class="font-mono text-[11px] font-bold text-slate-800">
+                                            Paid: PKR @st.TotalPaid.ToString("N0")
+                                        </div>
+                                        @if (st.RemainingBalance > 0)
+                                        {
+                                            <div class="font-mono text-[10px] font-semibold text-rose-600">
+                                                Due: PKR @st.RemainingBalance.ToString("N0")
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="text-[10px] font-semibold text-emerald-600">
+                                                All Clear
+                                            </div>
+                                        }
+                                    </td>
+
+                                    <td class="py-3 px-3 whitespace-nowrap">
+                                        <div class="flex flex-col items-start gap-1">
+                                            <span class="@(st.Status == "Active" ? "inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80" : "inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200")">
+                                                @st.Status
+                                            </span>
+                                            @if (st.IsFullyPaid)
+                                            {
+                                                <span class="inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                                                    Paid
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/80">
+                                                    Partial (Due)
+                                                </span>
+                                            }
+                                        </div>
+                                    </td>
+
+                                    <td class="py-3 pl-3 pr-4 whitespace-nowrap text-right">
+                                        <button type="button"
+                                                class="h-8 px-3.5 rounded-full bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:!text-white border border-indigo-200 hover:border-indigo-600 text-[11px] font-semibold transition inline-flex items-center gap-1.5 cursor-pointer"
+                                                @onclick="() => NavigateToDetails(st)">
+                                            <i class="bi bi-eye"></i>
+                                            <span>View Details</span>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+
+        <!-- Table Footer -->
+        <div class="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+            <span>Showing @FilteredStudents.Count() of @AllStudents.Count registered students</span>
+            <span class="hidden sm:inline text-slate-400">
+                Click <strong class="text-indigo-600 font-semibold">View Details</strong> to inspect full profile, courses &amp; fee ledger
+            </span>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string GetTabCss(string tabKey) =>
+        activeTab == tabKey
+            ? "px-2.5 py-1 rounded-lg bg-white text-indigo-600 shadow-2xs border border-indigo-200/60 transition cursor-pointer"
+            : "px-2.5 py-1 rounded-lg border-0 bg-transparent text-slate-600 hover:text-slate-900 transition cursor-pointer";
+}
