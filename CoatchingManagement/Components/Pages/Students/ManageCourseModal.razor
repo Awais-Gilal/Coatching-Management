@@ -1,31 +1,466 @@
-﻿@using CoatchingManagement.Models
+﻿@using CoatchingManagement.Data
+@using CoatchingManagement.Models
+@using CoatchingManagement.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@inject IEnrollmentService EnrollmentService
+@inject ICourseService CourseService
+@inject AlertService AlertService
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 @if (IsOpen && Student is not null && Enrollment is not null)
 {
-    <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" @onclick="OnClose">
-        <div class="bg-white rounded-lg shadow-xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden" @onclick:stopPropagation="true">
+    <div class="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+         @onclick="HandleBackdropClick">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden"
+             @onclick:stopPropagation="true">
+
+            <!-- Modal Header -->
             <div class="px-4 py-3 bg-[#181a38] text-white flex items-center justify-between shrink-0">
-                <span class="text-xs font-bold uppercase tracking-wide flex items-center gap-1.5">
-                    <i class="bi bi-sliders text-indigo-300"></i>
+                <span class="text-xs font-bold uppercase tracking-wide flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-indigo-300 text-sm"></i>
                     <span>Manage Course — @(Enrollment.Course?.CourseName ?? Enrollment.CourseId)</span>
+                    <span class="font-mono text-xs bg-white/15 px-2 py-0.5 rounded-md">@Enrollment.CourseId</span>
                 </span>
-                <button type="button" class="border-0 bg-transparent text-white/80 hover:text-white cursor-pointer" @onclick="OnClose">
-                    <i class="bi bi-x-lg text-xs"></i>
+                <button type="button"
+                        disabled="@isSubmitting"
+                        class="border-0 bg-transparent text-white/80 hover:text-white cursor-pointer disabled:opacity-50"
+                        @onclick="CloseModalAsync">
+                    <i class="fa-solid fa-xmark text-sm"></i>
                 </button>
             </div>
 
-            <div class="p-6 overflow-y-auto flex-1 text-center text-xs text-slate-400">
-                <!-- Blank Manage Course Popup Shell (Ready to build) -->
-                <p class="m-0 font-semibold text-slate-600">Manage / Edit Enrolled Course Popup</p>
-                <p class="m-0 mt-1 text-[11px]">Student: @Student.StudentName • Course: @Enrollment.CourseId</p>
+            <!-- Action Tabs -->
+            <div class="px-4 pt-2.5 bg-slate-50 border-b border-slate-200 flex gap-2 shrink-0 overflow-x-auto">
+                <button type="button"
+                        disabled="@isSubmitting"
+                        class="px-3 py-1.5 rounded-t-lg text-xs font-bold border border-b-0 transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap @(activeTab == ManageTab.SessionStatus ? "bg-white text-slate-900 border-slate-200 shadow-2xs" : "bg-transparent text-slate-500 border-transparent hover:text-slate-800")"
+                        @onclick="() => SwitchTab(ManageTab.SessionStatus)">
+                    <i class="fa-solid fa-square-check"></i>
+                    <span>Session Status</span>
+                </button>
+
+                <button type="button"
+                        disabled="@isSubmitting"
+                        class="px-3 py-1.5 rounded-t-lg text-xs font-bold border border-b-0 transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap @(activeTab == ManageTab.SwitchCourse ? "bg-white text-indigo-700 border-slate-200 shadow-2xs" : "bg-transparent text-slate-500 border-transparent hover:text-slate-800")"
+                        @onclick="() => SwitchTab(ManageTab.SwitchCourse)">
+                    <i class="fa-solid fa-arrow-right-arrow-left"></i>
+                    <span>Change Course</span>
+                </button>
+
+                <button type="button"
+                        disabled="@isSubmitting"
+                        class="px-3 py-1.5 rounded-t-lg text-xs font-bold border border-b-0 transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap @(activeTab == ManageTab.CertificateAndHistory ? "bg-white text-emerald-700 border-slate-200 shadow-2xs" : "bg-transparent text-slate-500 border-transparent hover:text-slate-800")"
+                        @onclick="() => SwitchTab(ManageTab.CertificateAndHistory)">
+                    <i class="fa-solid fa-award"></i>
+                    <span>Certificate &amp; History</span>
+                </button>
             </div>
 
-            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2 shrink-0">
+            <!-- Modal Body -->
+            <div class="p-4 overflow-y-auto flex-1 space-y-3 text-xs">
+                @if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <div class="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                        <i class="fa-solid fa-circle-exclamation text-rose-500 mt-0.5 shrink-0"></i>
+                        <span>@errorMessage</span>
+                    </div>
+                }
+
+                <!-- Course Overview Strip -->
+                <div class="p-3 rounded-lg bg-slate-50 border border-slate-200/90 space-y-1.5 text-xs">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-slate-800">@Student.StudentName (@Student.StudentId)</span>
+                        <span class="font-mono text-xs font-bold px-2 py-0.5 rounded-md @(ActiveSession is not null ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-200 text-slate-700")">
+                            @(ActiveSession is not null ? "Active Session" : (LatestSession?.Status ?? "Closed"))
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 pt-1 border-t border-slate-200/80">
+                        <div>
+                            <span class="text-slate-500 block text-xs font-semibold">Enrolled On</span>
+                            <span class="font-semibold text-slate-800">@Enrollment.EntryDate.ToString("dd MMM yyyy")</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-500 block text-xs font-semibold">Monthly Fee</span>
+                            <span class="font-mono font-bold text-slate-800 tabular-nums">
+                                PKR @ToWholePkr(Enrollment.Course?.MonthlyFee ?? 0m).ToString("N0")
+                            </span>
+                        </div>
+                        <div>
+                            <span class="text-slate-500 block text-xs font-semibold">Cert #</span>
+                            <span class="font-mono font-bold text-indigo-700">
+                                @(string.IsNullOrWhiteSpace(Enrollment.CertNo) ? "—" : Enrollment.CertNo)
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                @if (activeTab == ManageTab.SessionStatus)
+                {
+                    @if (ActiveSession is null)
+                    {
+                        <div class="py-5 text-center space-y-3">
+                            <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-500 mx-auto flex items-center justify-center text-lg border border-slate-200">
+                                <i class="fa-solid fa-lock"></i>
+                            </div>
+                            <div class="space-y-1">
+                                <h6 class="m-0 text-sm font-extrabold text-slate-800">No Active Session Open</h6>
+                                <p class="m-0 text-xs text-slate-500">
+                                    This enrollment currently has no active session (Last status: <strong>@(LatestSession?.Status ?? "Closed")</strong>).
+                                </p>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                                <button type="button"
+                                        disabled="@isSubmitting"
+                                        class="h-8 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-semibold shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer"
+                                        @onclick="TriggerOpenEnrollCourseAsync">
+                                    <i class="fa-solid fa-plus"></i>
+                                    <span>Open New Session (Enroll Course)</span>
+                                </button>
+
+                                @if (isAdmin && LatestSession is not null)
+                                {
+                                    <button type="button"
+                                            disabled="@isSubmitting"
+                                            class="h-8 px-3.5 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-700 hover:!text-white border border-amber-200 hover:border-amber-600 text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer"
+                                            @onclick="() => ReopenSessionAsync(LatestSession)">
+                                        <i class="fa-solid fa-rotate-left"></i>
+                                        <span>Re-open Last Session (Admin)</span>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="px-3 py-2 rounded-lg bg-indigo-50/70 border border-indigo-200 text-indigo-900 text-xs flex items-center justify-between">
+                            <span>
+                                Active Session started on <strong>@ActiveSession.StartDate.ToString("dd MMM yyyy")</strong>
+                            </span>
+                            @if (CourseRemainingDue > MaxLengths.MinFeeAmount)
+                            {
+                                <span class="font-mono font-bold text-rose-600">Due: PKR @CourseRemainingDue.ToString("N0")</span>
+                            }
+                        </div>
+
+                        @if (CourseRemainingDue > MaxLengths.MinFeeAmount)
+                        {
+                            <div class="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-start gap-2">
+                                <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5 shrink-0"></i>
+                                <span>
+                                    Note: This course still has <strong>PKR @CourseRemainingDue.ToString("N0")</strong> in unpaid fee ledgers. Closing the session will preserve those ledgers in history.
+                                </span>
+                            </div>
+                        }
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                Mark Session As <span class="text-rose-600">*</span>
+                            </label>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <button type="button"
+                                        disabled="@isSubmitting"
+                                        class="p-2.5 rounded-lg border text-left transition cursor-pointer @(closingStatus == "Completed" ? "bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/15" : "bg-white border-slate-200 hover:border-slate-300")"
+                                        @onclick='() => closingStatus = "Completed"'>
+                                    <div class="flex items-center gap-1.5 font-bold text-xs @(closingStatus == "Completed" ? "text-emerald-800" : "text-slate-800")">
+                                        <i class="fa-solid fa-certificate text-emerald-600"></i>
+                                        <span>Completed / Certified</span>
+                                    </div>
+                                    <p class="m-0 mt-1 text-xs text-slate-500">
+                                        Student finished the course and is eligible for a certificate.
+                                    </p>
+                                </button>
+
+                                <button type="button"
+                                        disabled="@isSubmitting"
+                                        class="p-2.5 rounded-lg border text-left transition cursor-pointer @(closingStatus == "Left" ? "bg-rose-50 border-rose-500 ring-2 ring-rose-500/15" : "bg-white border-slate-200 hover:border-slate-300")"
+                                        @onclick='() => closingStatus = "Left"'>
+                                    <div class="flex items-center gap-1.5 font-bold text-xs @(closingStatus == "Left" ? "text-rose-800" : "text-slate-800")">
+                                        <i class="fa-solid fa-right-from-bracket text-rose-600"></i>
+                                        <span>Left / Dropped</span>
+                                    </div>
+                                    <p class="m-0 mt-1 text-xs text-slate-500">
+                                        Student discontinued or left before completing the course.
+                                    </p>
+                                </button>
+                            </div>
+                        </div>
+
+                        @if (closingStatus == "Completed")
+                        {
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                    Certificate Number <span class="text-slate-400 font-normal">(Optional — can also be added later)</span>
+                                </label>
+                                <input type="text"
+                                       maxlength="@MaxLengths.CertNo"
+                                       disabled="@isSubmitting"
+                                       placeholder="e.g. CERT-2026-0142"
+                                       class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white font-mono text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 transition"
+                                       @bind="certNoInput" />
+                            </div>
+                        }
+                        else
+                        {
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                    Leaving Reason <span class="text-slate-400 font-normal">(Optional)</span>
+                                </label>
+                                <input type="text"
+                                       maxlength="@MaxLengths.Remarks"
+                                       disabled="@isSubmitting"
+                                       placeholder="e.g. Relocated, personal reasons, irregular attendance..."
+                                       class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 transition"
+                                       @bind="leavingReasonInput" />
+                            </div>
+                        }
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                Session Notes <span class="text-slate-400 font-normal">(Optional)</span>
+                            </label>
+                            <input type="text"
+                                   maxlength="@MaxLengths.Remarks"
+                                   disabled="@isSubmitting"
+                                   placeholder="Final remarks or batch notes..."
+                                   class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+                                   @bind="sessionNotesInput" />
+                        </div>
+                    }
+                }
+                else if (activeTab == ManageTab.SwitchCourse)
+                {
+                    @if (isLoadingCourses)
+                    {
+                        <div class="py-8 flex flex-col items-center justify-center gap-2 text-slate-500">
+                            <div class="w-6 h-6 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></div>
+                            <span class="text-xs font-semibold">Loading active courses...</span>
+                        </div>
+                    }
+                    else if (!SwitchableTargetCourses.Any())
+                    {
+                        <div class="py-6 text-center text-xs text-slate-500">
+                            No other active courses are available to switch to (student is already enrolled in all other active courses).
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="px-3 py-2 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs flex items-start gap-2">
+                            <i class="fa-solid fa-circle-info text-indigo-600 mt-0.5 shrink-0"></i>
+                            <span>
+                                Switching courses transfers all existing sessions and fee ledgers from <strong>@(Enrollment.Course?.CourseName ?? Enrollment.CourseId)</strong> to the newly selected course.
+                            </span>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                Select New Target Course <span class="text-rose-600">*</span>
+                            </label>
+                            <select class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+                                    disabled="@isSubmitting"
+                                    @bind="targetCourseId">
+                                <option value="">-- Choose replacement course --</option>
+                                @foreach (var c in SwitchableTargetCourses)
+                                {
+                                    <option value="@c.CourseId">
+                                        @c.CourseName (@c.CourseId) — Monthly: PKR @ToWholePkr(c.MonthlyFee).ToString("N0")
+                                    </option>
+                                }
+                            </select>
+                        </div>
+
+                        <label class="flex items-center gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer select-none">
+                            <input type="checkbox"
+                                   disabled="@isSubmitting"
+                                   class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                   @bind="updateLedgerCourseNames" />
+                            <span class="text-xs font-semibold text-slate-700">
+                                Also update course name on existing fee ledgers
+                            </span>
+                        </label>
+                    }
+                }
+                else
+                {
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">
+                            Certificate Number
+                        </label>
+                        <div class="flex gap-2">
+                            <input type="text"
+                                   maxlength="@MaxLengths.CertNo"
+                                   disabled="@isSubmitting"
+                                   placeholder="Enter certificate # (leave blank to clear)..."
+                                   class="h-9 flex-1 px-3 rounded-lg border border-slate-300 bg-white font-mono text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 transition"
+                                   @bind="metaCertNoInput" />
+                            <button type="button"
+                                    disabled="@isSubmitting"
+                                    class="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 border-0 !text-white text-xs font-semibold shadow-2xs transition cursor-pointer disabled:opacity-50"
+                                    @onclick="SaveCertificateNumberAsync">
+                                Save Cert #
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="pt-1">
+                        <span class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1.5">
+                            Enrollment Sessions (@OrderedSessions.Count)
+                        </span>
+
+                        @if (!OrderedSessions.Any())
+                        {
+                            <p class="text-xs text-slate-400 m-0">No session history recorded.</p>
+                        }
+                        else
+                        {
+                            <div class="space-y-2">
+                                @foreach (var s in OrderedSessions)
+                                {
+                                    bool isAct = string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase);
+                                    bool isComp = string.Equals(s.Status, "Completed", StringComparison.OrdinalIgnoreCase);
+                                    bool isEditingThis = editingSessionId == s.SessionId;
+                                    var cleanNotes = StripAuditNotes(s.Notes);
+
+                                    <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 space-y-1.5 text-xs">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-bold text-slate-800">
+                                                Session (@s.StartDate.ToString("dd MMM yyyy"))
+                                            </span>
+                                            <span class="text-xs font-bold px-2 py-0.5 rounded-md @(isAct ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : isComp ? "bg-indigo-50 text-indigo-700 border border-indigo-200" : "bg-rose-50 text-rose-700 border border-rose-200")">
+                                                @(s.Status ?? "Active")
+                                            </span>
+                                        </div>
+                                        <div class="text-slate-600">
+                                            <span>Started: <strong>@s.StartDate.ToString("dd MMM yyyy")</strong></span>
+                                            @if (s.EndDate.HasValue)
+                                            {
+                                                <span> • Ended: <strong>@s.EndDate.Value.ToString("dd MMM yyyy")</strong></span>
+                                            }
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(s.LeavingReason))
+                                        {
+                                            <div class="text-rose-700">Reason: @s.LeavingReason</div>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(cleanNotes))
+                                        {
+                                            <div class="text-slate-500">Notes: @cleanNotes</div>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(s.ClosedByName))
+                                        {
+                                            <div class="text-xs text-slate-400">Closed by: @s.ClosedByName</div>
+                                        }
+
+                                        @if (isAdmin && !isAct)
+                                        {
+                                            <div class="pt-1.5 mt-1 border-t border-slate-200/80 flex flex-wrap items-center gap-1.5">
+                                                <button type="button"
+                                                        disabled="@isSubmitting"
+                                                        class="h-7 px-2.5 rounded-md bg-amber-50 hover:bg-amber-600 text-amber-700 hover:!text-white border border-amber-200 hover:border-amber-600 text-[11px] font-semibold transition inline-flex items-center gap-1 cursor-pointer"
+                                                        @onclick="() => ReopenSessionAsync(s)">
+                                                    <i class="fa-solid fa-rotate-left"></i>
+                                                    <span>Re-open (Undo)</span>
+                                                </button>
+
+                                                <button type="button"
+                                                        disabled="@isSubmitting"
+                                                        class="h-7 px-2.5 rounded-md bg-white hover:bg-indigo-600 text-slate-700 hover:!text-white border border-slate-300 hover:border-indigo-600 text-[11px] font-semibold transition inline-flex items-center gap-1 cursor-pointer"
+                                                        @onclick="() => BeginEditSessionStatus(s)">
+                                                    <i class="fa-solid fa-pen"></i>
+                                                    <span>Change Status</span>
+                                                </button>
+                                            </div>
+
+                                            @if (isEditingThis)
+                                            {
+                                                <div class="mt-2 p-2.5 rounded-lg bg-white border border-indigo-200 space-y-2">
+                                                    <div class="grid grid-cols-2 gap-2">
+                                                        <div>
+                                                            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">New Status</label>
+                                                            <select class="h-8 w-full px-2 rounded-md border border-slate-300 text-xs font-semibold text-slate-800"
+                                                                    @bind="editSessionStatus">
+                                                                <option value="Completed">Completed / Certified</option>
+                                                                <option value="Left">Left / Dropped</option>
+                                                                <option value="Active">Active (Re-open)</option>
+                                                            </select>
+                                                        </div>
+                                                        <div>
+                                                            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Reason / Note</label>
+                                                            <input type="text"
+                                                                   maxlength="@MaxLengths.Remarks"
+                                                                   placeholder="Reason..."
+                                                                   class="h-8 w-full px-2 rounded-md border border-slate-300 text-xs text-slate-800"
+                                                                   @bind="editSessionReason" />
+                                                        </div>
+                                                    </div>
+                                                    <div class="flex justify-end gap-1.5">
+                                                        <button type="button"
+                                                                class="h-7 px-2.5 rounded-md border border-slate-300 bg-slate-50 text-slate-600 text-[11px] font-semibold cursor-pointer"
+                                                                @onclick="() => editingSessionId = null">
+                                                            Cancel
+                                                        </button>
+                                                        <button type="button"
+                                                                disabled="@isSubmitting"
+                                                                class="h-7 px-3 rounded-md border-0 bg-indigo-600 hover:bg-indigo-700 !text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                                                                @onclick="() => SaveEditedSessionStatusAsync(s)">
+                                                            Save Status
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            }
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
                 <button type="button"
-                        class="h-8 px-4 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold cursor-pointer"
-                        @onclick="OnClose">
+                        disabled="@isSubmitting"
+                        class="h-8 px-4 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                        @onclick="CloseModalAsync">
                     Close
                 </button>
+
+                @if (activeTab == ManageTab.SessionStatus && ActiveSession is not null)
+                {
+                    <button type="button"
+                            disabled="@isSubmitting"
+                            class="h-8 px-4 rounded-lg @(closingStatus == "Completed" ? "bg-emerald-600 hover:bg-emerald-700" : "bg-rose-600 hover:bg-rose-700") border-0 !text-white text-xs font-semibold shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+                            @onclick="SubmitCloseSessionAsync">
+                        @if (isSubmitting)
+                        {
+                            <span class="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
+                            <span>Saving...</span>
+                        }
+                        else
+                        {
+                            <i class="fa-solid fa-circle-check"></i>
+                            <span>@(closingStatus == "Completed" ? "Mark as Completed" : "Mark as Left")</span>
+                        }
+                    </button>
+                }
+                else if (activeTab == ManageTab.SwitchCourse && SwitchableTargetCourses.Any())
+                {
+                    <button type="button"
+                            disabled="@(string.IsNullOrWhiteSpace(targetCourseId) || isSubmitting)"
+                            class="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-semibold shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                            @onclick="SubmitSwitchCourseAsync">
+                        @if (isSubmitting)
+                        {
+                            <span class="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
+                            <span>Updating...</span>
+                        }
+                        else
+                        {
+                            <i class="fa-solid fa-arrow-right-arrow-left"></i>
+                            <span>Switch Course</span>
+                        }
+                    </button>
+                }
             </div>
         </div>
     </div>
@@ -37,4 +472,354 @@
     [Parameter] public Enrollment? Enrollment { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnSaved { get; set; }
+    [Parameter] public EventCallback OnRequestEnrollCourse { get; set; }
+
+    private enum ManageTab { SessionStatus, SwitchCourse, CertificateAndHistory }
+    private ManageTab activeTab = ManageTab.SessionStatus;
+
+    private bool isAdmin;
+
+    private string closingStatus = "Completed";
+    private string certNoInput = string.Empty;
+    private string leavingReasonInput = string.Empty;
+    private string sessionNotesInput = string.Empty;
+
+    private List<Course> allActiveCourses = new();
+    private string targetCourseId = string.Empty;
+    private bool updateLedgerCourseNames = true;
+    private bool isLoadingCourses;
+
+    private string metaCertNoInput = string.Empty;
+
+    // Inline Admin Session Status Edit State
+    private int? editingSessionId;
+    private string editSessionStatus = "Left";
+    private string editSessionReason = string.Empty;
+
+    private bool isSubmitting;
+    private string? errorMessage;
+    private bool previousIsOpen;
+
+    private List<EnrollmentSession> OrderedSessions =>
+        Enrollment?.EnrollmentSessions
+            .OrderByDescending(s => string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(s => s.StartDate)
+            .ThenByDescending(s => s.SessionId)
+            .ToList() ?? new();
+
+    private EnrollmentSession? ActiveSession =>
+        OrderedSessions.FirstOrDefault(s => string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase));
+
+    private EnrollmentSession? LatestSession => OrderedSessions.FirstOrDefault();
+
+    private int CourseRemainingDue
+    {
+        get
+        {
+            if (Enrollment is null) return MaxLengths.MinFeeAmount;
+            var ledgers = Enrollment.EnrollmentSessions
+                .Where(s => s.StudentFeeLedger is not null)
+                .SelectMany(s => s.StudentFeeLedger!);
+
+            int total = ledgers.Sum(l => ToWholePkr(l.TotalAmount));
+            int paid = ledgers.Sum(l => ToWholePkr(l.FeeTransactions?.Sum(t => t.AmountPaid) ?? 0m));
+            return Math.Max(MaxLengths.MinFeeAmount, total - paid);
+        }
+    }
+
+    private List<Course> SwitchableTargetCourses
+    {
+        get
+        {
+            if (Student is null || Enrollment is null) return new();
+
+            var alreadyEnrolledIds = Student.Enrollments
+                .Select(e => e.CourseId)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            return allActiveCourses
+                .Where(c => !alreadyEnrolledIds.Contains(c.CourseId))
+                .OrderBy(c => c.CourseName)
+                .ToList();
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen && !previousIsOpen)
+        {
+            await InitializeModalAsync();
+        }
+        previousIsOpen = IsOpen;
+    }
+
+    private async Task InitializeModalAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        isAdmin = authState.User.IsInRole("Admin");
+
+        errorMessage = null;
+        isSubmitting = false;
+        editingSessionId = null;
+
+        activeTab = ActiveSession is not null ? ManageTab.SessionStatus : ManageTab.CertificateAndHistory;
+
+        closingStatus = "Completed";
+        certNoInput = Enrollment?.CertNo ?? string.Empty;
+        leavingReasonInput = string.Empty;
+        sessionNotesInput = StripAuditNotes(ActiveSession?.Notes) ?? string.Empty;
+
+        metaCertNoInput = Enrollment?.CertNo ?? string.Empty;
+        targetCourseId = string.Empty;
+        updateLedgerCourseNames = true;
+
+        isLoadingCourses = true;
+        var res = await CourseService.GetAllCoursesAsync();
+        if (res.Success && res.Data is not null)
+        {
+            allActiveCourses = res.Data
+                .Where(c => string.Equals(c.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+        else
+        {
+            allActiveCourses = new();
+        }
+        isLoadingCourses = false;
+    }
+
+    private void SwitchTab(ManageTab tab)
+    {
+        if (isSubmitting) return;
+        errorMessage = null;
+        activeTab = tab;
+    }
+
+    private async Task HandleBackdropClick()
+    {
+        if (!isSubmitting)
+            await CloseModalAsync();
+    }
+
+    private async Task CloseModalAsync()
+    {
+        if (isSubmitting) return;
+        errorMessage = null;
+        editingSessionId = null;
+        await OnClose.InvokeAsync();
+    }
+
+    private async Task TriggerOpenEnrollCourseAsync()
+    {
+        if (isSubmitting) return;
+        await OnClose.InvokeAsync();
+        await OnRequestEnrollCourse.InvokeAsync();
+    }
+
+    private void BeginEditSessionStatus(EnrollmentSession s)
+    {
+        editingSessionId = s.SessionId;
+        editSessionStatus = string.Equals(s.Status, "Completed", StringComparison.OrdinalIgnoreCase) ? "Left" : "Completed";
+        editSessionReason = s.LeavingReason ?? string.Empty;
+    }
+
+    private async Task ReopenSessionAsync(EnrollmentSession s)
+    {
+        if (!isAdmin || isSubmitting) return;
+
+        errorMessage = null;
+        isSubmitting = true;
+
+        try
+        {
+            var result = await EnrollmentService.ReopenSessionAsync(
+                sessionId: s.SessionId,
+                reason: "Re-opened by Admin");
+
+            if (result.Success)
+            {
+                AlertService.Show(result.Message, "alert-success");
+                await OnSaved.InvokeAsync();
+                await OnClose.InvokeAsync();
+            }
+            else
+            {
+                errorMessage = result.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error re-opening session: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async Task SaveEditedSessionStatusAsync(EnrollmentSession s)
+    {
+        if (!isAdmin || isSubmitting) return;
+
+        errorMessage = null;
+        isSubmitting = true;
+
+        try
+        {
+            var result = await EnrollmentService.UpdateSessionStatusAsync(
+                sessionId: s.SessionId,
+                newStatus: editSessionStatus,
+                reason: editSessionReason);
+
+            if (result.Success)
+            {
+                editingSessionId = null;
+                AlertService.Show(result.Message, "alert-success");
+                await OnSaved.InvokeAsync();
+                await OnClose.InvokeAsync();
+            }
+            else
+            {
+                errorMessage = result.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error updating session status: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async Task SubmitCloseSessionAsync()
+    {
+        if (ActiveSession is null || isSubmitting) return;
+
+        errorMessage = null;
+        isSubmitting = true;
+
+        try
+        {
+            var result = await EnrollmentService.CloseSessionAsync(
+                sessionId: ActiveSession.SessionId,
+                closingStatus: closingStatus,
+                leavingReason: closingStatus == "Left" ? leavingReasonInput : null,
+                certNo: closingStatus == "Completed" ? certNoInput : null,
+                notes: sessionNotesInput);
+
+            if (result.Success)
+            {
+                AlertService.Show(result.Message, "alert-success");
+                await OnSaved.InvokeAsync();
+                await OnClose.InvokeAsync();
+            }
+            else
+            {
+                errorMessage = result.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error updating session: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async Task SubmitSwitchCourseAsync()
+    {
+        if (Student is null || Enrollment is null || string.IsNullOrWhiteSpace(targetCourseId) || isSubmitting)
+            return;
+
+        errorMessage = null;
+        isSubmitting = true;
+
+        try
+        {
+            var result = await EnrollmentService.UpdateEnrollmentMetaCourseAsync(
+                keyYear: Student.KeyYear,
+                keyMon: Student.KeyMon,
+                keyNo: Student.KeyNo,
+                courseId: Enrollment.CourseId,
+                updatedCourseId: targetCourseId,
+                updateLedgerCourseNames: updateLedgerCourseNames);
+
+            if (result.Success)
+            {
+                AlertService.Show(result.Message, "alert-success");
+                await OnSaved.InvokeAsync();
+                await OnClose.InvokeAsync();
+            }
+            else
+            {
+                errorMessage = result.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error switching course: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async Task SaveCertificateNumberAsync()
+    {
+        if (Student is null || Enrollment is null || isSubmitting)
+            return;
+
+        errorMessage = null;
+        isSubmitting = true;
+
+        try
+        {
+            var result = await EnrollmentService.UpdateEnrollmentMetaAsync(
+                keyYear: Student.KeyYear,
+                keyMon: Student.KeyMon,
+                keyNo: Student.KeyNo,
+                courseId: Enrollment.CourseId,
+                certNo: metaCertNoInput);
+
+            if (result.Success)
+            {
+                AlertService.Show(result.Message, "alert-success");
+                await OnSaved.InvokeAsync();
+                await OnClose.InvokeAsync();
+            }
+            else
+            {
+                errorMessage = result.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error saving certificate number: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private static string? StripAuditNotes(string? notes)
+    {
+        if (string.IsNullOrWhiteSpace(notes)) return null;
+
+        var cleanedParts = notes
+            .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(p => !p.StartsWith("[Re-opened by", StringComparison.OrdinalIgnoreCase) &&
+                        !p.StartsWith("[Status changed by", StringComparison.OrdinalIgnoreCase));
+
+        var result = string.Join(" | ", cleanedParts).Trim();
+        return string.IsNullOrWhiteSpace(result) ? null : result;
+    }
+
+    private static int ToWholePkr(decimal value) =>
+        (int)Math.Round(value, 0, MidpointRounding.AwayFromZero);
 }

@@ -23,87 +23,130 @@
 @inject ILogger<UserManager<ApplicationUser>> Logger
 @inject AuthenticationStateProvider AuthenticationStateProvider
 
-<PageTitle>Manage employees</PageTitle>
+<PageTitle>Manage Employees</PageTitle>
 
 <SectionContent SectionName="TopBarLeft">
-    <h5 class="mb-0 fw-bold">Manage Employees</h5>
+    <h5 class="m-0 text-sm sm:text-base font-bold text-slate-900">Manage Employees</h5>
 </SectionContent>
 
-<div class="container-fluid py-3">
-    <div class="row g-4">
-        <div class="col-lg-5">
-            <div class="card shadow-sm border-0">
-                <div class="card-header bg-white fw-bold">Employee accounts</div>
-                <div class="list-group list-group-flush">
+<div class="w-full py-2">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Left: Employee List -->
+        <div class="lg:col-span-5">
+            <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+                <div class="px-4 py-2.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <i class="fa-solid fa-user-tie text-indigo-600"></i> Employee Accounts
+                    </span>
+                    <span class="px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-700 text-[10px] font-bold">
+                        @employees.Count
+                    </span>
+                </div>
+
+                <div class="divide-y divide-slate-100">
                     @foreach (var employee in employees)
                     {
+                        var isSelected = editModel?.Id == employee.Id;
                         <button type="button"
-                                class="list-group-item list-group-item-action text-start @(editModel?.Id == employee.Id ? "active" : "")"
+                                class="w-full px-4 py-2.5 border-0 text-left transition cursor-pointer flex items-center justify-between gap-2 @(isSelected ? "bg-indigo-600 !text-white" : "bg-white hover:bg-slate-50 text-slate-800")"
                                 @onclick="() => SelectEmployee(employee.Id)">
-                            <span class="fw-semibold">@($"{employee.FirstName} {employee.LastName}".Trim())</span>
-                            <span class="d-block small @(editModel?.Id == employee.Id ? "text-white-50" : "text-muted")">@employee.Email</span>
+                            <div class="min-w-0">
+                                <span class="block text-xs font-semibold truncate @(isSelected ? "!text-white" : "text-slate-900")">
+                                    @($"{employee.FirstName} {employee.LastName}".Trim())
+                                </span>
+                                <span class="block text-[11px] truncate @(isSelected ? "text-indigo-100" : "text-slate-500")">
+                                    @employee.Email
+                                </span>
+                            </div>
+                            <i class="fa-solid fa-chevron-right text-[10px] shrink-0 @(isSelected ? "text-white" : "text-slate-300")"></i>
                         </button>
                     }
+
                     @if (employees.Count == 0)
                     {
-                        <div class="list-group-item text-muted">No employee accounts found.</div>
+                        <div class="p-6 text-center text-xs text-slate-400">
+                            No employee accounts found.
+                        </div>
                     }
                 </div>
             </div>
         </div>
-        <div class="col-lg-7">
+
+        <!-- Right: Update Form -->
+        <div class="lg:col-span-7">
             @if (editModel is not null)
             {
-                <div class="card shadow-sm border-0">
-                    <div class="card-header bg-white fw-bold">Update employee account</div>
-                    <div class="card-body">
+                <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+                    <div class="px-4 py-2.5 border-b border-slate-100 bg-slate-50/70">
+                        <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                            <i class="fa-solid fa-user-pen text-indigo-600"></i> Update Employee Account
+                        </span>
+                    </div>
+
+                    <div class="p-4">
                         <EditForm Model="editModel" OnValidSubmit="SaveEmployee" FormName="EditEmployeeForm">
                             <DataAnnotationsValidator />
-                            <div class="row g-3 mb-3">
-                                <div class="col-md-6">
-                                    <label class="form-label fw-semibold" for="firstName">First Name</label>
-                                    <InputText id="firstName" class="form-control" @bind-Value="editModel.FirstName" />
-                                    <ValidationMessage For="() => editModel.FirstName" />
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1" for="firstName">First Name</label>
+                                    <InputText id="firstName" class="@InputCss" @bind-Value="editModel.FirstName" />
+                                    <div class="text-rose-600 text-[11px] mt-0.5"><ValidationMessage For="() => editModel.FirstName" /></div>
                                 </div>
-                                <div class="col-md-6">
-                                    <label class="form-label fw-semibold" for="lastName">Last Name</label>
-                                    <InputText id="lastName" class="form-control" @bind-Value="editModel.LastName" />
-                                    <ValidationMessage For="() => editModel.LastName" />
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-700 mb-1" for="lastName">Last Name</label>
+                                    <InputText id="lastName" class="@InputCss" @bind-Value="editModel.LastName" />
+                                    <div class="text-rose-600 text-[11px] mt-0.5"><ValidationMessage For="() => editModel.LastName" /></div>
                                 </div>
                             </div>
+
                             <div class="mb-3">
-                                <label class="form-label fw-semibold" for="email">Email</label>
-                                <InputText id="email" type="email" class="form-control" @bind-Value="editModel.Email" />
-                                <ValidationMessage For="() => editModel.Email" />
+                                <label class="block text-[11px] font-semibold text-slate-700 mb-1" for="email">Email</label>
+                                <InputText id="email" type="email" class="@InputCss" @bind-Value="editModel.Email" />
+                                <div class="text-rose-600 text-[11px] mt-0.5"><ValidationMessage For="() => editModel.Email" /></div>
                             </div>
-                            <hr />
-                            <p class="small text-muted">Leave password blank to keep the current password.</p>
-                            <div class="row g-3 mb-3">
-                                <div class="col-md-6">
-                                    <label class="form-label fw-semibold" for="newPassword">New password</label>
-                                    <InputText id="newPassword" type="password" class="form-control" @bind-Value="editModel.NewPassword" autocomplete="new-password" />
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label fw-semibold" for="confirmPassword">Confirm new password</label>
-                                    <InputText id="confirmPassword" type="password" class="form-control" @bind-Value="editModel.ConfirmPassword" autocomplete="new-password" />
+
+                            <div class="border-t border-slate-100 my-3 pt-3">
+                                <p class="m-0 mb-2.5 text-[11px] text-slate-500">Leave password blank to keep the current password.</p>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-slate-700 mb-1" for="newPassword">New Password</label>
+                                        <InputText id="newPassword" type="password" class="@InputCss" @bind-Value="editModel.NewPassword" autocomplete="new-password" />
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-slate-700 mb-1" for="confirmPassword">Confirm New Password</label>
+                                        <InputText id="confirmPassword" type="password" class="@InputCss" @bind-Value="editModel.ConfirmPassword" autocomplete="new-password" />
+                                    </div>
                                 </div>
                             </div>
-                            <button type="submit" class="btn btn-primary fw-semibold" disabled="@isSaving">
-                                @(isSaving ? "Saving..." : "Save changes")
-                            </button>
+
+                            <div class="flex justify-end pt-2">
+                                <button type="submit"
+                                        class="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
+                                        disabled="@isSaving">
+                                    <i class="fa-solid fa-floppy-disk"></i>
+                                    <span>@(isSaving ? "Saving..." : "Save Changes")</span>
+                                </button>
+                            </div>
                         </EditForm>
                     </div>
                 </div>
             }
             else
             {
-                <div class="alert alert-info">Select an employee to update their account.</div>
+                <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4 text-xs text-indigo-800 flex items-center gap-2">
+                    <i class="fa-solid fa-circle-info text-indigo-600"></i>
+                    <span>Select an employee from the left list to update their account.</span>
+                </div>
             }
         </div>
     </div>
 </div>
 
 @code {
+    private const string InputCss =
+        "h-8 w-full px-2.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15";
+
     private List<ApplicationUser> employees = [];
     private EmployeeEditModel? editModel;
     private bool isSaving;

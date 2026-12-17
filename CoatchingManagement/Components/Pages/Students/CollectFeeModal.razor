@@ -1,31 +1,498 @@
-﻿@using CoatchingManagement.Models
+﻿@using System.Globalization
+@using System.Security.Claims
+@using CoatchingManagement.Data
+@using CoatchingManagement.Models
+@using CoatchingManagement.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.EntityFrameworkCore
+
+@inject IFeeService FeeService
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject AuthenticationStateProvider AuthStateProvider
+@inject AlertService AlertService
 
 @if (IsOpen && Student is not null)
 {
-    <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" @onclick="OnClose">
-        <div class="bg-white rounded-lg shadow-xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden" @onclick:stopPropagation="true">
+    <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+         @onclick="HandleBackdropClick">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden"
+             @onclick:stopPropagation="true">
+
+            <!-- Modal Header -->
             <div class="px-4 py-3 bg-emerald-600 text-white flex items-center justify-between shrink-0">
-                <span class="text-xs font-bold uppercase tracking-wide flex items-center gap-1.5">
-                    <i class="bi bi-cash-coin"></i>
+                <span class="text-xs font-bold uppercase tracking-wide flex items-center gap-2">
+                    <i class="fa-solid fa-coins text-sm"></i>
                     <span>Collect Fee — @Student.StudentName</span>
+                    <span class="font-mono text-xs bg-white/15 px-2 py-0.5 rounded-md">@Student.StudentId</span>
                 </span>
-                <button type="button" class="border-0 bg-transparent text-white/80 hover:text-white cursor-pointer" @onclick="OnClose">
-                    <i class="bi bi-x-lg text-xs"></i>
-                </button>
-            </div>
-
-            <div class="p-6 overflow-y-auto flex-1 text-center text-xs text-slate-400">
-                <!-- Blank Collect Fee Popup Shell (Ready to build) -->
-                <p class="m-0 font-semibold text-slate-600">Collect Fee Popup</p>
-                <p class="m-0 mt-1 text-[11px]">Available Ledgers Passed: @Ledgers.Count</p>
-            </div>
-
-            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2 shrink-0">
                 <button type="button"
-                        class="h-8 px-4 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold cursor-pointer"
-                        @onclick="OnClose">
-                    Close
+                        disabled="@isSubmitting"
+                        class="border-0 bg-transparent text-white/80 hover:text-white cursor-pointer disabled:opacity-50"
+                        @onclick="CloseModalAsync">
+                    <i class="fa-solid fa-xmark text-sm"></i>
                 </button>
+            </div>
+
+            <!-- Mode Switcher Tabs -->
+            <div class="px-4 pt-2.5 bg-slate-50 border-b border-slate-200 flex gap-2 shrink-0">
+                <button type="button"
+                        disabled="@isSubmitting"
+                        class="px-3 py-1.5 rounded-t-lg text-xs font-bold border border-b-0 transition cursor-pointer flex items-center gap-1.5 @(activeTab == TabMode.PendingDues ? "bg-white text-emerald-700 border-slate-200 shadow-2xs" : "bg-transparent text-slate-500 border-transparent hover:text-slate-800")"
+                        @onclick="() => SwitchTab(TabMode.PendingDues)">
+                    <i class="fa-solid fa-hourglass-half"></i>
+                    <span>Pending Dues</span>
+                    <span class="font-mono text-xs px-1.5 py-0.2 rounded-md @(PayableLedgers.Any() ? "bg-rose-100 text-rose-700" : "bg-slate-200 text-slate-600")">
+                        @PayableLedgers.Count
+                    </span>
+                </button>
+
+                <button type="button"
+                        disabled="@isSubmitting"
+                        class="px-3 py-1.5 rounded-t-lg text-xs font-bold border border-b-0 transition cursor-pointer flex items-center gap-1.5 @(activeTab == TabMode.AdvanceOrCustom ? "bg-white text-indigo-700 border-slate-200 shadow-2xs" : "bg-transparent text-slate-500 border-transparent hover:text-slate-800")"
+                        @onclick="() => SwitchTab(TabMode.AdvanceOrCustom)">
+                    <i class="fa-solid fa-calendar-plus"></i>
+                    <span>Advance / Custom Month</span>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-4 overflow-y-auto flex-1 space-y-3 text-xs">
+                @if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <div class="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                        <i class="fa-solid fa-circle-exclamation text-rose-500 mt-0.5 shrink-0"></i>
+                        <span>@errorMessage</span>
+                    </div>
+                }
+
+                @if (activeTab == TabMode.PendingDues)
+                {
+                    @if (!PayableLedgers.Any())
+                    {
+                        <div class="py-8 text-center space-y-2.5">
+                            <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center text-xl border border-emerald-200">
+                                <i class="fa-solid fa-circle-check"></i>
+                            </div>
+                            <div>
+                                <h6 class="m-0 text-sm font-extrabold text-slate-900">All Pending Dues Cleared!</h6>
+                                <p class="m-0 mt-1 text-xs text-slate-500">
+                                    No unpaid ledger exists right now. Need to collect advance or a specific month's fee?
+                                </p>
+                            </div>
+                            <button type="button"
+                                    class="h-8 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-semibold shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer"
+                                    @onclick="() => SwitchTab(TabMode.AdvanceOrCustom)">
+                                <i class="fa-solid fa-calendar-plus"></i>
+                                <span>Pay Advance / Custom Month</span>
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-600">
+                                Total Pending Dues (@PayableLedgers.Count ledger@(PayableLedgers.Count == 1 ? "" : "s"))
+                            </span>
+                            <span class="font-mono text-xs font-extrabold text-rose-600 tabular-nums">
+                                PKR @TotalStudentPendingDue.ToString("N0")
+                            </span>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                Select Unpaid / Partial Ledger <span class="text-rose-600">*</span>
+                            </label>
+                            <select class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 transition"
+                                    disabled="@isSubmitting"
+                                    value="@selectedLedgerId"
+                                    @onchange="OnLedgerChanged">
+                                @foreach (var item in PayableLedgers)
+                                {
+                                    int due = GetDueAmount(item);
+                                    <option value="@item.FeeLedgerId">
+                                        @FormatMonthYear(item.FeeYear, item.FeeMonth) — @item.CourseFullName (@item.Head) | Due: PKR @due.ToString("N0")
+                                    </option>
+                                }
+                            </select>
+                        </div>
+
+                        @if (SelectedLedger is not null)
+                        {
+                            int selectedTotal = ToWholePkr(SelectedLedger.TotalAmount);
+                            int selectedAlreadyPaid = GetPaidAmount(SelectedLedger);
+                            int selectedRemaining = GetDueAmount(SelectedLedger);
+                            int afterPaymentRemaining = Math.Max(MaxLengths.MinFeeAmount, selectedRemaining - Math.Max(MaxLengths.MinFeeAmount, amountPaid));
+
+                            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200/90 space-y-1.5 text-xs">
+                                <div class="flex justify-between items-center pb-1.5 border-b border-slate-200/80">
+                                    <span class="font-bold text-slate-800">@SelectedLedger.CourseFullName</span>
+                                    <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                        @SelectedLedger.Head • @FormatMonthYear(SelectedLedger.FeeYear, SelectedLedger.FeeMonth)
+                                    </span>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-2 pt-0.5">
+                                    <div>
+                                        <span class="text-slate-500 block text-xs font-semibold">Net Payable</span>
+                                        <span class="font-mono font-bold text-slate-800 tabular-nums">PKR @selectedTotal.ToString("N0")</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-500 block text-xs font-semibold">Already Paid</span>
+                                        <span class="font-mono font-bold text-emerald-600 tabular-nums">PKR @selectedAlreadyPaid.ToString("N0")</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-500 block text-xs font-semibold">Remaining Due</span>
+                                        <span class="font-mono font-bold text-rose-600 tabular-nums">PKR @selectedRemaining.ToString("N0")</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div>
+                                    <div class="flex items-center justify-between mb-1">
+                                        <label class="text-xs font-semibold text-slate-700 m-0">
+                                            Amount Receiving (PKR) <span class="text-rose-600">*</span>
+                                        </label>
+                                        @if (amountPaid != selectedRemaining)
+                                        {
+                                            <button type="button"
+                                                    disabled="@isSubmitting"
+                                                    class="border-0 bg-transparent p-0 text-xs font-bold text-emerald-600 hover:text-emerald-700 underline cursor-pointer"
+                                                    @onclick="() => amountPaid = selectedRemaining">
+                                                Full Due
+                                            </button>
+                                        }
+                                    </div>
+                                    <input type="number"
+                                           min="@MaxLengths.MinPayableAmount"
+                                           max="@selectedRemaining"
+                                           step="1"
+                                           disabled="@isSubmitting"
+                                           class="h-9 w-full px-3 rounded-lg border @(amountPaid < MaxLengths.MinPayableAmount || amountPaid > selectedRemaining ? "border-rose-500 bg-rose-50/30" : "border-slate-300 bg-white") font-mono text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 transition"
+                                           value="@amountPaid"
+                                           @oninput="OnPendingAmountInput" />
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                        Payment Method <span class="text-rose-600">*</span>
+                                    </label>
+                                    <select disabled="@isSubmitting"
+                                            class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 transition"
+                                            @bind="paymentMethod">
+                                        @foreach (var method in MaxLengths.PaymentMethods)
+                                        {
+                                            <option value="@method">@method</option>
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Remarks / Receipt Reference</label>
+                                <input type="text"
+                                       maxlength="@MaxLengths.Remarks"
+                                       disabled="@isSubmitting"
+                                       placeholder="Optional receipt #, transaction ref, or note..."
+                                       class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 transition"
+                                       @bind="remarks" />
+                            </div>
+
+                            <div class="px-3 py-2 rounded-lg @(afterPaymentRemaining == MaxLengths.MinFeeAmount ? "bg-emerald-50 border border-emerald-200 text-emerald-800" : "bg-amber-50 border border-amber-200 text-amber-800") flex items-center justify-between text-xs">
+                                <span class="font-semibold">
+                                    @(afterPaymentRemaining == MaxLengths.MinFeeAmount ? "Status after payment: Fully Paid" : "Remaining balance after payment:")
+                                </span>
+                                <span class="font-mono font-extrabold tabular-nums">PKR @afterPaymentRemaining.ToString("N0")</span>
+                            </div>
+                        }
+                    }
+                }
+                else
+                {
+                    @if (!AvailableCourseSessions.Any())
+                    {
+                        <div class="py-8 text-center text-xs text-slate-400">
+                            No enrolled course session found for this student. Please enroll the student in a course first.
+                        </div>
+                    }
+                    else
+                    {
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                Select Enrolled Course <span class="text-rose-600">*</span>
+                            </label>
+                            <select class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+                                    disabled="@isSubmitting"
+                                    value="@customSessionId"
+                                    @onchange="OnCustomSessionChanged">
+                                @foreach (var item in AvailableCourseSessions)
+                                {
+                                    <option value="@item.Session.SessionId">
+                                        @item.CourseName (@item.CourseId) — Started @item.Session.StartDate.ToString("dd MMM yyyy") [@(item.Session.Status ?? "Active")]
+                                    </option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                    Fee Month <span class="text-rose-600">*</span>
+                                </label>
+                                <select class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+                                        disabled="@isSubmitting"
+                                        value="@customMonth"
+                                        @onchange="OnCustomMonthChanged">
+                                    @for (int m = 1; m <= 12; m++)
+                                    {
+                                        <option value="@m">@CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m)</option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                    Fee Year <span class="text-rose-600">*</span>
+                                </label>
+                                <select class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white font-mono text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+                                        disabled="@isSubmitting"
+                                        value="@customYear"
+                                        @onchange="OnCustomYearChanged">
+                                    @foreach (var yr in SelectableYears)
+                                    {
+                                        <option value="@yr">@yr</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+
+                        @if (SelectedCustomCourseSession is not null)
+                        {
+                            var existingLedger = ExistingCustomMonthLedger;
+                            bool isAdmissionMonth = IsSessionStartMonth(SelectedCustomCourseSession.Session, customYear, customMonth);
+                            bool isBeforeStartMonth = IsBeforeSessionStartMonth(SelectedCustomCourseSession.Session, customYear, customMonth);
+
+                            @if (isBeforeStartMonth)
+                            {
+                                <div class="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                                    <i class="fa-solid fa-ban text-rose-500"></i>
+                                    <span>
+                                        Selected month (@FormatMonthYear(customYear, customMonth)) is before course start date (@SelectedCustomCourseSession.Session.StartDate.ToString("MMM yyyy")).
+                                    </span>
+                                </div>
+                            }
+                            else if (isAdmissionMonth)
+                            {
+                                <div class="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
+                                    <i class="fa-solid fa-circle-info text-amber-600"></i>
+                                    <span>
+                                        First month's tuition (@FormatMonthYear(customYear, customMonth)) is already covered in the Admission Fee. Please select the next month for advance fee.
+                                    </span>
+                                </div>
+                            }
+                            else if (existingLedger is not null)
+                            {
+                                int existingDue = GetDueAmount(existingLedger);
+                                if (existingDue <= MaxLengths.MinFeeAmount)
+                                {
+                                    <div class="px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+                                        <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                                        <span>
+                                            Ledger for <strong>@FormatMonthYear(customYear, customMonth)</strong> already exists and is <strong>Fully Paid (PKR @ToWholePkr(existingLedger.TotalAmount).ToString("N0"))</strong>.
+                                        </span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
+                                        <i class="fa-solid fa-receipt text-amber-600"></i>
+                                        <span>
+                                            Ledger for <strong>@FormatMonthYear(customYear, customMonth)</strong> already exists with remaining due of <strong>PKR @existingDue.ToString("N0")</strong>. Payment will be added to it.
+                                        </span>
+                                    </div>
+                                }
+                            }
+                            else
+                            {
+                                <div class="px-3 py-2 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs flex items-center gap-2">
+                                    <i class="fa-solid fa-wand-magic-sparkles text-indigo-600"></i>
+                                    <span>
+                                        New monthly ledger for <strong>@FormatMonthYear(customYear, customMonth)</strong> will be created automatically (Monthly Fee: <strong>PKR @SelectedCustomCourseSession.MonthlyFee.ToString("N0")</strong>).
+                                    </span>
+                                </div>
+                            }
+
+                            @if (!isBeforeStartMonth && !isAdmissionMonth && (existingLedger is null || GetDueAmount(existingLedger) > MaxLengths.MinFeeAmount))
+                            {
+                                int maxPayableNow = CustomNetPayableOrDue;
+                                int customAfterRemaining = Math.Max(MaxLengths.MinFeeAmount, maxPayableNow - Math.Max(MaxLengths.MinFeeAmount, customAmountPaid));
+
+                                @if (existingLedger is null)
+                                {
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                        <div>
+                                            <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                                Discount (PKR)
+                                            </label>
+                                            <input type="number"
+                                                   min="@MaxLengths.MinFeeAmount"
+                                                   max="@SelectedCustomCourseSession.MonthlyFee"
+                                                   step="1"
+                                                   disabled="@isSubmitting"
+                                                   class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white font-mono text-xs text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+                                                   value="@customDiscount"
+                                                   @oninput="OnCustomDiscountInput" />
+                                        </div>
+
+                                        <div>
+                                            <div class="flex items-center justify-between mb-1">
+                                                <label class="text-xs font-semibold text-slate-700 m-0">
+                                                    Amount Paying Now (PKR) <span class="text-rose-600">*</span>
+                                                </label>
+                                                @if (customAmountPaid != maxPayableNow)
+                                                {
+                                                    <button type="button"
+                                                            disabled="@isSubmitting"
+                                                            class="border-0 bg-transparent p-0 text-xs font-bold text-indigo-600 hover:text-indigo-700 underline cursor-pointer"
+                                                            @onclick="() => customAmountPaid = maxPayableNow">
+                                                        Full
+                                                    </button>
+                                                }
+                                            </div>
+                                            <input type="number"
+                                                   min="@MaxLengths.MinPayableAmount"
+                                                   max="@maxPayableNow"
+                                                   step="1"
+                                                   disabled="@isSubmitting"
+                                                   class="h-9 w-full px-3 rounded-lg border @(customAmountPaid < MaxLengths.MinPayableAmount || customAmountPaid > maxPayableNow ? "border-rose-500 bg-rose-50/30" : "border-slate-300 bg-white") font-mono text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+                                                   value="@customAmountPaid"
+                                                   @oninput="OnCustomAmountInput" />
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div>
+                                        <div class="flex items-center justify-between mb-1">
+                                            <label class="text-xs font-semibold text-slate-700 m-0">
+                                                Amount Paying Now (PKR) <span class="text-rose-600">*</span>
+                                            </label>
+                                            @if (customAmountPaid != maxPayableNow)
+                                            {
+                                                <button type="button"
+                                                        disabled="@isSubmitting"
+                                                        class="border-0 bg-transparent p-0 text-xs font-bold text-indigo-600 hover:text-indigo-700 underline cursor-pointer"
+                                                        @onclick="() => customAmountPaid = maxPayableNow">
+                                                    Full Due (PKR @maxPayableNow.ToString("N0"))
+                                                </button>
+                                            }
+                                        </div>
+                                        <input type="number"
+                                               min="@MaxLengths.MinPayableAmount"
+                                               max="@maxPayableNow"
+                                               step="1"
+                                               disabled="@isSubmitting"
+                                               class="h-9 w-full px-3 rounded-lg border @(customAmountPaid < MaxLengths.MinPayableAmount || customAmountPaid > maxPayableNow ? "border-rose-500 bg-rose-50/30" : "border-slate-300 bg-white") font-mono text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+                                               value="@customAmountPaid"
+                                               @oninput="OnCustomAmountInput" />
+                                    </div>
+                                }
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                            Payment Method <span class="text-rose-600">*</span>
+                                        </label>
+                                        <select disabled="@isSubmitting"
+                                                class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+                                                @bind="paymentMethod">
+                                            @foreach (var method in MaxLengths.PaymentMethods)
+                                            {
+                                                <option value="@method">@method</option>
+                                            }
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                            Remarks
+                                        </label>
+                                        <input type="text"
+                                               maxlength="@MaxLengths.Remarks"
+                                               disabled="@isSubmitting"
+                                               placeholder="e.g. Advance fee, Receipt #"
+                                               class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+                                               @bind="remarks" />
+                                    </div>
+                                </div>
+
+                                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1 text-xs">
+                                    <div class="flex justify-between text-slate-500">
+                                        <span>Net Payable (@FormatMonthYear(customYear, customMonth))</span>
+                                        <span class="font-mono font-bold text-slate-800 tabular-nums">PKR @maxPayableNow.ToString("N0")</span>
+                                    </div>
+                                    <div class="flex justify-between text-emerald-700">
+                                        <span>Paying Now</span>
+                                        <span class="font-mono font-bold tabular-nums">PKR @Math.Max(MaxLengths.MinFeeAmount, customAmountPaid).ToString("N0")</span>
+                                    </div>
+                                    <div class="flex justify-between pt-1 border-t border-slate-200 font-bold">
+                                        <span class="text-slate-800">Remaining Balance</span>
+                                        <span class="font-mono tabular-nums @(customAfterRemaining == MaxLengths.MinFeeAmount ? "text-emerald-600" : "text-rose-600")">
+                                            PKR @customAfterRemaining.ToString("N0")
+                                        </span>
+                                    </div>
+                                </div>
+                            }
+                        }
+                    }
+                }
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
+                <button type="button"
+                        disabled="@isSubmitting"
+                        class="h-8 px-4 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                        @onclick="CloseModalAsync">
+                    Cancel
+                </button>
+
+                @if (activeTab == TabMode.PendingDues && PayableLedgers.Any())
+                {
+                    <button type="button"
+                            disabled="@(!CanSubmitPending || isSubmitting)"
+                            class="h-8 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 border-0 !text-white text-xs font-semibold shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                            @onclick="SubmitPendingPaymentAsync">
+                        @if (isSubmitting)
+                        {
+                            <span class="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
+                            <span>Recording...</span>
+                        }
+                        else
+                        {
+                            <i class="fa-solid fa-circle-check"></i>
+                            <span>Record Payment</span>
+                        }
+                    </button>
+                }
+                else if (activeTab == TabMode.AdvanceOrCustom && AvailableCourseSessions.Any())
+                {
+                    <button type="button"
+                            disabled="@(!CanSubmitCustom || isSubmitting)"
+                            class="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-semibold shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                            @onclick="SubmitCustomPaymentAsync">
+                        @if (isSubmitting)
+                        {
+                            <span class="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
+                            <span>Processing...</span>
+                        }
+                        else
+                        {
+                            <i class="fa-solid fa-circle-check"></i>
+                            <span>@(ExistingCustomMonthLedger is null ? "Create Ledger & Pay" : "Record Payment")</span>
+                        }
+                    </button>
+                }
             </div>
         </div>
     </div>
@@ -37,4 +504,467 @@
     [Parameter] public List<StudentFeeLedger> Ledgers { get; set; } = new();
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnSaved { get; set; }
+
+    private enum TabMode { PendingDues, AdvanceOrCustom }
+    private TabMode activeTab = TabMode.PendingDues;
+
+    private int selectedLedgerId;
+    private int amountPaid;
+
+    private int customSessionId;
+    private int customMonth = DateTime.Now.Month;
+    private int customYear = DateTime.Now.Year;
+    private int customDiscount;
+    private int customAmountPaid;
+
+    private string paymentMethod = MaxLengths.PaymentMethods.FirstOrDefault() ?? "Cash";
+    private string remarks = string.Empty;
+    private bool isSubmitting;
+    private string? errorMessage;
+    private bool previousIsOpen;
+
+    private sealed record CourseSessionOption(
+        EnrollmentSession Session,
+        string CourseId,
+        string CourseName,
+        int MonthlyFee);
+
+    private List<StudentFeeLedger> PayableLedgers => Ledgers
+        .Where(l => GetDueAmount(l) > MaxLengths.MinFeeAmount)
+        .OrderBy(l => l.FeeYear)
+        .ThenBy(l => l.FeeMonth)
+        .ThenBy(l => l.FeeLedgerId)
+        .ToList();
+
+    private StudentFeeLedger? SelectedLedger =>
+        PayableLedgers.FirstOrDefault(l => l.FeeLedgerId == selectedLedgerId);
+
+    private int TotalStudentPendingDue => PayableLedgers.Sum(GetDueAmount);
+
+    private List<CourseSessionOption> AvailableCourseSessions
+    {
+        get
+        {
+            if (Student is null) return new();
+
+            return Student.Enrollments
+                .SelectMany(e => e.EnrollmentSessions.Select(s => new CourseSessionOption(
+                    s,
+                    e.CourseId,
+                    e.Course?.CourseName ?? e.CourseId,
+                    ToWholePkr(e.Course?.MonthlyFee ?? 0m))))
+                .OrderByDescending(x => x.Session.Status == "Active")
+                .ThenByDescending(x => x.Session.StartDate)
+                .ThenByDescending(x => x.Session.SessionId)
+                .ToList();
+        }
+    }
+
+    private CourseSessionOption? SelectedCustomCourseSession =>
+        AvailableCourseSessions.FirstOrDefault(x => x.Session.SessionId == customSessionId);
+
+    private StudentFeeLedger? ExistingCustomMonthLedger =>
+        SelectedCustomCourseSession is null
+            ? null
+            : Ledgers.FirstOrDefault(l =>
+                l.SessionId == SelectedCustomCourseSession.Session.SessionId &&
+                l.FeeMonth == customMonth &&
+                l.FeeYear == customYear);
+
+    private List<int> SelectableYears
+    {
+        get
+        {
+            int currentYear = DateTime.Now.Year;
+            int minYear = Student?.Enrollments
+                .SelectMany(e => e.EnrollmentSessions)
+                .Select(s => s.StartDate.Year)
+                .DefaultIfEmpty(currentYear - 1)
+                .Min() ?? (currentYear - 1);
+
+            minYear = Math.Min(minYear, currentYear - 1);
+            int maxYear = currentYear + 2;
+
+            return Enumerable.Range(minYear, maxYear - minYear + 1).ToList();
+        }
+    }
+
+    private int CustomNetPayableOrDue
+    {
+        get
+        {
+            if (ExistingCustomMonthLedger is not null)
+                return GetDueAmount(ExistingCustomMonthLedger);
+
+            if (SelectedCustomCourseSession is null)
+                return MaxLengths.MinFeeAmount;
+
+            int safeDisc = Math.Clamp(customDiscount, MaxLengths.MinFeeAmount, SelectedCustomCourseSession.MonthlyFee);
+            return Math.Max(MaxLengths.MinFeeAmount, SelectedCustomCourseSession.MonthlyFee - safeDisc);
+        }
+    }
+
+    private bool CanSubmitPending =>
+        SelectedLedger is not null &&
+        amountPaid >= MaxLengths.MinPayableAmount &&
+        amountPaid <= GetDueAmount(SelectedLedger) &&
+        !string.IsNullOrWhiteSpace(paymentMethod);
+
+    private bool CanSubmitCustom
+    {
+        get
+        {
+            if (SelectedCustomCourseSession is null || string.IsNullOrWhiteSpace(paymentMethod))
+                return false;
+
+            if (IsBeforeSessionStartMonth(SelectedCustomCourseSession.Session, customYear, customMonth) ||
+                IsSessionStartMonth(SelectedCustomCourseSession.Session, customYear, customMonth))
+                return false;
+
+            if (ExistingCustomMonthLedger is not null && GetDueAmount(ExistingCustomMonthLedger) <= MaxLengths.MinFeeAmount)
+                return false;
+
+            if (ExistingCustomMonthLedger is null &&
+                (customDiscount < MaxLengths.MinFeeAmount || customDiscount > SelectedCustomCourseSession.MonthlyFee))
+                return false;
+
+            return customAmountPaid >= MaxLengths.MinPayableAmount && customAmountPaid <= CustomNetPayableOrDue;
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (IsOpen && !previousIsOpen)
+        {
+            InitializeModal();
+        }
+        previousIsOpen = IsOpen;
+    }
+
+    private void InitializeModal()
+    {
+        errorMessage = null;
+        isSubmitting = false;
+        paymentMethod = MaxLengths.PaymentMethods.FirstOrDefault() ?? "Cash";
+        remarks = string.Empty;
+
+        var firstUnpaid = PayableLedgers.FirstOrDefault();
+        if (firstUnpaid is not null)
+        {
+            selectedLedgerId = firstUnpaid.FeeLedgerId;
+            amountPaid = GetDueAmount(firstUnpaid);
+            activeTab = TabMode.PendingDues;
+        }
+        else
+        {
+            selectedLedgerId = 0;
+            amountPaid = MaxLengths.MinFeeAmount;
+            activeTab = AvailableCourseSessions.Any() ? TabMode.AdvanceOrCustom : TabMode.PendingDues;
+        }
+
+        var defaultSession = AvailableCourseSessions.FirstOrDefault();
+        if (defaultSession is not null)
+        {
+            customSessionId = defaultSession.Session.SessionId;
+            SetSmartDefaultMonthYear(defaultSession.Session);
+            RecalculateCustomDefaults();
+        }
+    }
+
+    private void SetSmartDefaultMonthYear(EnrollmentSession session)
+    {
+        var now = DateTime.Now;
+        if (session.StartDate.Year == now.Year && session.StartDate.Month == now.Month)
+        {
+            var next = now.AddMonths(1);
+            customYear = next.Year;
+            customMonth = next.Month;
+        }
+        else
+        {
+            customYear = now.Year;
+            customMonth = now.Month;
+        }
+    }
+
+    private void SwitchTab(TabMode mode)
+    {
+        if (isSubmitting) return;
+        errorMessage = null;
+        activeTab = mode;
+
+        if (mode == TabMode.AdvanceOrCustom)
+        {
+            RecalculateCustomDefaults();
+        }
+    }
+
+    private void OnLedgerChanged(ChangeEventArgs e)
+    {
+        errorMessage = null;
+        if (int.TryParse(e.Value?.ToString(), out int newId))
+        {
+            selectedLedgerId = newId;
+            if (SelectedLedger is not null)
+            {
+                amountPaid = GetDueAmount(SelectedLedger);
+            }
+        }
+    }
+
+    private void OnPendingAmountInput(ChangeEventArgs e) =>
+        amountPaid = ParseWholePkr(e.Value?.ToString());
+
+    private void OnCustomSessionChanged(ChangeEventArgs e)
+    {
+        errorMessage = null;
+        if (int.TryParse(e.Value?.ToString(), out int sessionId))
+        {
+            customSessionId = sessionId;
+            if (SelectedCustomCourseSession is not null)
+            {
+                SetSmartDefaultMonthYear(SelectedCustomCourseSession.Session);
+            }
+            RecalculateCustomDefaults();
+        }
+    }
+
+    private void OnCustomMonthChanged(ChangeEventArgs e)
+    {
+        errorMessage = null;
+        if (int.TryParse(e.Value?.ToString(), out int m))
+        {
+            customMonth = m;
+            RecalculateCustomDefaults();
+        }
+    }
+
+    private void OnCustomYearChanged(ChangeEventArgs e)
+    {
+        errorMessage = null;
+        if (int.TryParse(e.Value?.ToString(), out int y))
+        {
+            customYear = y;
+            RecalculateCustomDefaults();
+        }
+    }
+
+    private void OnCustomDiscountInput(ChangeEventArgs e)
+    {
+        customDiscount = ParseWholePkr(e.Value?.ToString());
+        customAmountPaid = CustomNetPayableOrDue;
+    }
+
+    private void OnCustomAmountInput(ChangeEventArgs e) =>
+        customAmountPaid = ParseWholePkr(e.Value?.ToString());
+
+    private void RecalculateCustomDefaults()
+    {
+        customDiscount = MaxLengths.MinFeeAmount;
+        customAmountPaid = CustomNetPayableOrDue;
+    }
+
+    private async Task HandleBackdropClick()
+    {
+        if (!isSubmitting)
+            await CloseModalAsync();
+    }
+
+    private async Task CloseModalAsync()
+    {
+        if (isSubmitting) return;
+        errorMessage = null;
+        await OnClose.InvokeAsync();
+    }
+
+    private async Task SubmitPendingPaymentAsync()
+    {
+        if (!CanSubmitPending || SelectedLedger is null || isSubmitting)
+            return;
+
+        errorMessage = null;
+        isSubmitting = true;
+
+        try
+        {
+            var result = await FeeService.RecordPaymentAsync(
+                ledgerId: SelectedLedger.FeeLedgerId,
+                amountPaid: amountPaid,
+                paymentMethod: paymentMethod,
+                remarks: remarks);
+
+            if (result.Success)
+            {
+                AlertService.Show(result.Message, "alert-success");
+                await OnSaved.InvokeAsync();
+                await OnClose.InvokeAsync();
+            }
+            else
+            {
+                errorMessage = result.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error recording fee payment: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async Task SubmitCustomPaymentAsync()
+    {
+        if (!CanSubmitCustom || SelectedCustomCourseSession is null || Student is null || isSubmitting)
+            return;
+
+        errorMessage = null;
+        isSubmitting = true;
+
+        try
+        {
+            int targetLedgerId;
+
+            if (ExistingCustomMonthLedger is not null)
+            {
+                targetLedgerId = ExistingCustomMonthLedger.FeeLedgerId;
+            }
+            else
+            {
+                await using var db = await DbFactory.CreateDbContextAsync();
+
+                var existingDbLedger = await db.StudentFeeLedgers
+                    .FirstOrDefaultAsync(fl =>
+                        fl.SessionId == SelectedCustomCourseSession.Session.SessionId &&
+                        fl.FeeMonth == customMonth &&
+                        fl.FeeYear == customYear);
+
+                if (existingDbLedger is not null)
+                {
+                    targetLedgerId = existingDbLedger.FeeLedgerId;
+                }
+                else
+                {
+                    var (actorUserId, actorName) = await GetCurrentActorAsync(db);
+                    int netFee = Math.Max(MaxLengths.MinFeeAmount, SelectedCustomCourseSession.MonthlyFee - customDiscount);
+
+                    var newLedger = new StudentFeeLedger
+                    {
+                        SessionId = SelectedCustomCourseSession.Session.SessionId,
+                        FeeMonth = customMonth,
+                        FeeYear = customYear,
+                        TotalAmount = netFee,
+                        DiscountAmount = customDiscount,
+                        StudentFullName = Student.StudentName,
+                        CourseFullName = SelectedCustomCourseSession.CourseName,
+                        Head = "Monthly Fee",
+                        CreatedAt = DateOnly.FromDateTime(DateTime.Now),
+                        CreatedByUserId = actorUserId,
+                        CreatedByName = actorName
+                    };
+
+                    db.StudentFeeLedgers.Add(newLedger);
+                    await db.SaveChangesAsync();
+                    targetLedgerId = newLedger.FeeLedgerId;
+                }
+            }
+
+            string finalRemarks = string.IsNullOrWhiteSpace(remarks)
+                ? $"Fee for {FormatMonthYear(customYear, customMonth)}"
+                : remarks.Trim();
+
+            var payResult = await FeeService.RecordPaymentAsync(
+                ledgerId: targetLedgerId,
+                amountPaid: customAmountPaid,
+                paymentMethod: paymentMethod,
+                remarks: finalRemarks);
+
+            if (payResult.Success)
+            {
+                AlertService.Show(payResult.Message, "alert-success");
+                await OnSaved.InvokeAsync();
+                await OnClose.InvokeAsync();
+            }
+            else
+            {
+                errorMessage = payResult.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error processing custom month fee: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async Task<(string? UserId, string UserName)> GetCurrentActorAsync(AppDbContext db)
+    {
+        try
+        {
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var principal = authState.User;
+
+            if (principal.Identity?.IsAuthenticated != true)
+                return (null, "System");
+
+            var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+            var email = principal.FindFirstValue(ClaimTypes.Email) ?? principal.Identity.Name;
+
+            if (!string.IsNullOrWhiteSpace(userId))
+            {
+                var user = await db.Users
+                    .AsNoTracking()
+                    .Where(u => u.Id == userId)
+                    .Select(u => new { u.FirstName, u.LastName, u.Email })
+                    .FirstOrDefaultAsync();
+
+                if (user is not null)
+                {
+                    var fullName = $"{user.FirstName} {user.LastName}".Trim();
+                    return (userId, !string.IsNullOrWhiteSpace(fullName) ? fullName : (user.Email ?? email ?? "User"));
+                }
+            }
+
+            return (userId, email ?? "User");
+        }
+        catch
+        {
+            return (null, "System");
+        }
+    }
+
+    private static int ToWholePkr(decimal value) =>
+        (int)Math.Round(value, 0, MidpointRounding.AwayFromZero);
+
+    private static int ParseWholePkr(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return MaxLengths.MinFeeAmount;
+        if (int.TryParse(raw.Trim(), out int whole)) return Math.Max(MaxLengths.MinFeeAmount, whole);
+        if (decimal.TryParse(raw.Trim(), out decimal dec)) return Math.Max(MaxLengths.MinFeeAmount, ToWholePkr(dec));
+        return MaxLengths.MinFeeAmount;
+    }
+
+    private static bool IsSessionStartMonth(EnrollmentSession session, int year, int month) =>
+        session.StartDate.Year == year && session.StartDate.Month == month;
+
+    private static bool IsBeforeSessionStartMonth(EnrollmentSession session, int year, int month) =>
+        new DateOnly(year, month, 1) < new DateOnly(session.StartDate.Year, session.StartDate.Month, 1);
+
+    private static int GetPaidAmount(StudentFeeLedger ledger) =>
+        ToWholePkr(ledger.FeeTransactions?.Sum(t => t.AmountPaid) ?? 0m);
+
+    private static int GetDueAmount(StudentFeeLedger ledger) =>
+        Math.Max(MaxLengths.MinFeeAmount, ToWholePkr(ledger.TotalAmount) - GetPaidAmount(ledger));
+
+    private static string FormatMonthYear(int year, int month)
+    {
+        int safeMonth = Math.Clamp(month, 1, 12);
+        int safeYear = year > 0 ? year : DateTime.Now.Year;
+        string monthName = CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedMonthName(safeMonth);
+        return $"{monthName} {safeYear}";
+    }
 }

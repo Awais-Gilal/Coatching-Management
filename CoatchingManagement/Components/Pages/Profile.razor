@@ -1,6 +1,5 @@
 @page "/profile"
 @attribute [Authorize]
-@using System.ComponentModel.DataAnnotations
 @using System.Security.Claims
 @using System.Text.RegularExpressions
 @using Microsoft.AspNetCore.Components.Forms
@@ -29,140 +28,134 @@
 <PageTitle>My Profile</PageTitle>
 
 <SectionContent SectionName="TopBarLeft">
-    <h5 class="mb-0 fw-bold">My Profile</h5>
+    <h5 class="m-0 text-sm sm:text-base font-bold text-slate-900">My Profile</h5>
 </SectionContent>
 
-<div class="container-fluid py-2">
+<div class="w-full py-2 space-y-3">
     @if (isLoading)
     {
-        <div class="d-flex justify-content-center my-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Loading profile...</span>
-            </div>
+        <div class="flex flex-col items-center justify-center py-12 text-slate-400">
+            <div class="w-7 h-7 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mb-2"></div>
+            <span class="text-xs font-medium">Loading profile...</span>
         </div>
     }
     else
     {
         <!-- Account Header Strip with Profile Photo -->
-        <div class="card border-0 shadow-sm mb-3">
-            <div class="card-body py-3 px-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
-                <div class="d-flex align-items-center gap-3">
-                    <!-- Avatar / Image Preview -->
-                    <div class="position-relative">
+        <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs p-4 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-3.5">
+                @if (!string.IsNullOrWhiteSpace(previewImageUrl))
+                {
+                    <img src="@previewImageUrl"
+                         alt="Profile Picture"
+                         class="w-16 h-16 rounded-full border-2 border-indigo-200 object-cover shrink-0" />
+                }
+                else if (!string.IsNullOrWhiteSpace(currentProfilePictureUrl))
+                {
+                    <img src="@currentProfilePictureUrl"
+                         alt="Profile Picture"
+                         class="w-16 h-16 rounded-full border-2 border-indigo-100 object-cover shrink-0" />
+                }
+                else
+                {
+                    <div class="w-16 h-16 rounded-full bg-indigo-600 !text-white flex items-center justify-center text-xl font-bold shrink-0">
+                        @GetInitials()
+                    </div>
+                }
+
+                <div>
+                    <div class="text-sm sm:text-base font-bold text-slate-900">@GetFullName()</div>
+                    <div class="text-xs text-slate-500 mb-1.5">@email</div>
+
+                    <!-- Upload / Remove Photo Controls -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="h-7 px-2.5 rounded-md border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition mb-0">
+                            <i class="fa-solid fa-camera text-[10px]"></i>
+                            <span>@(string.IsNullOrWhiteSpace(currentProfilePictureUrl) && string.IsNullOrWhiteSpace(previewImageUrl) ? "Upload Photo" : "Change Photo")</span>
+                            <InputFile OnChange="OnImageSelected"
+                                       accept=".jpg,.jpeg,.png,.webp"
+                                       class="hidden" />
+                        </label>
+
                         @if (!string.IsNullOrWhiteSpace(previewImageUrl))
                         {
-                            <img src="@previewImageUrl"
-                                 alt="Profile Picture"
-                                 class="rounded-circle border object-fit-cover"
-                                 style="width: 64px; height: 64px;" />
+                            <button type="button"
+                                    class="h-7 px-2.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer"
+                                    @onclick="CancelSelectedImage">
+                                Cancel
+                            </button>
+                            <span class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-semibold">
+                                Unsaved — click Save Profile
+                            </span>
                         }
                         else if (!string.IsNullOrWhiteSpace(currentProfilePictureUrl))
                         {
-                            <img src="@currentProfilePictureUrl"
-                                 alt="Profile Picture"
-                                 class="rounded-circle border object-fit-cover"
-                                 style="width: 64px; height: 64px;" />
-                        }
-                        else
-                        {
-                            <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold"
-                                 style="width: 64px; height: 64px; font-size: 1.4rem;">
-                                @GetInitials()
-                            </div>
+                            <button type="button"
+                                    class="h-7 px-2.5 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                                    disabled="@savingProfile"
+                                    @onclick="OpenRemoveImageModal">
+                                Remove
+                            </button>
                         }
                     </div>
-
-                    <div>
-                        <div class="fw-bold fs-6">@GetFullName()</div>
-                        <div class="text-muted small mb-1">@email</div>
-
-                        <!-- Upload / Remove Photo Controls -->
-                        <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
-                            <label class="btn btn-outline-primary btn-sm py-0 px-2 mb-0" style="font-size: 0.78rem; cursor: pointer;">
-                                <i class="bi bi-camera me-1"></i>
-                                @(string.IsNullOrWhiteSpace(currentProfilePictureUrl) && string.IsNullOrWhiteSpace(previewImageUrl) ? "Upload Photo" : "Change Photo")
-                                <InputFile OnChange="OnImageSelected"
-                                           accept=".jpg,.jpeg,.png,.webp"
-                                           class="d-none" />
-                            </label>
-
-                            @if (!string.IsNullOrWhiteSpace(previewImageUrl))
-                            {
-                                <button type="button"
-                                        class="btn btn-sm btn-outline-secondary py-0 px-2"
-                                        style="font-size: 0.78rem;"
-                                        @onclick="CancelSelectedImage">
-                                    Cancel Selection
-                                </button>
-                                <span class="badge bg-info text-dark" style="font-size: 0.72rem;">Unsaved photo — click Save Profile</span>
-                            }
-                            else if (!string.IsNullOrWhiteSpace(currentProfilePictureUrl))
-                            {
-                                <button type="button"
-                                        class="btn btn-sm btn-outline-danger py-0 px-2"
-                                        style="font-size: 0.78rem;"
-                                        disabled="@savingProfile"
-                                        @onclick="OpenRemoveImageModal">
-                                    Remove
-                                </button>
-                            }
-                        </div>
-                    </div>
                 </div>
+            </div>
 
-                <div class="d-flex align-items-center gap-3">
-                    <span class="badge @(isAdmin ? "bg-danger" : "bg-success")">
-                        @(isAdmin ? "Admin" : "Employee")
-                    </span>
-                    <span class="text-muted small">
-                        Member Since: <strong class="text-dark">@userDto.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</strong>
-                    </span>
-                </div>
+            <div class="flex items-center gap-3 text-xs">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold @(isAdmin ? "bg-rose-50 text-rose-700 border border-rose-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200")">
+                    @(isAdmin ? "Admin" : "Employee")
+                </span>
+                <span class="text-slate-500">
+                    Member Since: <strong class="text-slate-800">@userDto.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</strong>
+                </span>
             </div>
         </div>
 
-        <!-- Personal Information Card (2-Column Grid) -->
-        <div class="card border-0 shadow-sm mb-3">
-            <div class="card-header bg-white border-bottom py-2">
-                <h6 class="mb-0 fw-bold">Personal Information</h6>
+        <!-- Personal Information Card -->
+        <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="px-4 py-2.5 border-b border-slate-100 bg-slate-50/70">
+                <h6 class="m-0 text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <i class="fa-solid fa-id-card text-indigo-600"></i> Personal Information
+                </h6>
             </div>
-            <div class="card-body p-3">
-                <div class="row g-2">
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold small mb-1">First Name</label>
+
+            <div class="p-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">First Name</label>
                         <input type="text"
-                               class="form-control form-control-sm"
+                               class="@InputCss"
                                autocomplete="off"
                                @bind="userDto.FirstName"
                                placeholder="Enter first name" />
                     </div>
 
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold small mb-1">Last Name</label>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Last Name</label>
                         <input type="text"
-                               class="form-control form-control-sm"
+                               class="@InputCss"
                                autocomplete="off"
                                @bind="userDto.LastName"
                                placeholder="Enter last name" />
                     </div>
 
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold small mb-1">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">
                             Email Address
-                            <span class="badge bg-light text-muted border ms-1">Locked</span>
+                            <span class="ml-1 px-1.5 py-0.2 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[10px]">Locked</span>
                         </label>
                         <input type="email"
-                               class="form-control form-control-sm bg-light"
+                               class="h-8 w-full px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-500"
                                value="@email"
                                disabled
                                readonly />
-                        <small class="text-muted" style="font-size: 0.75rem;">Email address cannot be changed from profile.</small>
+                        <span class="block mt-0.5 text-[10px] text-slate-400">Email address cannot be changed from profile.</span>
                     </div>
 
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold small mb-1">Phone Number (11 Digits)</label>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Phone Number (11 Digits)</label>
                         <input type="tel"
-                               class="form-control form-control-sm"
+                               class="@InputCss font-mono"
                                autocomplete="off"
                                inputmode="numeric"
                                maxlength="11"
@@ -173,16 +166,16 @@
 
                     @if (isAdmin)
                     {
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold small mb-1">Application Password (SMTP)</label>
-                            <div class="input-group input-group-sm">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-700 mb-1">Application Password (SMTP)</label>
+                            <div class="flex">
                                 <input type="@(showAppPassword ? "text" : "password")"
-                                       class="form-control"
+                                       class="h-8 flex-1 px-2.5 rounded-l-lg border border-r-0 border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
                                        autocomplete="new-password"
                                        @bind="userDto.AppPassword"
                                        placeholder="Email SMTP app password" />
                                 <button type="button"
-                                        class="btn btn-outline-secondary"
+                                        class="h-8 px-2.5 rounded-r-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-semibold cursor-pointer"
                                         @onclick="() => showAppPassword = !showAppPassword">
                                     @(showAppPassword ? "Hide" : "Show")
                                 </button>
@@ -190,9 +183,9 @@
                         </div>
                     }
 
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold small mb-1">Security Question</label>
-                        <select class="form-select form-select-sm" autocomplete="off" @bind="userDto.SecurityQuestion">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Security Question</label>
+                        <select class="@InputCss" autocomplete="off" @bind="userDto.SecurityQuestion">
                             <option value="">Select a security question...</option>
                             @foreach (var q in SecurityQuestions.All)
                             {
@@ -201,73 +194,77 @@
                         </select>
                     </div>
 
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold small mb-1">Security Answer</label>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Security Answer</label>
                         <input type="text"
-                               class="form-control form-control-sm"
+                               class="@InputCss"
                                autocomplete="off"
                                @bind="userDto.SecurityAnswer"
                                placeholder="Security answer" />
                     </div>
                 </div>
 
-                <div class="mt-3 text-end">
+                <div class="mt-4 pt-3 border-t border-slate-100 flex justify-end">
                     <button type="button"
-                            class="btn btn-sm btn-primary fw-semibold px-4"
+                            class="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
                             @onclick="SavePersonalInfo"
                             disabled="@savingProfile">
-                        @(savingProfile ? "Saving..." : "Save Profile")
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        <span>@(savingProfile ? "Saving..." : "Save Profile")</span>
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- Change Password Card (3-Column Grid) -->
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white border-bottom py-2">
-                <h6 class="mb-0 fw-bold">Change Password</h6>
+        <!-- Change Password Card -->
+        <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="px-4 py-2.5 border-b border-slate-100 bg-slate-50/70">
+                <h6 class="m-0 text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <i class="fa-solid fa-key text-indigo-600"></i> Change Password
+                </h6>
             </div>
-            <div class="card-body p-3">
-                <div class="row g-2">
-                    <div class="col-md-4">
-                        <label class="form-label fw-semibold small mb-1">Current Password</label>
-                        <div class="input-group input-group-sm">
+
+            <div class="p-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Current Password</label>
+                        <div class="flex">
                             <input type="@(showCurrentPwd ? "text" : "password")"
-                                   class="form-control"
+                                   class="h-8 flex-1 px-2.5 rounded-l-lg border border-r-0 border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
                                    autocomplete="off"
                                    @bind="passwordModel.CurrentPassword" />
                             <button type="button"
-                                    class="btn btn-outline-secondary"
+                                    class="h-8 px-2.5 rounded-r-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-semibold cursor-pointer"
                                     @onclick="() => showCurrentPwd = !showCurrentPwd">
                                 @(showCurrentPwd ? "Hide" : "Show")
                             </button>
                         </div>
                     </div>
 
-                    <div class="col-md-4">
-                        <label class="form-label fw-semibold small mb-1">New Password</label>
-                        <div class="input-group input-group-sm">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">New Password</label>
+                        <div class="flex">
                             <input type="@(showNewPwd ? "text" : "password")"
-                                   class="form-control"
+                                   class="h-8 flex-1 px-2.5 rounded-l-lg border border-r-0 border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
                                    autocomplete="new-password"
                                    @bind="passwordModel.NewPassword" />
                             <button type="button"
-                                    class="btn btn-outline-secondary"
+                                    class="h-8 px-2.5 rounded-r-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-semibold cursor-pointer"
                                     @onclick="() => showNewPwd = !showNewPwd">
                                 @(showNewPwd ? "Hide" : "Show")
                             </button>
                         </div>
                     </div>
 
-                    <div class="col-md-4">
-                        <label class="form-label fw-semibold small mb-1">Confirm Password</label>
-                        <div class="input-group input-group-sm">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Confirm Password</label>
+                        <div class="flex">
                             <input type="@(showConfirmPwd ? "text" : "password")"
-                                   class="form-control"
+                                   class="h-8 flex-1 px-2.5 rounded-l-lg border border-r-0 border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
                                    autocomplete="new-password"
                                    @bind="passwordModel.ConfirmPassword" />
                             <button type="button"
-                                    class="btn btn-outline-secondary"
+                                    class="h-8 px-2.5 rounded-r-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-semibold cursor-pointer"
                                     @onclick="() => showConfirmPwd = !showConfirmPwd">
                                 @(showConfirmPwd ? "Hide" : "Show")
                             </button>
@@ -275,13 +272,14 @@
                     </div>
                 </div>
 
-                <div class="d-flex justify-content-between align-items-center mt-3">
-                    <small class="text-muted">Minimum 5 characters required.</small>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-between items-center gap-2">
+                    <span class="text-[11px] text-slate-400">Minimum 5 characters required.</span>
                     <button type="button"
-                            class="btn btn-sm btn-outline-primary fw-semibold px-4"
+                            class="h-8 px-4 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
                             @onclick="ChangePassword"
                             disabled="@changingPassword">
-                        @(changingPassword ? "Updating..." : "Update Password")
+                        <i class="fa-solid fa-shield-halved"></i>
+                        <span>@(changingPassword ? "Updating..." : "Update Password")</span>
                     </button>
                 </div>
             </div>
@@ -292,38 +290,56 @@
 <!-- Remove Profile Photo Confirmation Modal -->
 @if (showRemoveImageModal)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header bg-danger text-white">
-                    <h5 class="modal-title fw-bold">Confirm Remove Photo</h5>
-                    <button type="button" class="btn-close btn-close-white" @onclick="CloseRemoveImageModal"></button>
-                </div>
-                <div class="modal-body">
-                    <p class="mb-1">Are you sure you want to remove your profile picture?</p>
-                    <p class="text-danger small mb-0">This action cannot be undone.</p>
-                </div>
-                <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-secondary" @onclick="CloseRemoveImageModal" disabled="@savingProfile">Cancel</button>
-                    <button type="button" class="btn btn-danger fw-bold" @onclick="ConfirmRemoveProfileImage" disabled="@savingProfile">
-                        @if (savingProfile)
-                        {
-                            <span class="spinner-border spinner-border-sm me-2"></span>
-                            <span>Removing...</span>
-                        }
-                        else
-                        {
-                            <span>Remove Photo</span>
-                        }
-                    </button>
-                </div>
+    <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+         @onclick="() => { if (!savingProfile) CloseRemoveImageModal(); }">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden"
+             @onclick:stopPropagation="true">
+            <div class="px-4 py-3 bg-rose-600 text-white flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wide flex items-center gap-1.5">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Confirm Remove Photo
+                </span>
+                <button type="button"
+                        class="border-0 bg-transparent text-white/80 hover:text-white cursor-pointer"
+                        @onclick="CloseRemoveImageModal">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>
+            <div class="p-4 text-xs space-y-1">
+                <p class="m-0 text-slate-800">Are you sure you want to remove your profile picture?</p>
+                <p class="m-0 text-rose-600 text-[11px]">This action cannot be undone.</p>
+            </div>
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+                <button type="button"
+                        class="h-8 px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                        @onclick="CloseRemoveImageModal"
+                        disabled="@savingProfile">
+                    Cancel
+                </button>
+                <button type="button"
+                        class="h-8 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 border-0 !text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        @onclick="ConfirmRemoveProfileImage"
+                        disabled="@savingProfile">
+                    @if (savingProfile)
+                    {
+                        <span class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                        <span>Removing...</span>
+                    }
+                    else
+                    {
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Remove Photo</span>
+                    }
+                </button>
             </div>
         </div>
     </div>
 }
 
 @code {
-    private const long MaxImageBytes = 5 * 1024 * 1024; // 5 MB
+    private const string InputCss =
+        "h-8 w-full px-2.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15";
+
+    private const long MaxImageBytes = 5 * 1024 * 1024;
     private static readonly string[] AllowedImageExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
 
     private bool isLoading = true;
@@ -455,10 +471,7 @@
         showRemoveImageModal = true;
     }
 
-    private void CloseRemoveImageModal()
-    {
-        showRemoveImageModal = false;
-    }
+    private void CloseRemoveImageModal() => showRemoveImageModal = false;
 
     private async Task ConfirmRemoveProfileImage()
     {
@@ -496,14 +509,13 @@
             }
 
             if (!string.IsNullOrWhiteSpace(oldPath))
-            {
                 FileService.DeleteFile(oldPath);
-            }
 
             currentProfilePictureUrl = string.Empty;
             userDto.IsProfileCompleted = false;
             CancelSelectedImage();
             CloseRemoveImageModal();
+            AlertService.NotifyProfileUpdated();
             AlertService.Show("Profile picture removed.", "alert-success");
         }
         catch (Exception ex)
@@ -522,9 +534,7 @@
         var raw = e.Value?.ToString() ?? string.Empty;
         var digitsOnly = Regex.Replace(raw, @"\D", "");
         if (digitsOnly.Length > 11)
-        {
             digitsOnly = digitsOnly[..11];
-        }
         phoneNumber = digitsOnly;
     }
 
@@ -604,9 +614,7 @@
             if (!result.Succeeded)
             {
                 if (!string.IsNullOrWhiteSpace(newlySavedImagePath))
-                {
                     FileService.DeleteFile(newlySavedImagePath);
-                }
 
                 AlertService.Show(string.Join(", ", result.Errors.Select(e => e.Description)), "alert-danger");
                 return;
@@ -703,9 +711,7 @@
     private string GetInitials()
     {
         if (!string.IsNullOrWhiteSpace(userDto.FirstName) && !string.IsNullOrWhiteSpace(userDto.LastName))
-        {
             return $"{char.ToUpperInvariant(userDto.FirstName.Trim()[0])}{char.ToUpperInvariant(userDto.LastName.Trim()[0])}";
-        }
 
         var source = !string.IsNullOrWhiteSpace(userDto.FirstName) ? userDto.FirstName : email;
         return string.IsNullOrWhiteSpace(source)

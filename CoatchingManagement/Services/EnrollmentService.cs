@@ -25,7 +25,7 @@ namespace CoatchingManagement.Services
             _logger = logger;
         }
 
-        private async Task<(string? UserId, string UserName)> GetCurrentActorAsync(AppDbContext db, CancellationToken cancellationToken)
+        private async Task<(string? UserId, string UserName, bool IsAdmin)> GetCurrentActorAsync(AppDbContext db, CancellationToken cancellationToken)
         {
             try
             {
@@ -33,8 +33,9 @@ namespace CoatchingManagement.Services
                 var principal = authState.User;
 
                 if (principal.Identity?.IsAuthenticated != true)
-                    return (null, "System");
+                    return (null, "System", false);
 
+                bool isAdmin = principal.IsInRole("Admin");
                 var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
                 var email = principal.FindFirstValue(ClaimTypes.Email) ?? principal.Identity.Name;
 
@@ -49,15 +50,15 @@ namespace CoatchingManagement.Services
                     if (user is not null)
                     {
                         var fullName = $"{user.FirstName} {user.LastName}".Trim();
-                        return (userId, !string.IsNullOrWhiteSpace(fullName) ? fullName : (user.Email ?? email ?? "User"));
+                        return (userId, !string.IsNullOrWhiteSpace(fullName) ? fullName : (user.Email ?? email ?? "User"), isAdmin);
                     }
                 }
 
-                return (userId, email ?? "User");
+                return (userId, email ?? "User", isAdmin);
             }
             catch
             {
-                return (null, "System");
+                return (null, "System", false);
             }
         }
 
@@ -131,7 +132,6 @@ namespace CoatchingManagement.Services
                     return err;
                 }
 
-                // Check if an active session already exists for this student & course
                 bool hasActiveSession = await db.EnrollmentSessions
                     .AsNoTracking()
                     .AnyAsync(es =>
@@ -145,7 +145,7 @@ namespace CoatchingManagement.Services
                 if (hasActiveSession)
                     return ServiceResult<EnrollmentSession>.Fail($"Student is already actively enrolled in '{course.CourseName}'.");
 
-                var (actorUserId, actorName) = await GetCurrentActorAsync(db, cancellationToken);
+                var (actorUserId, actorName, _) = await GetCurrentActorAsync(db, cancellationToken);
                 string formattedId = StudentIdHelper.FormatStudentId(keyYear, keyMon, keyNo);
 
                 var strategy = db.Database.CreateExecutionStrategy();
@@ -159,7 +159,6 @@ namespace CoatchingManagement.Services
                         var now = DateTime.Now;
                         var today = DateOnly.FromDateTime(now);
 
-                        // Reactivate student status if they were previously Inactive/Left
                         if (!string.Equals(student.Status, "Active", StringComparison.OrdinalIgnoreCase))
                         {
                             student.Status = "Active";
@@ -168,7 +167,6 @@ namespace CoatchingManagement.Services
                             student.UpdatedByName = actorName;
                         }
 
-                        // Reuse existing Enrollment row if student re-enrolls in a previously left course
                         var enrollment = await db.Enrollments
                             .FirstOrDefaultAsync(e =>
                                 e.KeyYear == keyYear &&
@@ -211,7 +209,6 @@ namespace CoatchingManagement.Services
 
                         string cleanMethod = string.IsNullOrWhiteSpace(paymentMethod) ? "Cash" : paymentMethod.Trim();
 
-                        // Single Admission Fee Ledger (silently covers first month's tuition)
                         if (netAdmissionFee > 0 || admissionFeePaid > 0)
                         {
                             var admissionLedger = new StudentFeeLedger
@@ -323,7 +320,7 @@ namespace CoatchingManagement.Services
                 if (!string.Equals(session.Status, "Active", StringComparison.OrdinalIgnoreCase))
                     return ServiceResult<EnrollmentSession>.Fail($"Session is already closed with status '{session.Status}'.");
 
-                var (actorUserId, actorName) = await GetCurrentActorAsync(db, cancellationToken);
+                var (actorUserId, actorName, _) = await GetCurrentActorAsync(db, cancellationToken);
                 var today = DateOnly.FromDateTime(DateTime.Now);
 
                 session.Status = closingStatus.Trim();
@@ -338,7 +335,6 @@ namespace CoatchingManagement.Services
                 if (!string.IsNullOrWhiteSpace(certNo) && session.Enrollment is not null)
                     session.Enrollment.CertNo = certNo.Trim();
 
-                // Check if student still has any other Active sessions; if none, mark Student Inactive
                 bool hasOtherActiveSessions = await db.EnrollmentSessions
                     .AsNoTracking()
                     .AnyAsync(s =>
@@ -372,6 +368,164 @@ namespace CoatchingManagement.Services
             {
                 _logger.LogError(ex, "Error closing session {SessionId}.", sessionId);
                 return ServiceResult<EnrollmentSession>.Fail($"Failed to close session: {ex.Message}");
+            }
+        }
+
+        public async Task<ServiceResult<EnrollmentSession>> ReopenSessionAsync(
+            int sessionId,
+            string? reason = null,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+                var (actorUserId, actorName, isAdmin) = await GetCurrentActorAsync(db, cancellationToken);
+                if (!isAdmin)
+                    return ServiceResult<EnrollmentSession>.Fail("Only Admin can re-open a closed session.");
+
+                var session = await db.EnrollmentSessions
+                    .FirstOrDefaultAsync(s => s.SessionId == sessionId, cancellationToken);
+
+                if (session is null)
+                    return ServiceResult<EnrollmentSession>.Fail("Enrollment session not found.");
+
+                if (string.Equals(session.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                    return ServiceResult<EnrollmentSession>.Fail("This session is already Active.");
+
+                // Make sure no other active session exists for the same student & course
+                bool hasOtherActiveForSameCourse = await db.EnrollmentSessions
+                    .AsNoTracking()
+                    .AnyAsync(s =>
+                        s.KeyYear == session.KeyYear &&
+                        s.KeyMon == session.KeyMon &&
+                        s.KeyNo == session.KeyNo &&
+                        s.CourseId == session.CourseId &&
+                        s.SessionId != session.SessionId &&
+                        s.Status == "Active",
+                        cancellationToken);
+
+                if (hasOtherActiveForSameCourse)
+                    return ServiceResult<EnrollmentSession>.Fail("Another active session already exists for this course.");
+
+                var oldStatus = session.Status ?? "Closed";
+                var today = DateOnly.FromDateTime(DateTime.Now);
+
+                session.Status = "Active";
+                session.EndDate = null;
+                session.ClosedByUserId = null;
+                session.ClosedByName = null;
+                session.LeavingReason = null;
+                session.UpdatedByUserId = actorUserId;
+
+                string auditEntry = $"[Re-opened by {actorName} on {today:dd MMM yyyy} from '{oldStatus}'" +
+                                    (string.IsNullOrWhiteSpace(reason) ? "]" : $": {reason.Trim()}]");
+                session.Notes = string.IsNullOrWhiteSpace(session.Notes)
+                    ? auditEntry
+                    : $"{session.Notes} | {auditEntry}";
+
+                // Reactivate student if currently Inactive
+                var student = await db.Students
+                    .FirstOrDefaultAsync(s => s.KeyYear == session.KeyYear && s.KeyMon == session.KeyMon && s.KeyNo == session.KeyNo, cancellationToken);
+
+                if (student is not null && !string.Equals(student.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                {
+                    student.Status = "Active";
+                    student.UpdatedDate = today;
+                    student.UpdatedByUserId = actorUserId;
+                    student.UpdatedByName = actorName;
+                }
+
+                await db.SaveChangesAsync(cancellationToken);
+
+                _logger.LogInformation("Session {SessionId} re-opened from '{OldStatus}' by Admin {Actor}.", sessionId, oldStatus, actorName);
+                return ServiceResult<EnrollmentSession>.Ok(session, "Session re-opened and set to Active successfully.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error re-opening session {SessionId}.", sessionId);
+                return ServiceResult<EnrollmentSession>.Fail($"Failed to re-open session: {ex.Message}");
+            }
+        }
+
+        public async Task<ServiceResult<EnrollmentSession>> UpdateSessionStatusAsync(
+            int sessionId,
+            string newStatus,
+            string? reason = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(newStatus))
+                return ServiceResult<EnrollmentSession>.Fail("New status is required.");
+
+            string cleanStatus = newStatus.Trim();
+
+            try
+            {
+                await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+                var (actorUserId, actorName, isAdmin) = await GetCurrentActorAsync(db, cancellationToken);
+                if (!isAdmin)
+                    return ServiceResult<EnrollmentSession>.Fail("Only Admin can change a closed session's status.");
+
+                var session = await db.EnrollmentSessions
+                    .FirstOrDefaultAsync(s => s.SessionId == sessionId, cancellationToken);
+
+                if (session is null)
+                    return ServiceResult<EnrollmentSession>.Fail("Enrollment session not found.");
+
+                if (string.Equals(cleanStatus, "Active", StringComparison.OrdinalIgnoreCase))
+                {
+                    return await ReopenSessionAsync(sessionId, reason, cancellationToken);
+                }
+
+                var oldStatus = session.Status ?? "Unknown";
+                var today = DateOnly.FromDateTime(DateTime.Now);
+
+                session.Status = cleanStatus;
+                session.EndDate ??= today;
+                session.LeavingReason = string.IsNullOrWhiteSpace(reason) ? session.LeavingReason : reason.Trim();
+                session.ClosedByUserId = actorUserId;
+                session.ClosedByName = actorName;
+                session.UpdatedByUserId = actorUserId;
+
+                string auditEntry = $"[Status changed by {actorName} on {today:dd MMM yyyy}: '{oldStatus}' -> '{cleanStatus}'" +
+                                    (string.IsNullOrWhiteSpace(reason) ? "]" : $" ({reason.Trim()})]");
+                session.Notes = string.IsNullOrWhiteSpace(session.Notes)
+                    ? auditEntry
+                    : $"{session.Notes} | {auditEntry}";
+
+                // Sync Student Active/Inactive status
+                bool hasAnyActiveSession = await db.EnrollmentSessions
+                    .AsNoTracking()
+                    .AnyAsync(s =>
+                        s.KeyYear == session.KeyYear &&
+                        s.KeyMon == session.KeyMon &&
+                        s.KeyNo == session.KeyNo &&
+                        s.SessionId != session.SessionId &&
+                        s.Status == "Active",
+                        cancellationToken);
+
+                var student = await db.Students
+                    .FirstOrDefaultAsync(s => s.KeyYear == session.KeyYear && s.KeyMon == session.KeyMon && s.KeyNo == session.KeyNo, cancellationToken);
+
+                if (student is not null)
+                {
+                    student.Status = hasAnyActiveSession ? "Active" : "Inactive";
+                    student.UpdatedDate = today;
+                    student.UpdatedByUserId = actorUserId;
+                    student.UpdatedByName = actorName;
+                }
+
+                await db.SaveChangesAsync(cancellationToken);
+
+                _logger.LogInformation("Session {SessionId} status changed '{OldStatus}' -> '{NewStatus}' by Admin {Actor}.",
+                    sessionId, oldStatus, cleanStatus, actorName);
+                return ServiceResult<EnrollmentSession>.Ok(session, $"Session status updated to '{cleanStatus}' successfully.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error updating status for session {SessionId}.", sessionId);
+                return ServiceResult<EnrollmentSession>.Fail($"Failed to update session status: {ex.Message}");
             }
         }
 
@@ -409,6 +563,7 @@ namespace CoatchingManagement.Services
                 return ServiceResult<Enrollment>.Fail($"Failed to update enrollment: {ex.Message}");
             }
         }
+
         public async Task<ServiceResult<Enrollment>> UpdateEnrollmentMetaCourseAsync(
             int keyYear,
             int keyMon,
@@ -419,9 +574,7 @@ namespace CoatchingManagement.Services
             CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(courseId) || string.IsNullOrWhiteSpace(updatedCourseId))
-                return ServiceResult<Enrollment>.Fail("Old Course ID is required.");
-            if (string.IsNullOrWhiteSpace(updatedCourseId))
-                return ServiceResult<Enrollment>.Fail("New course ID is required.");
+                return ServiceResult<Enrollment>.Fail("Old and new Course IDs are required.");
 
             string oldCourseId = courseId.Trim();
             string newCourseId = updatedCourseId.Trim();
@@ -433,7 +586,6 @@ namespace CoatchingManagement.Services
             {
                 await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
-                // 1. Verify target course exists and is Active
                 var targetCourse = await db.Courses
                     .AsNoTracking()
                     .FirstOrDefaultAsync(c => c.CourseId == newCourseId, cancellationToken);
@@ -444,7 +596,6 @@ namespace CoatchingManagement.Services
                 if (!string.Equals(targetCourse.Status, "Active", StringComparison.OrdinalIgnoreCase))
                     return ServiceResult<Enrollment>.Fail($"Target course '{targetCourse.CourseName}' is not active.");
 
-                // 2. Check if student is already enrolled in the target course
                 bool alreadyEnrolled = await db.Enrollments
                     .AsNoTracking()
                     .AnyAsync(e =>
@@ -457,7 +608,6 @@ namespace CoatchingManagement.Services
                 if (alreadyEnrolled)
                     return ServiceResult<Enrollment>.Fail($"Student is already enrolled in '{targetCourse.CourseName}' ({targetCourse.CourseId}).");
 
-                // 3. Load existing enrollment with its sessions and ledgers
                 var existingEnrollment = await db.Enrollments
                     .Include(en => en.EnrollmentSessions)
                         .ThenInclude(es => es.StudentFeeLedger)
@@ -471,7 +621,7 @@ namespace CoatchingManagement.Services
                 if (existingEnrollment is null)
                     return ServiceResult<Enrollment>.Fail("Current enrollment record not found.");
 
-                var (actorUserId, actorName) = await GetCurrentActorAsync(db, cancellationToken);
+                var (actorUserId, actorName, _) = await GetCurrentActorAsync(db, cancellationToken);
 
                 var strategy = db.Database.CreateExecutionStrategy();
                 Enrollment? newEnrollment = null;
@@ -481,7 +631,6 @@ namespace CoatchingManagement.Services
                     await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
                     try
                     {
-                        // A. Create replacement Enrollment with the new CourseId (PK cannot be mutated in EF Core)
                         newEnrollment = new Enrollment
                         {
                             KeyYear = existingEnrollment.KeyYear,
@@ -499,7 +648,6 @@ namespace CoatchingManagement.Services
                         db.Enrollments.Add(newEnrollment);
                         await db.SaveChangesAsync(cancellationToken);
 
-                        // B. Re-link all existing EnrollmentSessions to the new Enrollment
                         foreach (var session in existingEnrollment.EnrollmentSessions)
                         {
                             session.CourseId = targetCourse.CourseId;
@@ -516,7 +664,6 @@ namespace CoatchingManagement.Services
 
                         await db.SaveChangesAsync(cancellationToken);
 
-                        // C. Remove the old Enrollment row (sessions are now safely pointing to newEnrollment)
                         db.Enrollments.Remove(existingEnrollment);
                         await db.SaveChangesAsync(cancellationToken);
 

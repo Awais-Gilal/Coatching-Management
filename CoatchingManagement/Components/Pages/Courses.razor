@@ -10,185 +10,169 @@
 <PageTitle>Courses Directory</PageTitle>
 
 <SectionContent SectionName="TopBarLeft">
-    <h5 class="mb-0 fw-bold">Courses Directory</h5>
+    <h5 class="m-0 text-sm sm:text-base font-bold text-slate-900">Courses Directory</h5>
 </SectionContent>
 
-<div class="container-fluid px-0 py-2">
+<div class="w-full py-2">
     @if (isLoading)
     {
-        <div class="d-flex justify-content-center my-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Loading courses...</span>
-            </div>
+        <div class="flex flex-col items-center justify-center py-12 text-slate-400">
+            <div class="w-7 h-7 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mb-2"></div>
+            <span class="text-xs font-medium">Loading courses...</span>
         </div>
     }
     else
     {
         <!-- 3 KPI Boxes: Total, Active, Inactive -->
-        <div class="row g-2 g-md-3 mb-4">
-            <div class="col-12 col-sm-4">
-                <div class="card border-0 shadow-sm bg-white h-100">
-                    <div class="card-body py-3">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                                <p class="text-muted small mb-1 fw-semibold">Total Courses</p>
-                                <h3 class="mb-0 fw-bold text-dark">@TotalCoursesCount</h3>
-                            </div>
-                            <div class="rounded-3 bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center"
-                                 style="width: 46px; height: 46px; font-size: 1.4rem;">
-                                📚
-                            </div>
-                        </div>
-                    </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+            <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs p-3.5 flex items-center justify-between">
+                <div>
+                    <p class="m-0 text-xs font-semibold text-slate-500">Total Courses</p>
+                    <h3 class="m-0 mt-1 text-2xl font-extrabold text-slate-900">@TotalCoursesCount</h3>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-book-open"></i>
                 </div>
             </div>
 
-            <div class="col-6 col-sm-4">
-                <div class="card border-0 shadow-sm bg-white h-100">
-                    <div class="card-body py-3">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                                <p class="text-muted small mb-1 fw-semibold">Active</p>
-                                <h3 class="mb-0 fw-bold text-success">@ActiveCoursesCount</h3>
-                            </div>
-                            <div class="rounded-3 bg-success bg-opacity-10 text-success d-flex align-items-center justify-content-center"
-                                 style="width: 46px; height: 46px; font-size: 1.4rem;">
-                                ✅
-                            </div>
-                        </div>
-                    </div>
+            <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs p-3.5 flex items-center justify-between">
+                <div>
+                    <p class="m-0 text-xs font-semibold text-slate-500">Active</p>
+                    <h3 class="m-0 mt-1 text-2xl font-extrabold text-emerald-600">@ActiveCoursesCount</h3>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-circle-check"></i>
                 </div>
             </div>
 
-            <div class="col-6 col-sm-4">
-                <div class="card border-0 shadow-sm bg-white h-100">
-                    <div class="card-body py-3">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                                <p class="text-muted small mb-1 fw-semibold">Inactive</p>
-                                <h3 class="mb-0 fw-bold text-danger">@InactiveCoursesCount</h3>
-                            </div>
-                            <div class="rounded-3 bg-danger bg-opacity-10 text-danger d-flex align-items-center justify-content-center"
-                                 style="width: 46px; height: 46px; font-size: 1.4rem;">
-                                ⛔
-                            </div>
-                        </div>
-                    </div>
+            <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs p-3.5 flex items-center justify-between">
+                <div>
+                    <p class="m-0 text-xs font-semibold text-slate-500">Inactive</p>
+                    <h3 class="m-0 mt-1 text-2xl font-extrabold text-rose-600">@InactiveCoursesCount</h3>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-ban"></i>
                 </div>
             </div>
         </div>
 
-        <!-- Single-Line Bar: Filters (Left) + Search (Right of Filter) + New Course (Far Right) -->
-        <div class="d-flex flex-wrap flex-md-nowrap align-items-center gap-2 mb-3">
-            <div class="btn-group flex-shrink-0" role="group">
+        <!-- Single-Line Bar: Filters + Search + New Course -->
+        <div class="flex flex-wrap md:flex-nowrap items-center gap-2 mb-3">
+            <div class="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shrink-0">
                 <button type="button"
-                        class="btn @(statusFilter == "All" ? "btn-primary" : "btn-outline-primary") fw-semibold text-nowrap"
+                        class="h-7 px-3 rounded-md border-0 text-xs font-semibold transition cursor-pointer @(statusFilter == "All" ? "bg-indigo-600 !text-white shadow-2xs" : "bg-transparent text-slate-600 hover:text-slate-900")"
                         @onclick='() => statusFilter = "All"'>
                     All (@TotalCoursesCount)
                 </button>
                 <button type="button"
-                        class="btn @(statusFilter == "Active" ? "btn-primary" : "btn-outline-primary") fw-semibold text-nowrap"
+                        class="h-7 px-3 rounded-md border-0 text-xs font-semibold transition cursor-pointer @(statusFilter == "Active" ? "bg-indigo-600 !text-white shadow-2xs" : "bg-transparent text-slate-600 hover:text-slate-900")"
                         @onclick='() => statusFilter = "Active"'>
                     Active (@ActiveCoursesCount)
                 </button>
                 <button type="button"
-                        class="btn @(statusFilter == "Inactive" ? "btn-primary" : "btn-outline-primary") fw-semibold text-nowrap"
+                        class="h-7 px-3 rounded-md border-0 text-xs font-semibold transition cursor-pointer @(statusFilter == "Inactive" ? "bg-indigo-600 !text-white shadow-2xs" : "bg-transparent text-slate-600 hover:text-slate-900")"
                         @onclick='() => statusFilter = "Inactive"'>
                     Inactive (@InactiveCoursesCount)
                 </button>
             </div>
 
-            <input type="text"
-                   class="form-control flex-grow-1"
-                   style="min-width: 160px;"
-                   autocomplete="off"
-                   placeholder="Search by ID or course name..."
-                   @bind="searchQuery"
-                   @bind:event="oninput" />
+            <div class="relative flex-1 min-w-[180px]">
+                <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text"
+                       class="h-8 w-full pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
+                       autocomplete="off"
+                       placeholder="Search by ID or course name..."
+                       @bind="searchQuery"
+                       @bind:event="oninput" />
+            </div>
 
             <button type="button"
-                    class="btn btn-primary fw-bold flex-shrink-0 text-nowrap"
+                    class="h-8 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-semibold shadow-xs inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition"
                     @onclick="OpenAddCourseModal">
-                + New Course
+                <i class="fa-solid fa-plus text-[11px]"></i> New Course
             </button>
         </div>
 
         <!-- Courses Grid -->
         @if (!FilteredCourses.Any())
         {
-            <div class="card border-0 shadow-sm bg-white text-center p-4 p-md-5">
-                <div class="mx-auto mb-2" style="font-size: 2.2rem;">📭</div>
-                <h6 class="fw-bold mb-1">No Courses Found</h6>
-                <p class="text-muted mb-3 small">
+            <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs text-center p-8">
+                <div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-400 mx-auto mb-2.5 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-folder-open"></i>
+                </div>
+                <h6 class="m-0 text-sm font-bold text-slate-900 mb-1">No Courses Found</h6>
+                <p class="m-0 text-xs text-slate-500 mb-3">
                     @(courses == null || !courses.Any()
                         ? "Start by adding your first course to the system."
                         : "No courses match your current filter or search query.")
                 </p>
                 @if (courses == null || !courses.Any())
                 {
-                    <div>
-                        <button type="button" class="btn btn-sm btn-primary fw-semibold px-3" @onclick="OpenAddCourseModal">
-                            + New Course
-                        </button>
-                    </div>
+                    <button type="button"
+                            class="h-8 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                            @onclick="OpenAddCourseModal">
+                        <i class="fa-solid fa-plus"></i> New Course
+                    </button>
                 }
             </div>
         }
         else
         {
-            <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                 @foreach (var c in FilteredCourses)
                 {
                     var isActive = string.Equals(c.Status, "Active", StringComparison.OrdinalIgnoreCase);
 
-                    <div class="col">
-                        <div class="card h-100 shadow-sm border-0 bg-white border-start border-4 @(isActive ? "border-success" : "border-danger")">
-                            <div class="card-body d-flex flex-column p-3">
-                                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                                    <span class="badge bg-dark font-monospace px-2 py-1">@c.CourseId</span>
-                                    <span class="badge @(isActive ? "bg-success" : "bg-danger")">
-                                        @c.Status
-                                    </span>
+                    <div class="bg-white rounded-xl border border-slate-200/80 border-l-4 @(isActive ? "border-l-emerald-500" : "border-l-rose-500") shadow-xs flex flex-col justify-between p-3.5">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-900 !text-white">
+                                    @c.CourseId
+                                </span>
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold @(isActive ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-rose-50 text-rose-700 border border-rose-200")">
+                                    @c.Status
+                                </span>
+                            </div>
+
+                            <h6 class="m-0 mb-3 text-sm font-bold text-slate-900 break-words">@c.CourseName</h6>
+                        </div>
+
+                        <div>
+                            <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200/70 space-y-1.5 text-xs">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-slate-500">Monthly Fee</span>
+                                    <span class="font-mono font-bold text-slate-900">PKR @c.MonthlyFee.ToString("N0")</span>
                                 </div>
-
-                                <h6 class="card-title fw-bold text-dark fs-5 mb-3 text-break">@c.CourseName</h6>
-
-                                <div class="mt-auto bg-light rounded-2 p-2 border">
-                                    <div class="d-flex justify-content-between align-items-center small mb-1">
-                                        <span class="text-muted">Monthly Fee</span>
-                                        <span class="fw-bold text-dark">PKR @c.MonthlyFee.ToString("N0")</span>
-                                    </div>
-                                    <div class="d-flex justify-content-between align-items-center small mb-1">
-                                        <span class="text-muted">Admission Fee</span>
-                                        @if (c.AdmissionFee == 0)
-                                        {
-                                            <span class="badge bg-info bg-opacity-10 text-info border border-info-subtle">No Admission Fee (PKR 0)</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="fw-bold text-dark">PKR @c.AdmissionFee.ToString("N0")</span>
-                                        }
-                                    </div>
-                                    <div class="d-flex justify-content-between align-items-center small pt-1 border-top">
-                                        <span class="text-muted">Added On</span>
-                                        <span class="text-secondary">@c.AddedAt.ToString("dd MMM yyyy")</span>
-                                    </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-slate-500">Admission Fee</span>
+                                    @if (c.AdmissionFee == 0)
+                                    {
+                                        <span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-semibold">
+                                            No Admission Fee (PKR 0)
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="font-mono font-bold text-slate-900">PKR @c.AdmissionFee.ToString("N0")</span>
+                                    }
+                                </div>
+                                <div class="flex justify-between items-center pt-1.5 border-t border-slate-200/70 text-[11px]">
+                                    <span class="text-slate-400">Added On</span>
+                                    <span class="text-slate-600 font-medium">@c.AddedAt.ToString("dd MMM yyyy")</span>
                                 </div>
                             </div>
 
-                            <div class="card-footer bg-white border-top-0 pt-0 pb-3 px-3">
-                                <div class="d-flex gap-2">
-                                    <button type="button"
-                                            class="btn btn-sm btn-outline-primary w-50 fw-semibold"
-                                            @onclick="() => OpenEditCourseModal(c)">
-                                        Edit
-                                    </button>
-                                    <button type="button"
-                                            class="btn btn-sm btn-outline-danger w-50 fw-semibold"
-                                            @onclick="() => OpenDeleteModal(c)">
-                                        Delete
-                                    </button>
-                                </div>
+                            <div class="grid grid-cols-2 gap-2 mt-3">
+                                <button type="button"
+                                        class="h-7 rounded-lg border border-indigo-200 bg-indigo-50/60 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
+                                        @onclick="() => OpenEditCourseModal(c)">
+                                    <i class="fa-solid fa-pen text-[10px]"></i> Edit
+                                </button>
+                                <button type="button"
+                                        class="h-7 rounded-lg border border-rose-200 bg-rose-50/60 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
+                                        @onclick="() => OpenDeleteModal(c)">
+                                    <i class="fa-solid fa-trash-can text-[10px]"></i> Delete
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -201,170 +185,192 @@
 <!-- Add / Edit Course Modal -->
 @if (showCourseModal)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="z-index: 1055; background-color: rgba(0,0,0,0.5);" role="dialog">
-        <div class="modal-dialog modal-dialog-centered modal-lg mx-2 mx-sm-auto">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header border-bottom">
-                    <h5 class="modal-title fw-bold">@(isEditingCourse ? "Edit Course" : "Add New Course")</h5>
-                    <button type="button" class="btn-close" @onclick="CloseCourseModal" disabled="@isSubmitting"></button>
-                </div>
-                <div class="modal-body">
-                    <p class="text-muted small mb-3">All fields marked with <span class="text-danger fw-bold">*</span> are required.</p>
+    <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+         role="dialog"
+         @onclick="() => { if (!isSubmitting) CloseCourseModal(); }">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden"
+             @onclick:stopPropagation="true">
 
-                    @if (!string.IsNullOrEmpty(modalResult.Message) && !modalResult.Success)
-                    {
-                        <div class="alert alert-danger py-2 small mb-3">
-                            <strong>Operation Failed:</strong> @modalResult.Message
-                        </div>
-                    }
+            <div class="px-4 py-3 bg-[#181a38] text-white flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wide flex items-center gap-2">
+                    <i class="fa-solid @(isEditingCourse ? "fa-pen-to-square" : "fa-book-medical") text-indigo-300"></i>
+                    <span>@(isEditingCourse ? "Edit Course" : "Add New Course")</span>
+                </span>
+                <button type="button"
+                        class="border-0 bg-transparent text-white/80 hover:text-white cursor-pointer"
+                        @onclick="CloseCourseModal"
+                        disabled="@isSubmitting">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>
 
-                    @if (HasError("System"))
-                    {
-                        <div class="alert alert-warning py-2 small mb-3">
-                            <strong>System Error:</strong> @GetError("System")
-                        </div>
-                    }
+            <div class="p-4 space-y-3 text-xs">
+                <p class="m-0 text-slate-500 text-[11px]">
+                    All fields marked with <span class="text-rose-600 font-bold">*</span> are required.
+                </p>
 
-                    @if (showZeroAdmissionWarning)
-                    {
-                        <div class="alert alert-warning border-warning shadow-sm mb-3" role="alert">
-                            <div class="d-flex align-items-start gap-2">
-                                <span style="font-size: 1.25rem;">⚠️</span>
-                                <div class="flex-grow-1">
-                                    <h6 class="fw-bold mb-1 text-dark">No Admission Fee Confirmation</h6>
-                                    <p class="small mb-2 text-dark">
-                                        You left the <strong>Admission Fee</strong> empty or <strong>PKR 0</strong>. Is this course without an admission fee?
-                                    </p>
-                                    <div class="d-flex flex-wrap gap-2">
-                                        <button type="button"
-                                                class="btn btn-sm btn-warning fw-bold text-dark"
-                                                @onclick="ConfirmZeroAdmissionAndSave"
-                                                disabled="@isSubmitting">
-                                            ✓ Yes, Save without Admission Fee
-                                        </button>
-                                        <button type="button"
-                                                class="btn btn-sm btn-outline-secondary fw-semibold"
-                                                @onclick="CancelZeroAdmissionWarning"
-                                                disabled="@isSubmitting">
-                                            No, I will enter fee
-                                        </button>
-                                    </div>
-                                </div>
+                @if (!string.IsNullOrEmpty(modalResult.Message) && !modalResult.Success)
+                {
+                    <div class="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px]">
+                        <strong>Operation Failed:</strong> @modalResult.Message
+                    </div>
+                }
+
+                @if (HasError("System"))
+                {
+                    <div class="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
+                        <strong>System Error:</strong> @GetError("System")
+                    </div>
+                }
+
+                @if (showZeroAdmissionWarning)
+                {
+                    <div class="p-3 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 space-y-2">
+                        <div class="flex items-start gap-2">
+                            <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5 text-sm"></i>
+                            <div>
+                                <h6 class="m-0 text-xs font-bold text-slate-900">No Admission Fee Confirmation</h6>
+                                <p class="m-0 mt-0.5 text-[11px] text-slate-700">
+                                    You left the <strong>Admission Fee</strong> empty or <strong>PKR 0</strong>. Is this course without an admission fee?
+                                </p>
                             </div>
                         </div>
-                    }
-
-                    <div class="row g-3">
-                        <!-- Course ID -->
-                        <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold small mb-1">
-                                Course ID <span class="text-danger">*</span>
-                            </label>
-                            <input type="text"
-                                   class="@GetInputCss("CourseId") @(isEditingCourse ? "bg-light" : "")"
-                                   autocomplete="off"
-                                   required
-                                   @bind="formModel.CourseId"
-                                   disabled="@isEditingCourse"
-                                   readonly="@isEditingCourse"
-                                   placeholder="e.g. CS-101" />
-                            @if (isEditingCourse)
-                            {
-                                <small class="text-muted">Course ID cannot be changed.</small>
-                            }
-                            @if (HasError("CourseId"))
-                            {
-                                <div class="invalid-feedback d-block">@GetError("CourseId")</div>
-                            }
-                        </div>
-
-                        <!-- Course Name -->
-                        <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold small mb-1">
-                                Course Name <span class="text-danger">*</span>
-                            </label>
-                            <input type="text"
-                                   class="@GetInputCss("CourseName")"
-                                   autocomplete="off"
-                                   maxlength="100"
-                                   required
-                                   @bind="formModel.CourseName"
-                                   placeholder="e.g. English Language" />
-                            @if (HasError("CourseName"))
-                            {
-                                <div class="invalid-feedback d-block">@GetError("CourseName")</div>
-                            }
-                        </div>
-
-                        <!-- Monthly Fee -->
-                        <div class="col-12 col-sm-4">
-                            <label class="form-label fw-semibold small mb-1">
-                                Monthly Fee (PKR) <span class="text-danger">*</span>
-                            </label>
-                            <input type="number"
-                                   class="@GetInputCss("MonthlyFee")"
-                                   autocomplete="off"
-                                   min="1"
-                                   step="1"
-                                   required
-                                   @bind="formModel.MonthlyFee"
-                                   placeholder="e.g. 3000" />
-                            @if (HasError("MonthlyFee"))
-                            {
-                                <div class="invalid-feedback d-block">@GetError("MonthlyFee")</div>
-                            }
-                        </div>
-
-                        <!-- Admission Fee -->
-                        <div class="col-12 col-sm-4">
-                            <label class="form-label fw-semibold small mb-1">
-                                Admission Fee (PKR) <span class="text-muted fw-normal">(0 = None)</span>
-                            </label>
-                            <input type="number"
-                                   class="@GetInputCss("AdmissionFee")"
-                                   autocomplete="off"
-                                   min="0"
-                                   step="1"
-                                   value="@formModel.AdmissionFee"
-                                   @oninput="OnAdmissionFeeInput"
-                                   placeholder="0 for no admission fee" />
-                            @if (HasError("AdmissionFee"))
-                            {
-                                <div class="invalid-feedback d-block">@GetError("AdmissionFee")</div>
-                            }
-                        </div>
-
-                        <!-- Status -->
-                        <div class="col-12 col-sm-4">
-                            <label class="form-label fw-semibold small mb-1">
-                                Status <span class="text-danger">*</span>
-                            </label>
-                            <select class="@GetSelectCss("Status")" autocomplete="off" required @bind="formModel.Status">
-                                <option value="">Select status...</option>
-                                <option value="Active">Active</option>
-                                <option value="Inactive">Inactive</option>
-                            </select>
-                            @if (HasError("Status"))
-                            {
-                                <div class="invalid-feedback d-block">@GetError("Status")</div>
-                            }
+                        <div class="flex flex-wrap gap-2 pl-5">
+                            <button type="button"
+                                    class="h-7 px-3 rounded-md bg-amber-500 hover:bg-amber-600 border-0 text-slate-950 text-[11px] font-bold cursor-pointer"
+                                    @onclick="ConfirmZeroAdmissionAndSave"
+                                    disabled="@isSubmitting">
+                                <i class="fa-solid fa-check mr-1"></i> Yes, Save without Admission Fee
+                            </button>
+                            <button type="button"
+                                    class="h-7 px-3 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold cursor-pointer"
+                                    @onclick="CancelZeroAdmissionWarning"
+                                    disabled="@isSubmitting">
+                                No, I will enter fee
+                            </button>
                         </div>
                     </div>
-                </div>
-                <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-secondary" @onclick="CloseCourseModal" disabled="@isSubmitting">Cancel</button>
-                    <button type="button" class="btn btn-primary fw-bold px-4" @onclick="() => SaveCourse(false)" disabled="@isSubmitting">
-                        @if (isSubmitting)
+                }
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <!-- Course ID -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">
+                            Course ID <span class="text-rose-600">*</span>
+                        </label>
+                        <input type="text"
+                               class="@GetInputCss("CourseId") font-mono @(isEditingCourse ? "bg-slate-100 text-slate-500" : "")"
+                               autocomplete="off"
+                               @bind="formModel.CourseId"
+                               disabled="@isEditingCourse"
+                               readonly="@isEditingCourse"
+                               placeholder="e.g. CS-101" />
+                        @if (isEditingCourse)
                         {
-                            <span class="spinner-border spinner-border-sm me-1" role="status"></span>
-                            <span>@(isEditingCourse ? "Updating..." : "Saving...")</span>
+                            <span class="block mt-0.5 text-[10px] text-slate-400">Course ID cannot be changed.</span>
                         }
-                        else
+                        @if (HasError("CourseId"))
                         {
-                            <span>@(isEditingCourse ? "Update Course" : "Save Course")</span>
+                            <div class="text-rose-600 text-[11px] mt-0.5">@GetError("CourseId")</div>
                         }
-                    </button>
+                    </div>
+
+                    <!-- Course Name -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">
+                            Course Name <span class="text-rose-600">*</span>
+                        </label>
+                        <input type="text"
+                               class="@GetInputCss("CourseName")"
+                               autocomplete="off"
+                               maxlength="100"
+                               @bind="formModel.CourseName"
+                               placeholder="e.g. English Language" />
+                        @if (HasError("CourseName"))
+                        {
+                            <div class="text-rose-600 text-[11px] mt-0.5">@GetError("CourseName")</div>
+                        }
+                    </div>
                 </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <!-- Monthly Fee -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">
+                            Monthly Fee (PKR) <span class="text-rose-600">*</span>
+                        </label>
+                        <input type="number"
+                               class="@GetInputCss("MonthlyFee") font-mono"
+                               autocomplete="off"
+                               min="1"
+                               step="1"
+                               @bind="formModel.MonthlyFee"
+                               placeholder="e.g. 3000" />
+                        @if (HasError("MonthlyFee"))
+                        {
+                            <div class="text-rose-600 text-[11px] mt-0.5">@GetError("MonthlyFee")</div>
+                        }
+                    </div>
+
+                    <!-- Admission Fee -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">
+                            Admission Fee <span class="text-slate-400 font-normal">(0 = None)</span>
+                        </label>
+                        <input type="number"
+                               class="@GetInputCss("AdmissionFee") font-mono"
+                               autocomplete="off"
+                               min="0"
+                               step="1"
+                               value="@formModel.AdmissionFee"
+                               @oninput="OnAdmissionFeeInput"
+                               placeholder="0" />
+                        @if (HasError("AdmissionFee"))
+                        {
+                            <div class="text-rose-600 text-[11px] mt-0.5">@GetError("AdmissionFee")</div>
+                        }
+                    </div>
+
+                    <!-- Status -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">
+                            Status <span class="text-rose-600">*</span>
+                        </label>
+                        <select class="@GetSelectCss("Status")" autocomplete="off" @bind="formModel.Status">
+                            <option value="">Select status...</option>
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                        </select>
+                        @if (HasError("Status"))
+                        {
+                            <div class="text-rose-600 text-[11px] mt-0.5">@GetError("Status")</div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+                <button type="button"
+                        class="h-8 px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                        @onclick="CloseCourseModal"
+                        disabled="@isSubmitting">
+                    Cancel
+                </button>
+                <button type="button"
+                        class="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        @onclick="() => SaveCourse(false)"
+                        disabled="@isSubmitting">
+                    @if (isSubmitting)
+                    {
+                        <span class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                        <span>@(isEditingCourse ? "Updating..." : "Saving...")</span>
+                    }
+                    else
+                    {
+                        <i class="fa-solid fa-circle-check"></i>
+                        <span>@(isEditingCourse ? "Update Course" : "Save Course")</span>
+                    }
+                </button>
             </div>
         </div>
     </div>
@@ -373,31 +379,51 @@
 <!-- Delete Confirmation Modal -->
 @if (showDeleteModal && courseToDelete != null)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="z-index: 1055; background-color: rgba(0,0,0,0.5);" role="dialog">
-        <div class="modal-dialog modal-dialog-centered mx-2 mx-sm-auto">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header bg-danger text-white">
-                    <h5 class="modal-title fw-bold">Confirm Delete</h5>
-                    <button type="button" class="btn-close btn-close-white" @onclick="CloseDeleteModal" disabled="@isDeleting"></button>
-                </div>
-                <div class="modal-body">
-                    <p class="mb-1">Are you sure you want to delete course <strong>@courseToDelete.CourseName</strong> (<code>@courseToDelete.CourseId</code>)?</p>
-                    <small class="text-danger">This action cannot be undone.</small>
-                </div>
-                <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-secondary" @onclick="CloseDeleteModal" disabled="@isDeleting">Cancel</button>
-                    <button type="button" class="btn btn-danger fw-bold" @onclick="DeleteCourse" disabled="@isDeleting">
-                        @if (isDeleting)
-                        {
-                            <span class="spinner-border spinner-border-sm me-1"></span>
-                            <span>Deleting...</span>
-                        }
-                        else
-                        {
-                            <span>Delete Course</span>
-                        }
-                    </button>
-                </div>
+    <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+         role="dialog"
+         @onclick="() => { if (!isDeleting) CloseDeleteModal(); }">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden"
+             @onclick:stopPropagation="true">
+            <div class="px-4 py-3 bg-rose-600 text-white flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wide flex items-center gap-1.5">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Confirm Delete
+                </span>
+                <button type="button"
+                        class="border-0 bg-transparent text-white/80 hover:text-white cursor-pointer"
+                        @onclick="CloseDeleteModal"
+                        disabled="@isDeleting">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>
+            <div class="p-4 text-xs space-y-1.5">
+                <p class="m-0 text-slate-800">
+                    Are you sure you want to delete course <strong>@courseToDelete.CourseName</strong>
+                    (<code class="font-mono text-rose-700">@courseToDelete.CourseId</code>)?
+                </p>
+                <p class="m-0 text-rose-600 text-[11px] font-medium">This action cannot be undone.</p>
+            </div>
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+                <button type="button"
+                        class="h-8 px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                        @onclick="CloseDeleteModal"
+                        disabled="@isDeleting">
+                    Cancel
+                </button>
+                <button type="button"
+                        class="h-8 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 border-0 !text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        @onclick="DeleteCourse"
+                        disabled="@isDeleting">
+                    @if (isDeleting)
+                    {
+                        <span class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                        <span>Deleting...</span>
+                    }
+                    else
+                    {
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Delete Course</span>
+                    }
+                </button>
             </div>
         </div>
     </div>
@@ -410,7 +436,6 @@
     private string statusFilter = "All";
     private string searchQuery = string.Empty;
 
-    // Add / Edit Modal State
     private bool showCourseModal = false;
     private bool isEditingCourse = false;
     private CourseFormModel formModel = new();
@@ -418,7 +443,6 @@
     private bool isSubmitting = false;
     private bool showZeroAdmissionWarning = false;
 
-    // Delete Modal State
     private Course? courseToDelete;
     private bool showDeleteModal = false;
     private bool isDeleting = false;
@@ -511,29 +535,19 @@
         var errors = new Dictionary<string, List<string>>();
 
         if (string.IsNullOrWhiteSpace(formModel.CourseId))
-        {
             errors["CourseId"] = new List<string> { "Course ID is required." };
-        }
 
         if (string.IsNullOrWhiteSpace(formModel.CourseName))
-        {
             errors["CourseName"] = new List<string> { "Course Name is required." };
-        }
 
         if (!formModel.MonthlyFee.HasValue || formModel.MonthlyFee.Value <= 0)
-        {
             errors["MonthlyFee"] = new List<string> { "Monthly Fee is required and must be greater than 0." };
-        }
 
         if (formModel.AdmissionFee.HasValue && formModel.AdmissionFee.Value < 0)
-        {
             errors["AdmissionFee"] = new List<string> { "Admission Fee cannot be negative." };
-        }
 
         if (string.IsNullOrWhiteSpace(formModel.Status))
-        {
             errors["Status"] = new List<string> { "Status is required." };
-        }
 
         if (errors.Count > 0)
         {
@@ -566,9 +580,7 @@
         modalResult = new();
 
         if (!ValidateRequiredFields())
-        {
             return;
-        }
 
         int resolvedAdmissionFee = formModel.AdmissionFee ?? 0;
 
@@ -652,10 +664,11 @@
     }
 
     private string GetInputCss(string fieldKey) =>
-        HasError(fieldKey) ? "form-control is-invalid" : "form-control";
+        HasError(fieldKey)
+            ? "h-8 w-full px-2.5 rounded-lg border border-rose-500 bg-rose-50/30 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+            : "h-8 w-full px-2.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15";
 
-    private string GetSelectCss(string fieldKey) =>
-        HasError(fieldKey) ? "form-select is-invalid" : "form-select";
+    private string GetSelectCss(string fieldKey) => GetInputCss(fieldKey);
 
     private bool HasError(string fieldKey) =>
         modalResult.Errors != null && modalResult.Errors.ContainsKey(fieldKey) && modalResult.Errors[fieldKey].Any();

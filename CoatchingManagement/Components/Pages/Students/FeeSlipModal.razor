@@ -3,21 +3,21 @@
 @if (IsOpen && Student is not null)
 {
     <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" @onclick="OnClose">
-        <div class="bg-white rounded-lg shadow-xl border border-slate-200 w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden" @onclick:stopPropagation="true">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden" @onclick:stopPropagation="true">
             <div class="px-4 py-3 bg-slate-800 text-white flex items-center justify-between shrink-0">
                 <span class="text-xs font-bold uppercase tracking-wide flex items-center gap-1.5">
-                    <i class="bi bi-printer"></i>
+                    <i class="fa-solid fa-print"></i>
                     <span>Fee Slip — @Student.StudentId</span>
                 </span>
                 <button type="button" class="border-0 bg-transparent text-white/80 hover:text-white cursor-pointer" @onclick="OnClose">
-                    <i class="bi bi-x-lg text-xs"></i>
+                    <i class="fa-solid fa-xmark text-sm"></i>
                 </button>
             </div>
 
             <div class="p-6 overflow-y-auto flex-1 text-center text-xs text-slate-400">
                 <!-- Blank Fee Slip Popup Shell (Ready to build) -->
                 <p class="m-0 font-semibold text-slate-600">Fee Voucher / Slip Popup</p>
-                <p class="m-0 mt-1 text-[11px]">
+                <p class="m-0 mt-1 text-xs">
                     @(Ledger is not null ? $"Selected Ledger: {Ledger.Head} ({Ledger.FeeMonth:D2}/{Ledger.FeeYear})" : "No ledger selected")
                 </p>
             </div>

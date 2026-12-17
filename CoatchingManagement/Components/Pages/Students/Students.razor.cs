@@ -1,40 +1,76 @@
 ﻿using CoatchingManagement.Models;
 using CoatchingManagement.Services;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 
 namespace CoatchingManagement.Components.Pages.Students
 {
     public partial class Students : ComponentBase
     {
         [Inject] private IStudentService StudentService { get; set; } = default!;
+        [Inject] private IFeeService FeeService { get; set; } = default!;
+        [Inject] private AuthenticationStateProvider AuthStateProvider { get; set; } = default!;
         [Inject] private AlertService AlertService { get; set; } = default!;
         [Inject] private NavigationManager NavigationManager { get; set; } = default!;
 
         private List<StudentDirectoryRow> AllStudents { get; set; } = new();
 
         private bool isLoading = true;
+        private bool isAdmin = false;
+        private decimal monthlyCollectedRevenue = 0m;
+        private string currentMonthLabel = DateTime.Now.ToString("MMM yyyy");
         private string activeTab = "ALL";
         private string searchQuery = string.Empty;
         private string selectedCourseFilter = "ALL";
 
         protected override async Task OnInitializedAsync()
         {
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            isAdmin = authState.User.IsInRole("Admin");
+
             await LoadStudentsAsync();
         }
 
         private async Task LoadStudentsAsync()
         {
             isLoading = true;
+            var now = DateTime.Now;
+            currentMonthLabel = now.ToString("MMM yyyy");
+
+            // 1. Load Students Directory (for counts, defaulters, table)
             var result = await StudentService.GetAllStudentsAsync();
             if (result.Success && result.Data is not null)
             {
-                var now = DateTime.Now;
                 AllStudents = result.Data.Select(s => MapToDirectoryRow(s, now)).ToList();
             }
             else
             {
                 AlertService.Show(result.Message ?? "Failed to load students directory.", "alert-danger");
             }
+
+            // 2. Load Current Month Revenue directly from FeeTransactions (Admin Only)
+            //    This preserves revenue even if a student record is deleted.
+            if (isAdmin)
+            {
+                var monthStart = new DateOnly(now.Year, now.Month, 1);
+                var monthEnd = new DateOnly(now.Year, now.Month, DateTime.DaysInMonth(now.Year, now.Month));
+
+                var txResult = await FeeService.GetTransactionsAsync(fromDate: monthStart, toDate: monthEnd);
+                if (txResult.Success && txResult.Data is not null)
+                {
+                    monthlyCollectedRevenue = txResult.Data.Sum(t => t.AmountPaid);
+                }
+                else
+                {
+                    monthlyCollectedRevenue = 0m;
+                    AlertService.Show(txResult.Message ?? "Failed to load monthly revenue.", "alert-danger");
+                }
+            }
+            else
+            {
+                monthlyCollectedRevenue = 0m;
+            }
+
             isLoading = false;
         }
 
@@ -49,11 +85,26 @@ namespace CoatchingManagement.Components.Pages.Students
             decimal totalPayable = allLedgers.Sum(l => l.TotalAmount);
             decimal totalPaid = allLedgers.SelectMany(l => l.FeeTransactions).Sum(t => t.AmountPaid);
 
-            var courses = s.Enrollments
+            // All courses (for dropdown filter)
+            var allCourses = s.Enrollments
                 .Where(e => e.Course is not null)
                 .Select(e => e.Course.CourseName)
                 .Distinct()
                 .ToList();
+
+            // Display only Active courses, sorted by highest MonthlyFee, max 2
+            var activeHighFeeCourses = s.Enrollments
+                .Where(e => e.Course is not null &&
+                            e.EnrollmentSessions.Any(es => string.Equals(es.Status, "Active", StringComparison.OrdinalIgnoreCase)))
+                .Select(e => e.Course)
+                .DistinctBy(c => c.CourseId)
+                .OrderByDescending(c => c.MonthlyFee)
+                .ThenByDescending(c => c.AdmissionFee)
+                .Select(c => c.CourseName)
+                .ToList();
+
+            var displayCourses = activeHighFeeCourses.Take(2).ToList();
+            int extraActiveCoursesCount = Math.Max(0, activeHighFeeCourses.Count - 2);
 
             bool isNewThisMonth = s.KeyYear == now.Year && s.KeyMon == now.Month;
 
@@ -73,7 +124,9 @@ namespace CoatchingManagement.Components.Pages.Students
                 Status = s.Status,
                 AvatarUrl = s.ProfilePicture ?? string.Empty,
                 IsNewAdmission = isNewThisMonth,
-                CourseTitles = courses,
+                CourseTitles = allCourses,
+                DisplayCourseTitles = displayCourses,
+                ExtraActiveCoursesCount = extraActiveCoursesCount,
                 TotalPayable = totalPayable,
                 TotalPaid = totalPaid
             };
@@ -121,7 +174,6 @@ namespace CoatchingManagement.Components.Pages.Students
         private int NewAdmissionsCount => AllStudents.Count(s => s.IsNewAdmission);
         private int DueStudentsCount => AllStudents.Count(s => !s.IsFullyPaid);
         private decimal TotalDueAmount => AllStudents.Sum(s => s.RemainingBalance);
-        private decimal TotalCollectedRevenue => AllStudents.Sum(s => s.TotalPaid);
         private double ActivePercentage => TotalRegisteredCount > 0
             ? Math.Round((double)ActiveStudentsCount / TotalRegisteredCount * 100, 1)
             : 0;
@@ -157,6 +209,8 @@ namespace CoatchingManagement.Components.Pages.Students
         public string AvatarUrl { get; set; } = string.Empty;
         public bool IsNewAdmission { get; set; }
         public List<string> CourseTitles { get; set; } = new();
+        public List<string> DisplayCourseTitles { get; set; } = new();
+        public int ExtraActiveCoursesCount { get; set; }
 
         public decimal TotalPayable { get; set; }
         public decimal TotalPaid { get; set; }

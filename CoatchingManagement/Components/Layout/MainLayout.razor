@@ -203,8 +203,15 @@
 
     private async void HandleProfileUpdated()
     {
-        await LoadUserFullNameAsync(forceReload: true);
-        await InvokeAsync(StateHasChanged);
+        try
+        {
+            await LoadUserFullNameAsync(forceReload: true);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+            // Ignore if circuit disconnected during reload
+        }
     }
 
     public void Dispose()

@@ -1,5 +1,6 @@
 ﻿@page "/students/add"
 @attribute [Authorize(Roles = "Admin")]
+@using System.Text.RegularExpressions
 @using Microsoft.AspNetCore.Components.Sections
 @using CoatchingManagement.Data
 @using CoatchingManagement.Models
@@ -16,7 +17,7 @@
 <SectionContent SectionName="TopBarLeft">
     <div class="flex items-center gap-2.5">
         <a href="students"
-           class="h-8 px-3.5 rounded-full bg-white hover:bg-slate-50 !text-slate-700 border border-slate-200 text-xs font-semibold !no-underline inline-flex items-center gap-1 transition">
+           class="h-8 px-3.5 rounded-lg bg-white hover:bg-slate-50 !text-slate-700 border border-slate-200 text-xs font-semibold !no-underline inline-flex items-center gap-1 transition">
             <span>← Back</span>
         </a>
         <h5 class="m-0 text-base sm:text-[17px] font-extrabold text-slate-900 tracking-tight">Register New Student</h5>
@@ -38,10 +39,10 @@
             <div class="xl:col-span-8 flex flex-col gap-3.5">
 
                 <!-- Section 1: Personal & Identity Details -->
-                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs">
+                <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs">
                     <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap justify-between items-center gap-2">
                         <div class="flex items-center gap-2">
-                            <span class="w-6 h-6 rounded-lg bg-indigo-50 text-indigo-600 font-bold text-xs inline-flex items-center justify-center">1</span>
+                            <span class="w-6 h-6 rounded-md bg-indigo-50 text-indigo-600 font-bold text-xs inline-flex items-center justify-center">1</span>
                             <h6 class="m-0 font-extrabold text-xs uppercase tracking-wide text-slate-800">Personal &amp; Identity Details</h6>
                         </div>
 
@@ -52,7 +53,7 @@
 
                             <div class="flex items-center gap-1.5">
                                 <label class="text-xs text-slate-500 font-semibold m-0">Status:</label>
-                                <select class="h-8 px-3 rounded-full border text-xs font-bold bg-white focus:outline-none @(formModel.Status == "Active" ? "text-emerald-700 border-emerald-300" : "text-slate-600 border-slate-200")"
+                                <select class="h-8 px-3 rounded-lg border text-xs font-bold bg-white focus:outline-none @(formModel.Status == "Active" ? "text-emerald-700 border-emerald-300" : "text-slate-600 border-slate-200")"
                                         @bind="formModel.Status">
                                     @foreach (var status in MaxLengths.StudentStatuses)
                                     {
@@ -72,7 +73,7 @@
                                     <span class="text-slate-400 text-[11px]">Max @(MaxLengths.MaxPhotoBytes / (1024 * 1024)) MB</span>
                                 </div>
 
-                                <div class="min-h-[185px] flex-1 border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-2xl bg-slate-50 hover:bg-indigo-50/40 transition cursor-pointer relative overflow-hidden flex flex-col items-center justify-center p-2.5 text-center">
+                                <div class="min-h-[185px] flex-1 border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-xl bg-slate-50 hover:bg-indigo-50/40 transition cursor-pointer relative overflow-hidden flex flex-col items-center justify-center p-2.5 text-center">
                                     <InputFile id="studentPhotoInput"
                                                OnChange="HandlePhotoSelected"
                                                accept="@MaxLengths.AcceptedImageExtensions"
@@ -80,7 +81,7 @@
 
                                     @if (string.IsNullOrEmpty(photoPreviewDataUrl))
                                     {
-                                        <div class="w-12 h-12 rounded-2xl bg-white border border-slate-200 shadow-2xs flex items-center justify-center mb-2 text-xl">
+                                        <div class="w-12 h-12 rounded-xl bg-white border border-slate-200 shadow-2xs flex items-center justify-center mb-2 text-xl">
                                             📷
                                         </div>
                                         <span class="font-semibold text-xs text-slate-800">Upload Photo</span>
@@ -88,7 +89,7 @@
                                     }
                                     else
                                     {
-                                        <div class="w-full h-[160px] rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden mb-1.5">
+                                        <div class="w-full h-[160px] rounded-lg bg-white border border-slate-200 flex items-center justify-center overflow-hidden mb-1.5">
                                             <img src="@photoPreviewDataUrl" alt="Student Preview" class="w-full h-full object-contain" />
                                         </div>
                                         <div class="flex justify-between items-center w-full px-1">
@@ -96,7 +97,7 @@
                                                 @formModel.ProfilePicture?.Name
                                             </span>
                                             <button type="button"
-                                                    class="relative z-20 px-2.5 py-0.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[11px] font-semibold cursor-pointer"
+                                                    class="relative z-20 px-2.5 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[11px] font-semibold cursor-pointer"
                                                     @onclick="ClearPhoto">
                                                 Remove
                                             </button>
@@ -120,7 +121,8 @@
                                                class="@GetInputCss("StudentName")"
                                                maxlength="@MaxLengths.Name"
                                                placeholder="Enter full name"
-                                               @bind="formModel.StudentName" />
+                                               value="@formModel.StudentName"
+                                               @oninput="OnStudentNameInput" />
                                         @if (HasError("StudentName"))
                                         {
                                             <div class="text-rose-600 text-[11px] font-medium mt-1">@GetError("StudentName")</div>
@@ -150,7 +152,8 @@
                                                class="@GetInputCss("Caste")"
                                                maxlength="@MaxLengths.Name"
                                                placeholder="e.g. Soomro, Memon"
-                                               @bind="formModel.Caste" />
+                                               value="@formModel.Caste"
+                                               @oninput="OnCasteInput" />
                                         @if (HasError("Caste"))
                                         {
                                             <div class="text-rose-600 text-[11px] font-medium mt-1">@GetError("Caste")</div>
@@ -168,12 +171,16 @@
                                     <!-- Religion -->
                                     <div class="lg:col-span-4">
                                         <label class="block text-xs font-semibold text-slate-700 mb-1">Religion</label>
-                                        <select class="@BaseSelectCss" @bind="formModel.Religion">
+                                        <select class="@GetSelectCss("Religion")" @bind="formModel.Religion">
                                             @foreach (var rel in MaxLengths.Religions)
                                             {
                                                 <option value="@rel">@rel</option>
                                             }
                                         </select>
+                                        @if (HasError("Religion"))
+                                        {
+                                            <div class="text-rose-600 text-[11px] font-medium mt-1">@GetError("Religion")</div>
+                                        }
                                     </div>
 
                                     <!-- Form-B / CNIC -->
@@ -214,7 +221,8 @@
                                                class="@GetInputCss("Email")"
                                                maxlength="@MaxLengths.Email"
                                                placeholder="student@example.com"
-                                               @bind="formModel.Email" />
+                                               value="@formModel.Email"
+                                               @oninput="OnEmailInput" />
                                         @if (HasError("Email"))
                                         {
                                             <div class="text-rose-600 text-[11px] font-medium mt-1">@GetError("Email")</div>
@@ -228,18 +236,23 @@
                         <div class="mt-3 pt-3 border-t border-slate-100">
                             <label class="block text-xs font-semibold text-slate-700 mb-1">Residential Address</label>
                             <input type="text"
-                                   class="@BaseInputCss"
+                                   class="@GetInputCss("Address")"
                                    maxlength="@MaxLengths.Address"
                                    placeholder="House #, Street, Area / Sector, City"
-                                   @bind="formModel.Address" />
+                                   value="@formModel.Address"
+                                   @oninput="OnAddressInput" />
+                            @if (HasError("Address"))
+                            {
+                                <div class="text-rose-600 text-[11px] font-medium mt-1">@GetError("Address")</div>
+                            }
                         </div>
                     </div>
                 </div>
 
                 <!-- Section 2: Guardian Information -->
-                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex-1">
+                <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs flex-1">
                     <div class="px-4 py-3 border-b border-slate-100 flex items-center gap-2">
-                        <span class="w-6 h-6 rounded-lg bg-indigo-50 text-indigo-600 font-bold text-xs inline-flex items-center justify-center">2</span>
+                        <span class="w-6 h-6 rounded-md bg-indigo-50 text-indigo-600 font-bold text-xs inline-flex items-center justify-center">2</span>
                         <h6 class="m-0 font-extrabold text-xs uppercase tracking-wide text-slate-800">Guardian Information</h6>
                     </div>
 
@@ -252,7 +265,8 @@
                                        class="@GetInputCss("FatherName")"
                                        maxlength="@MaxLengths.Name"
                                        placeholder="Guardian full name"
-                                       @bind="formModel.FatherName" />
+                                       value="@formModel.FatherName"
+                                       @oninput="OnFatherNameInput" />
                                 @if (HasError("FatherName"))
                                 {
                                     <div class="text-rose-600 text-[11px] font-medium mt-1">@GetError("FatherName")</div>
@@ -266,7 +280,8 @@
                                        class="@GetInputCss("Profession")"
                                        maxlength="@MaxLengths.Profession"
                                        placeholder="e.g. Teacher, Business, Govt. Servant"
-                                       @bind="formModel.Profession" />
+                                       value="@formModel.Profession"
+                                       @oninput="OnProfessionInput" />
                                 @if (HasError("Profession"))
                                 {
                                     <div class="text-rose-600 text-[11px] font-medium mt-1">@GetError("Profession")</div>
@@ -310,13 +325,13 @@
 
             <!-- RIGHT SIDEBAR (4 Cols on XL): Course & Admission Fee -->
             <div class="xl:col-span-4">
-                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs h-full flex flex-col">
+                <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs h-full flex flex-col">
                     <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center gap-2">
                         <div class="flex items-center gap-2">
-                            <span class="w-6 h-6 rounded-lg bg-indigo-50 text-indigo-600 font-bold text-xs inline-flex items-center justify-center">3</span>
+                            <span class="w-6 h-6 rounded-md bg-indigo-50 text-indigo-600 font-bold text-xs inline-flex items-center justify-center">3</span>
                             <h6 class="m-0 font-extrabold text-xs uppercase tracking-wide text-slate-800">Course &amp; Admission Fee</h6>
                         </div>
-                        <span class="text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
+                        <span class="text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-2.5 py-0.5 rounded-md">
                             @activeCourses.Count Active
                         </span>
                     </div>
@@ -329,13 +344,14 @@
                                     <label class="text-xs font-semibold text-slate-700 m-0">Select Active Course <span class="text-rose-600">*</span></label>
                                     @if (SelectedCourse is not null)
                                     {
-                                        <span class="text-[11px] font-bold bg-slate-900 text-white font-mono px-2.5 py-0.5 rounded-full">@SelectedCourse.CourseId</span>
+                                        <span class="text-[11px] font-bold bg-slate-900 text-white font-mono px-2.5 py-0.5 rounded-md">@SelectedCourse.CourseId</span>
                                     }
                                 </div>
 
                                 <div class="flex items-stretch">
                                     <input type="text"
-                                           class="@GetInputCss("CourseId") !rounded-r-none"
+                                           class="@GetCourseInputCss() !rounded-r-none"
+                                           maxlength="@(MaxLengths.CourseName + MaxLengths.CourseId + 5)"
                                            autocomplete="off"
                                            placeholder="Click or search by Course Name or ID..."
                                            value="@courseSearchText"
@@ -346,7 +362,7 @@
                                     @if (!string.IsNullOrWhiteSpace(courseSearchText) || !string.IsNullOrWhiteSpace(formModel.CourseId))
                                     {
                                         <button type="button"
-                                                class="px-3.5 rounded-r-xl border border-l-0 border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-bold cursor-pointer"
+                                                class="px-3.5 rounded-r-lg border border-l-0 border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-bold cursor-pointer"
                                                 title="Clear selected course"
                                                 @onmousedown:preventDefault
                                                 @onclick="ClearSelectedCourse">
@@ -356,7 +372,7 @@
                                     else
                                     {
                                         <button type="button"
-                                                class="px-3.5 rounded-r-xl border border-l-0 border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-bold cursor-pointer"
+                                                class="px-3.5 rounded-r-lg border border-l-0 border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-bold cursor-pointer"
                                                 title="Browse active courses"
                                                 @onmousedown:preventDefault
                                                 @onclick="ToggleCourseDropdown">
@@ -367,7 +383,7 @@
 
                                 @if (isCourseDropdownOpen)
                                 {
-                                    <div class="absolute top-[calc(100%+4px)] inset-x-0 z-50 max-h-60 overflow-y-auto bg-white border border-slate-300 rounded-2xl shadow-lg divide-y divide-slate-100"
+                                    <div class="absolute top-[calc(100%+4px)] inset-x-0 z-50 max-h-60 overflow-y-auto bg-white border border-slate-300 rounded-xl shadow-lg divide-y divide-slate-100"
                                          @onmousedown:preventDefault>
                                         @if (!FilteredActiveCourses.Any())
                                         {
@@ -386,7 +402,7 @@
                                                         @onclick="() => SelectCourse(course)">
                                                     <div class="flex justify-between items-center gap-2">
                                                         <span class="font-semibold text-slate-900 text-xs truncate">@course.CourseName</span>
-                                                        <span class="text-[10px] font-bold bg-slate-900 text-white font-mono px-2 py-0.5 rounded-full shrink-0">@course.CourseId</span>
+                                                        <span class="text-[10px] font-bold bg-slate-900 text-white font-mono px-2 py-0.5 rounded-md shrink-0">@course.CourseId</span>
                                                     </div>
                                                     <div class="flex justify-between items-center mt-1 text-[11px]">
                                                         <span class="text-slate-500">Monthly: PKR @course.MonthlyFee.ToString("N0")</span>
@@ -398,9 +414,9 @@
                                     </div>
                                 }
 
-                                @if (HasError("CourseId"))
+                                @if (HasCourseError())
                                 {
-                                    <div class="text-rose-600 text-[11px] font-medium mt-1">@GetError("CourseId")</div>
+                                    <div class="text-rose-600 text-[11px] font-medium mt-1">@GetCourseError()</div>
                                 }
                             </div>
 
@@ -410,10 +426,11 @@
                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Discount (PKR)</label>
                                     <input type="number"
                                            class="@GetInputCss("admissionDiscount") font-mono"
-                                           min="0"
+                                           min="@MaxLengths.MinFeeAmount"
+                                           max="@MaxLengths.MaxFeeAmount"
                                            step="any"
-                                           @bind="formModel.AdmissionDiscount"
-                                           @bind:event="oninput" />
+                                           value="@formModel.AdmissionDiscount"
+                                           @oninput="OnDiscountInput" />
                                     @if (HasError("admissionDiscount"))
                                     {
                                         <div class="text-rose-600 text-[11px] font-medium mt-1">@GetError("admissionDiscount")</div>
@@ -424,10 +441,11 @@
                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Fee Paid Now (PKR)</label>
                                     <input type="number"
                                            class="@GetInputCss("admissionFeePaid") font-mono"
-                                           min="0"
+                                           min="@MaxLengths.MinFeeAmount"
+                                           max="@MaxLengths.MaxFeeAmount"
                                            step="any"
-                                           @bind="formModel.AdmissionFeePaid"
-                                           @bind:event="oninput" />
+                                           value="@formModel.AdmissionFeePaid"
+                                           @oninput="OnFeePaidInput" />
                                     @if (HasError("admissionFeePaid"))
                                     {
                                         <div class="text-rose-600 text-[11px] font-medium mt-1">@GetError("admissionFeePaid")</div>
@@ -444,20 +462,29 @@
                                         <option value="@method">@method</option>
                                     }
                                 </select>
+                                @if (HasError("paymentMethod"))
+                                {
+                                    <div class="text-rose-600 text-[11px] font-medium mt-1">@GetError("paymentMethod")</div>
+                                }
                             </div>
 
                             <!-- Payment Remarks -->
                             <div>
                                 <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Remarks</label>
                                 <input type="text"
-                                       class="@BaseInputCss"
+                                       class="@GetInputCss("paymentRemarks")"
                                        maxlength="@MaxLengths.Remarks"
                                        placeholder="Receipt #, transaction ID, or notes"
-                                       @bind="formModel.PaymentRemarks" />
+                                       value="@formModel.PaymentRemarks"
+                                       @oninput="OnPaymentRemarksInput" />
+                                @if (HasError("paymentRemarks"))
+                                {
+                                    <div class="text-rose-600 text-[11px] font-medium mt-1">@GetError("paymentRemarks")</div>
+                                }
                             </div>
 
                             <!-- Live Fee Summary Card -->
-                            <div class="rounded-2xl bg-slate-50 border border-slate-200/90 p-3.5 mt-1 space-y-1.5 text-xs">
+                            <div class="rounded-xl bg-slate-50 border border-slate-200/90 p-3.5 mt-1 space-y-1.5 text-xs">
                                 <div class="flex justify-between text-slate-500">
                                     <span>Admission Fee <small>(incl. 1st month)</small></span>
                                     <span class="font-mono font-semibold text-slate-900">PKR @BaseAdmissionFee.ToString("N0")</span>
@@ -472,7 +499,7 @@
                                 </div>
                                 <div class="flex justify-between items-center pt-2 border-t border-slate-200 font-bold text-sm">
                                     <span class="text-slate-900">Remaining Balance</span>
-                                    <span class="font-mono @(RemainingBalance == 0 && BaseAdmissionFee > 0 ? "text-emerald-600" : "text-rose-600")">
+                                    <span class="font-mono @(RemainingBalance == MaxLengths.MinFeeAmount && BaseAdmissionFee > MaxLengths.MinFeeAmount ? "text-emerald-600" : "text-rose-600")">
                                         PKR @RemainingBalance.ToString("N0")
                                     </span>
                                 </div>
@@ -482,13 +509,13 @@
                         <!-- Bottom Action Buttons: Reset + Save & Enroll -->
                         <div class="flex gap-2.5 pt-2">
                             <button type="button"
-                                    class="h-10 px-5 rounded-full bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                                    class="h-9 px-5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
                                     @onclick="ResetForm"
                                     disabled="@isSubmitting">
                                 Reset
                             </button>
                             <button type="button"
-                                    class="h-10 flex-1 rounded-full bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                    class="h-9 flex-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                                     @onclick="SubmitStudentAsync"
                                     disabled="@isSubmitting">
                                 @if (isSubmitting)
@@ -511,16 +538,16 @@
 
 @code {
     private const string BaseInputCss =
-        "h-10 w-full px-3.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition";
+        "h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition";
 
     private const string InvalidInputCss =
-        "h-10 w-full px-3.5 rounded-xl border border-rose-500 bg-rose-50/30 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 transition";
+        "h-9 w-full px-3 rounded-lg border border-rose-500 bg-rose-50/30 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 transition";
 
     private const string BaseSelectCss =
-        "h-10 w-full px-3.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition";
+        "h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition";
 
     private const string InvalidSelectCss =
-        "h-10 w-full px-3.5 rounded-xl border border-rose-500 bg-rose-50/30 text-sm text-slate-800 focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 transition";
+        "h-9 w-full px-3 rounded-lg border border-rose-500 bg-rose-50/30 text-sm text-slate-800 focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 transition";
 
     private AddStudentFormDto formModel = new();
     private List<Course> activeCourses = new();
@@ -547,9 +574,9 @@
                 c.CourseId.Contains(courseSearchText.Trim(), StringComparison.OrdinalIgnoreCase));
 
     private decimal BaseAdmissionFee => SelectedCourse?.AdmissionFee ?? 0m;
-    private decimal SafeDiscount => Math.Max(0m, formModel.AdmissionDiscount);
-    private decimal SafePaid => Math.Max(0m, formModel.AdmissionFeePaid);
-    private decimal RemainingBalance => Math.Max(0m, BaseAdmissionFee - SafeDiscount - SafePaid);
+    private decimal SafeDiscount => Math.Clamp(formModel.AdmissionDiscount, MaxLengths.MinFeeAmount, MaxLengths.MaxFeeAmount);
+    private decimal SafePaid => Math.Clamp(formModel.AdmissionFeePaid, MaxLengths.MinFeeAmount, MaxLengths.MaxFeeAmount);
+    private decimal RemainingBalance => Math.Max((decimal)MaxLengths.MinFeeAmount, BaseAdmissionFee - SafeDiscount - SafePaid);
 
     protected override async Task OnInitializedAsync()
     {
@@ -591,7 +618,7 @@
 
     private void OnCourseSearchInput(ChangeEventArgs e)
     {
-        courseSearchText = e.Value?.ToString() ?? string.Empty;
+        courseSearchText = SanitizeText(e.Value?.ToString(), MaxLengths.CourseName + MaxLengths.CourseId + 5);
         isFilteringCourse = true;
         isCourseDropdownOpen = true;
 
@@ -641,7 +668,10 @@
 
         try
         {
-            var resized = await file.RequestImageFileAsync(file.ContentType, 500, 500);
+            var resized = await file.RequestImageFileAsync(
+                file.ContentType,
+                MaxLengths.PhotoPreviewMaxDimension,
+                MaxLengths.PhotoPreviewMaxDimension);
             await using var previewStream = resized.OpenReadStream(MaxLengths.MaxPhotoBytes);
             using var ms = new MemoryStream();
             await previewStream.CopyToAsync(ms);
@@ -659,6 +689,48 @@
         formModel.ProfilePicture = null;
         photoPreviewDataUrl = null;
         photoError = null;
+    }
+
+    // Strict Real-Time MaxLengths Caps (Prevents typing or pasting beyond MaxLengths)
+    private void OnStudentNameInput(ChangeEventArgs e) =>
+        formModel.StudentName = SanitizeText(e.Value?.ToString(), MaxLengths.Name);
+
+    private void OnCasteInput(ChangeEventArgs e) =>
+        formModel.Caste = SanitizeText(e.Value?.ToString(), MaxLengths.Name);
+
+    private void OnEmailInput(ChangeEventArgs e) =>
+        formModel.Email = SanitizeText(e.Value?.ToString(), MaxLengths.Email);
+
+    private void OnAddressInput(ChangeEventArgs e) =>
+        formModel.Address = SanitizeText(e.Value?.ToString(), MaxLengths.Address);
+
+    private void OnFatherNameInput(ChangeEventArgs e) =>
+        formModel.FatherName = SanitizeText(e.Value?.ToString(), MaxLengths.Name);
+
+    private void OnProfessionInput(ChangeEventArgs e) =>
+        formModel.Profession = SanitizeText(e.Value?.ToString(), MaxLengths.Profession);
+
+    private void OnPaymentRemarksInput(ChangeEventArgs e) =>
+        formModel.PaymentRemarks = SanitizeText(e.Value?.ToString(), MaxLengths.Remarks);
+
+    private void OnDiscountInput(ChangeEventArgs e) =>
+        formModel.AdmissionDiscount = ParseClampedAmount(e.Value?.ToString());
+
+    private void OnFeePaidInput(ChangeEventArgs e) =>
+        formModel.AdmissionFeePaid = ParseClampedAmount(e.Value?.ToString());
+
+    private static string SanitizeText(string? raw, int maxLength)
+    {
+        if (string.IsNullOrEmpty(raw)) return string.Empty;
+        return raw.Length <= maxLength ? raw : raw[..maxLength];
+    }
+
+    private static decimal ParseClampedAmount(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw) || !decimal.TryParse(raw.Trim(), out var parsed))
+            return MaxLengths.MinFeeAmount;
+
+        return Math.Clamp(parsed, MaxLengths.MinFeeAmount, MaxLengths.MaxFeeAmount);
     }
 
     private void OnStudentContactInput(ChangeEventArgs e) =>
@@ -682,12 +754,106 @@
     private static string FormatCnicWithDashes(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
-        var digits = new string(raw.Where(char.IsDigit).Take(13).ToArray());
+        var digits = new string(raw.Where(char.IsDigit).Take(MaxLengths.CnicDigits).ToArray());
         if (digits.Length > 12)
             return $"{digits[..5]}-{digits[5..12]}-{digits[12..]}";
         if (digits.Length > 5)
             return $"{digits[..5]}-{digits[5..]}";
         return digits;
+    }
+
+    private bool ValidateWithMaxLengths(Student entity)
+    {
+        var result = new ServiceResult<Student>();
+
+        if (string.IsNullOrWhiteSpace(entity.StudentName))
+            result.AddError(nameof(Student.StudentName), "Student name is required.");
+        else if (entity.StudentName.Trim().Length > MaxLengths.Name)
+            result.AddError(nameof(Student.StudentName), $"Student name cannot exceed {MaxLengths.Name} characters.");
+
+        if (string.IsNullOrWhiteSpace(entity.Gender))
+            result.AddError(nameof(Student.Gender), "Gender is required.");
+        else if (entity.Gender.Trim().Length > MaxLengths.Name)
+            result.AddError(nameof(Student.Gender), $"Gender cannot exceed {MaxLengths.Name} characters.");
+
+        if (string.IsNullOrWhiteSpace(entity.Caste))
+            result.AddError(nameof(Student.Caste), "Caste is required.");
+        else if (entity.Caste.Trim().Length > MaxLengths.Name)
+            result.AddError(nameof(Student.Caste), $"Caste cannot exceed {MaxLengths.Name} characters.");
+
+        if (string.IsNullOrWhiteSpace(entity.Contact))
+            result.AddError(nameof(Student.Contact), "Contact number is required.");
+        else if (!Regex.IsMatch(entity.Contact.Trim(), $@"^\d{{{MaxLengths.Contact}}}$"))
+            result.AddError(nameof(Student.Contact), $"Contact number must be exactly {MaxLengths.Contact} digits (e.g. 03001234567).");
+
+        if (!string.IsNullOrWhiteSpace(entity.FormB) && entity.FormB.Trim().Length > MaxLengths.CNIC)
+            result.AddError(nameof(Student.FormB), $"Form-B / CNIC cannot exceed {MaxLengths.CNIC} characters.");
+
+        if (!string.IsNullOrWhiteSpace(entity.Email))
+        {
+            var trimmedEmail = entity.Email.Trim();
+            if (trimmedEmail.Length > MaxLengths.Email)
+                result.AddError(nameof(Student.Email), $"Email cannot exceed {MaxLengths.Email} characters.");
+            else if (!Regex.IsMatch(trimmedEmail, @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
+                result.AddError(nameof(Student.Email), "Please enter a valid email address.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(entity.Religion) && entity.Religion.Trim().Length > MaxLengths.Name)
+            result.AddError(nameof(Student.Religion), $"Religion cannot exceed {MaxLengths.Name} characters.");
+
+        if (!string.IsNullOrWhiteSpace(entity.Address) && entity.Address.Trim().Length > MaxLengths.Address)
+            result.AddError(nameof(Student.Address), $"Address cannot exceed {MaxLengths.Address} characters.");
+
+        if (string.IsNullOrWhiteSpace(entity.FatherName))
+            result.AddError(nameof(Student.FatherName), "Father name is required.");
+        else if (entity.FatherName.Trim().Length > MaxLengths.Name)
+            result.AddError(nameof(Student.FatherName), $"Father name cannot exceed {MaxLengths.Name} characters.");
+
+        if (!string.IsNullOrWhiteSpace(entity.Profession) && entity.Profession.Trim().Length > MaxLengths.Profession)
+            result.AddError(nameof(Student.Profession), $"Profession cannot exceed {MaxLengths.Profession} characters.");
+
+        if (!string.IsNullOrWhiteSpace(entity.FatherCNIC) && entity.FatherCNIC.Trim().Length > MaxLengths.CNIC)
+            result.AddError(nameof(Student.FatherCNIC), $"Father CNIC cannot exceed {MaxLengths.CNIC} characters.");
+
+        if (!string.IsNullOrWhiteSpace(entity.FatherContact) &&
+            !Regex.IsMatch(entity.FatherContact.Trim(), $@"^\d{{{MaxLengths.Contact}}}$"))
+        {
+            result.AddError(nameof(Student.FatherContact), $"Father contact must be exactly {MaxLengths.Contact} digits (e.g. 03001234567).");
+        }
+
+        if (string.IsNullOrWhiteSpace(formModel.CourseId))
+            result.AddError("courseId", "Initial course selection is required.");
+        else if (formModel.CourseId.Trim().Length > MaxLengths.CourseId)
+            result.AddError("courseId", $"Course ID cannot exceed {MaxLengths.CourseId} characters.");
+
+        if (formModel.AdmissionDiscount < MaxLengths.MinFeeAmount)
+            result.AddError("admissionDiscount", "Admission discount cannot be negative.");
+        else if (formModel.AdmissionDiscount > MaxLengths.MaxFeeAmount)
+            result.AddError("admissionDiscount", $"Admission discount cannot exceed {MaxLengths.MaxFeeAmount:N0}.");
+        else if (SelectedCourse is not null && formModel.AdmissionDiscount > SelectedCourse.AdmissionFee)
+            result.AddError("admissionDiscount", $"Discount ({formModel.AdmissionDiscount:N0}) cannot exceed course admission fee ({SelectedCourse.AdmissionFee:N0}).");
+
+        if (formModel.AdmissionFeePaid < MaxLengths.MinFeeAmount)
+            result.AddError("admissionFeePaid", "Admission fee paid cannot be negative.");
+        else if (formModel.AdmissionFeePaid > MaxLengths.MaxFeeAmount)
+            result.AddError("admissionFeePaid", $"Admission fee paid cannot exceed {MaxLengths.MaxFeeAmount:N0}.");
+        else if (SelectedCourse is not null && formModel.AdmissionFeePaid > (SelectedCourse.AdmissionFee - Math.Max(0m, formModel.AdmissionDiscount)))
+            result.AddError("admissionFeePaid", "Paid amount exceeds payable admission fee.");
+
+        if (formModel.AdmissionFeePaid > MaxLengths.MinFeeAmount && string.IsNullOrWhiteSpace(formModel.PaymentMethod))
+            result.AddError("paymentMethod", "Payment method is required when fee is paid.");
+
+        if (!string.IsNullOrWhiteSpace(formModel.PaymentRemarks) && formModel.PaymentRemarks.Trim().Length > MaxLengths.Remarks)
+            result.AddError("paymentRemarks", $"Payment remarks cannot exceed {MaxLengths.Remarks} characters.");
+
+        if (!result.Success)
+        {
+            result.Message = "Please fix the validation errors before submitting.";
+            submitResult = result;
+            return false;
+        }
+
+        return true;
     }
 
     private async Task SubmitStudentAsync()
@@ -698,21 +864,27 @@
 
         var entity = new Student
         {
-            StudentName = formModel.StudentName,
+            StudentName = SanitizeText(formModel.StudentName, MaxLengths.Name),
             Gender = formModel.Gender,
-            Caste = formModel.Caste,
+            Caste = SanitizeText(formModel.Caste, MaxLengths.Name),
             FormB = FormatCnicWithDashes(formModel.FormB),
             DOB = formModel.DOB,
             Religion = formModel.Religion,
-            Email = formModel.Email,
+            Email = SanitizeText(formModel.Email, MaxLengths.Email),
             Contact = SanitizeDigits(formModel.Contact, MaxLengths.Contact),
-            FatherName = formModel.FatherName,
+            FatherName = SanitizeText(formModel.FatherName, MaxLengths.Name),
             FatherCNIC = FormatCnicWithDashes(formModel.FatherCNIC),
             FatherContact = SanitizeDigits(formModel.FatherContact, MaxLengths.Contact),
-            Address = formModel.Address,
-            Profession = formModel.Profession,
+            Address = SanitizeText(formModel.Address, MaxLengths.Address),
+            Profession = SanitizeText(formModel.Profession, MaxLengths.Profession),
             Status = formModel.Status
         };
+
+        if (!ValidateWithMaxLengths(entity))
+        {
+            isSubmitting = false;
+            return;
+        }
 
         Stream? imageStream = null;
         try
@@ -728,7 +900,7 @@
                 admissionFeePaid: formModel.AdmissionFeePaid,
                 admissionDiscount: formModel.AdmissionDiscount,
                 paymentMethod: formModel.PaymentMethod,
-                paymentRemarks: formModel.PaymentRemarks,
+                paymentRemarks: SanitizeText(formModel.PaymentRemarks, MaxLengths.Remarks),
                 imageStream: imageStream,
                 imageFileName: formModel.ProfilePicture?.Name);
 
@@ -761,6 +933,15 @@
         submitResult = new();
         ClearPhoto();
     }
+
+    private string GetCourseInputCss() =>
+        HasCourseError() ? InvalidInputCss : BaseInputCss;
+
+    private bool HasCourseError() =>
+        HasError("CourseId") || HasError("courseId");
+
+    private string GetCourseError() =>
+        HasError("CourseId") ? GetError("CourseId") : GetError("courseId");
 
     private string GetInputCss(string fieldKey) =>
         HasError(fieldKey) ? InvalidInputCss : BaseInputCss;

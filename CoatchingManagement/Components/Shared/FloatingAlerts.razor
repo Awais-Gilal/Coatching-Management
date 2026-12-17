@@ -2,15 +2,23 @@
 @inject AlertService AlertService
 @implements IDisposable
 
-<div class="position-fixed end-0 px-3 px-md-4" style="top: 4.1rem; z-index: 1060; width: 100%; max-width: min(440px, 100%); pointer-events: none;">
+<div class="fixed right-0 px-3 sm:px-5 pointer-events-none flex flex-col gap-2"
+     style="top: 4.1rem; z-index: 1060; width: 100%; max-width: min(440px, 100%);">
     @foreach (var alert in AlertService.Alerts)
     {
-        <div @key="alert.Id" class="alert @alert.ThemeClass shadow d-flex align-items-center justify-content-between mb-2" style="pointer-events: auto;" role="alert">
-            <span class="small">@alert.Message</span>
+        <div @key="alert.Id"
+             class="pointer-events-auto rounded-xl border px-3.5 py-2.5 shadow-lg flex items-center justify-between gap-3 text-xs font-medium backdrop-blur-xs @GetThemeClasses(alert.ThemeClass)"
+             role="alert">
+            <div class="flex items-center gap-2 min-w-0">
+                <i class="@GetIconClasses(alert.ThemeClass) text-sm shrink-0"></i>
+                <span class="break-words">@alert.Message</span>
+            </div>
             <button type="button"
-                    class="btn-close ms-3"
+                    class="border-0 bg-transparent opacity-70 hover:opacity-100 cursor-pointer p-1 shrink-0 text-current"
                     aria-label="Close"
-                    @onclick="() => AlertService.Remove(alert.Id)"></button>
+                    @onclick="() => AlertService.Remove(alert.Id)">
+                <i class="fa-solid fa-xmark text-xs"></i>
+            </button>
         </div>
     }
 </div>
@@ -25,6 +33,22 @@
     {
         InvokeAsync(StateHasChanged);
     }
+
+    private static string GetThemeClasses(string? theme) => theme?.ToLowerInvariant() switch
+    {
+        var t when t is not null && t.Contains("success") => "bg-emerald-50/95 border-emerald-200 text-emerald-900",
+        var t when t is not null && t.Contains("danger") => "bg-rose-50/95 border-rose-200 text-rose-900",
+        var t when t is not null && t.Contains("warning") => "bg-amber-50/95 border-amber-200 text-amber-900",
+        _ => "bg-indigo-50/95 border-indigo-200 text-indigo-900"
+    };
+
+    private static string GetIconClasses(string? theme) => theme?.ToLowerInvariant() switch
+    {
+        var t when t is not null && t.Contains("success") => "fa-solid fa-circle-check text-emerald-600",
+        var t when t is not null && t.Contains("danger") => "fa-solid fa-circle-exclamation text-rose-600",
+        var t when t is not null && t.Contains("warning") => "fa-solid fa-triangle-exclamation text-amber-600",
+        _ => "fa-solid fa-circle-info text-indigo-600"
+    };
 
     public void Dispose()
     {

@@ -9,12 +9,12 @@
                 aria-label="Open navigation"
                 aria-expanded="@isMenuOpen"
                 @onclick="OpenMenu">
-            <i class="bi bi-list text-lg"></i>
+            <i class="fa-solid fa-bars text-base"></i>
         </button>
 
         <a class="flex items-center gap-2 !no-underline min-w-0" href="dashboard" @onclick="CloseMenu">
             <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-blue-600 !text-white flex items-center justify-center shadow-sm shrink-0">
-                <i class="bi bi-mortarboard-fill text-xs"></i>
+                <i class="fa-solid fa-graduation-cap text-xs"></i>
             </div>
             <span class="text-sm font-bold !text-white tracking-tight truncate">CoatchingManagement</span>
         </a>
@@ -35,7 +35,7 @@
     <div class="h-14 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
         <a class="flex items-center gap-2.5 !no-underline group min-w-0" href="dashboard" @onclick="CloseMenu">
             <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 !text-white flex items-center justify-center shadow-md shadow-indigo-950/50 shrink-0">
-                <i class="bi bi-mortarboard-fill text-sm"></i>
+                <i class="fa-solid fa-graduation-cap text-sm"></i>
             </div>
             <span class="text-[14px] font-bold !text-white tracking-tight truncate">CoatchingManagement</span>
         </a>
@@ -45,7 +45,7 @@
                 class="min-[992px]:hidden w-8 h-8 rounded-xl border-0 bg-white/10 hover:bg-white/15 !text-slate-200 hover:!text-white flex items-center justify-center transition cursor-pointer shrink-0"
                 aria-label="Close navigation"
                 @onclick="CloseMenu">
-            <i class="bi bi-x-lg text-sm"></i>
+            <i class="fa-solid fa-xmark text-sm"></i>
         </button>
     </div>
 
@@ -57,7 +57,7 @@
                     <!-- Dashboard: Visible to Both Admin & Employee -->
                     <NavLink class="@NavLinkClasses" href="dashboard" @onclick="CloseMenu">
                         <span class="flex items-center gap-3 min-w-0">
-                            <i class="bi bi-house-door text-[15px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                            <i class="fa-solid fa-house w-4 text-center text-[14px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
                             <span class="truncate">Dashboard</span>
                         </span>
                         <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
@@ -66,7 +66,7 @@
                     <!-- Students: Visible to Both Admin & Employee -->
                     <NavLink class="@NavLinkClasses" href="students" Match="NavLinkMatch.Prefix" @onclick="CloseMenu">
                         <span class="flex items-center gap-3 min-w-0">
-                            <i class="bi bi-person-vcard text-[15px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                            <i class="fa-solid fa-user-graduate w-4 text-center text-[14px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
                             <span class="truncate">Students</span>
                         </span>
                         <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
@@ -76,7 +76,7 @@
                     <AuthorizeView Roles="Admin" Context="adminContext">
                         <NavLink class="@NavLinkClasses" href="courses" Match="NavLinkMatch.Prefix" @onclick="CloseMenu">
                             <span class="flex items-center gap-3 min-w-0">
-                                <i class="bi bi-book text-[15px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                                <i class="fa-solid fa-book-open w-4 text-center text-[14px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
                                 <span class="truncate">Courses</span>
                             </span>
                             <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
@@ -84,7 +84,7 @@
 
                         <NavLink class="@NavLinkClasses" href="admin/settings" @onclick="CloseMenu">
                             <span class="flex items-center gap-3 min-w-0">
-                                <i class="bi bi-gear text-[15px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                                <i class="fa-solid fa-gear w-4 text-center text-[14px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
                                 <span class="truncate">Admin Settings</span>
                             </span>
                             <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
@@ -95,7 +95,7 @@
                 <NotAuthorized>
                     <NavLink class="@NavLinkClasses" href="account/login" @onclick="CloseMenu">
                         <span class="flex items-center gap-3 min-w-0">
-                            <i class="bi bi-box-arrow-in-right text-[15px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                            <i class="fa-solid fa-right-to-bracket w-4 text-center text-[14px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
                             <span class="truncate">Sign in</span>
                         </span>
                         <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
@@ -110,7 +110,7 @@
                 <div class="pt-3 mt-4 border-t border-white/10 space-y-1 text-[13px] font-medium">
                     <NavLink class="@NavLinkClasses" href="profile" @onclick="CloseMenu">
                         <span class="flex items-center gap-3 min-w-0">
-                            <i class="bi bi-person-circle text-[15px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                            <i class="fa-solid fa-circle-user w-4 text-center text-[14px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
                             <span class="truncate">My Profile</span>
                         </span>
                         <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
@@ -120,7 +120,7 @@
                         <AntiforgeryToken />
                         <button type="submit"
                                 class="w-full flex items-center gap-3 px-3 py-2 rounded-xl border-0 bg-transparent !text-slate-200 hover:!text-rose-300 hover:bg-rose-500/10 transition cursor-pointer text-left">
-                            <i class="bi bi-box-arrow-right text-[15px] text-slate-400"></i>
+                            <i class="fa-solid fa-right-from-bracket w-4 text-center text-[14px] text-slate-400"></i>
                             <span class="truncate">Sign out</span>
                         </button>
                     </form>

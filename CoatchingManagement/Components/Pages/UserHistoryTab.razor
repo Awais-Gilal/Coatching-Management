@@ -7,81 +7,85 @@
 
 @if (isLoading)
 {
-    <div class="d-flex justify-content-center my-5">
-        <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">Loading account history...</span>
-        </div>
+    <div class="flex flex-col items-center justify-center py-12 text-slate-400">
+        <div class="w-7 h-7 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mb-2"></div>
+        <span class="text-xs font-medium">Loading account history...</span>
     </div>
 }
 else
 {
-    <!-- Header Row with Subtle Info Trigger -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div class="d-flex align-items-center gap-2">
-            <h6 class="mb-0 fw-bold text-dark">Account Activity History</h6>
-            <span class="badge bg-secondary">@logs.Count</span>
+    <!-- Header Row -->
+    <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+        <div class="flex items-center gap-2">
+            <h6 class="m-0 text-xs sm:text-sm font-bold text-slate-900">Account Activity History</h6>
+            <span class="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700 text-[11px] font-bold">@logs.Count</span>
         </div>
 
         <button type="button"
-                class="btn btn-link btn-sm text-muted text-decoration-none p-0 d-inline-flex align-items-center gap-1"
-                style="font-size: 0.82rem;"
+                class="border-0 bg-transparent p-0 text-xs text-slate-500 hover:text-indigo-600 inline-flex items-center gap-1.5 cursor-pointer transition"
                 @onclick="() => showInfoModal = true">
-            <i class="bi bi-info-circle"></i>
+            <i class="fa-solid fa-circle-info text-indigo-500"></i>
             <span>How this history works</span>
         </button>
     </div>
 
-    <!-- Single-Line Bar: Action Filter (Left) + Search (Middle) + Refresh (Right) -->
-    <div class="d-flex flex-wrap flex-md-nowrap align-items-center gap-2 mb-3">
-        <div class="btn-group flex-shrink-0 overflow-auto" role="group">
+    <!-- Single-Line Bar: Filter + Search + Refresh -->
+    <div class="flex flex-wrap md:flex-nowrap items-center gap-2 mb-3">
+        <div class="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 overflow-x-auto shrink-0">
             <button type="button"
-                    class="btn btn-sm @(actionFilter == "All" ? "btn-primary" : "btn-outline-primary") fw-semibold text-nowrap"
+                    class="h-7 px-2.5 rounded-md border-0 text-xs font-semibold transition cursor-pointer whitespace-nowrap @(actionFilter == "All" ? "bg-indigo-600 !text-white shadow-2xs" : "bg-transparent text-slate-600 hover:text-slate-900")"
                     @onclick='() => actionFilter = "All"'>
                 All (@logs.Count)
             </button>
             <button type="button"
-                    class="btn btn-sm @(actionFilter == "UserCreated" ? "btn-primary" : "btn-outline-primary") fw-semibold text-nowrap"
+                    class="h-7 px-2.5 rounded-md border-0 text-xs font-semibold transition cursor-pointer whitespace-nowrap @(actionFilter == "UserCreated" ? "bg-indigo-600 !text-white shadow-2xs" : "bg-transparent text-slate-600 hover:text-slate-900")"
                     @onclick='() => actionFilter = "UserCreated"'>
                 Created
             </button>
             <button type="button"
-                    class="btn btn-sm @(actionFilter == "EmailChanged" ? "btn-primary" : "btn-outline-primary") fw-semibold text-nowrap"
+                    class="h-7 px-2.5 rounded-md border-0 text-xs font-semibold transition cursor-pointer whitespace-nowrap @(actionFilter == "EmailChanged" ? "bg-indigo-600 !text-white shadow-2xs" : "bg-transparent text-slate-600 hover:text-slate-900")"
                     @onclick='() => actionFilter = "EmailChanged"'>
                 Email
             </button>
             <button type="button"
-                    class="btn btn-sm @(actionFilter == "RoleChanged" ? "btn-primary" : "btn-outline-primary") fw-semibold text-nowrap"
+                    class="h-7 px-2.5 rounded-md border-0 text-xs font-semibold transition cursor-pointer whitespace-nowrap @(actionFilter == "RoleChanged" ? "bg-indigo-600 !text-white shadow-2xs" : "bg-transparent text-slate-600 hover:text-slate-900")"
                     @onclick='() => actionFilter = "RoleChanged"'>
                 Role
             </button>
             <button type="button"
-                    class="btn btn-sm @(actionFilter == "UserDeleted" ? "btn-primary" : "btn-outline-primary") fw-semibold text-nowrap"
+                    class="h-7 px-2.5 rounded-md border-0 text-xs font-semibold transition cursor-pointer whitespace-nowrap @(actionFilter == "UserDeleted" ? "bg-indigo-600 !text-white shadow-2xs" : "bg-transparent text-slate-600 hover:text-slate-900")"
                     @onclick='() => actionFilter = "UserDeleted"'>
                 Deleted
             </button>
         </div>
 
-        <input type="text"
-               class="form-control form-control-sm flex-grow-1"
-               style="min-width: 160px;"
-               autocomplete="off"
-               placeholder="Search by user, admin, or description..."
-               @bind="searchQuery"
-               @bind:event="oninput" />
+        <div class="relative flex-1 min-w-[180px]">
+            <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input type="text"
+                   class="h-8 w-full pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
+                   autocomplete="off"
+                   placeholder="Search by user, admin, or description..."
+                   @bind="searchQuery"
+                   @bind:event="oninput" />
+        </div>
 
         <button type="button"
-                class="btn btn-sm btn-outline-secondary flex-shrink-0 text-nowrap"
+                class="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition"
                 @onclick="LoadHistory">
-            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+            <i class="fa-solid fa-rotate-right text-[11px]"></i>
+            <span>Refresh</span>
         </button>
     </div>
 
     <!-- History Logs Table -->
     @if (!FilteredLogs.Any())
     {
-        <div class="card border-0 shadow-sm bg-white text-center p-4">
-            <h6 class="fw-bold mb-1">No History Records Found</h6>
-            <p class="text-muted mb-0 small">
+        <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs text-center p-8">
+            <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-400 mx-auto mb-2 flex items-center justify-center text-lg">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+            </div>
+            <h6 class="m-0 text-sm font-bold text-slate-900 mb-1">No History Records Found</h6>
+            <p class="m-0 text-xs text-slate-500">
                 @(logs.Count == 0
                     ? "No account audit events have been recorded yet."
                     : "No history records match your current filter or search query.")
@@ -90,51 +94,51 @@ else
     }
     else
     {
-        <div class="card border-0 shadow-sm">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th class="text-nowrap">Action</th>
-                            <th>Activity Details</th>
-                            <th class="text-nowrap">Target Account</th>
-                            <th class="text-nowrap">Performed By</th>
-                            <th class="text-nowrap">Date &amp; Time</th>
+        <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            <th class="py-2.5 px-3.5 whitespace-nowrap">Action</th>
+                            <th class="py-2.5 px-3.5">Activity Details</th>
+                            <th class="py-2.5 px-3.5 whitespace-nowrap">Target Account</th>
+                            <th class="py-2.5 px-3.5 whitespace-nowrap">Performed By</th>
+                            <th class="py-2.5 px-3.5 whitespace-nowrap">Date &amp; Time</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody class="divide-y divide-slate-100">
                         @foreach (var log in FilteredLogs)
                         {
-                            <tr>
-                                <td class="text-nowrap">
-                                    <span class="badge @GetActionBadgeCss(log.ActionType)">
+                            <tr class="hover:bg-slate-50/70 transition">
+                                <td class="py-2.5 px-3.5 whitespace-nowrap">
+                                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold @GetActionBadgeCss(log.ActionType)">
                                         @GetActionLabel(log.ActionType)
                                     </span>
                                 </td>
-                                <td style="min-width: 240px;">
-                                    <div class="small text-dark">@log.Description</div>
+                                <td class="py-2.5 px-3.5 min-w-[240px]">
+                                    <div class="text-slate-800">@log.Description</div>
                                     @if (!string.IsNullOrWhiteSpace(log.OldValue) || !string.IsNullOrWhiteSpace(log.NewValue))
                                     {
-                                        <div class="mt-1 small">
+                                        <div class="mt-1 flex flex-wrap gap-1.5 text-[11px]">
                                             @if (!string.IsNullOrWhiteSpace(log.OldValue))
                                             {
-                                                <span class="badge bg-light text-muted border me-1">From: @log.OldValue</span>
+                                                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">From: @log.OldValue</span>
                                             }
                                             @if (!string.IsNullOrWhiteSpace(log.NewValue))
                                             {
-                                                <span class="badge bg-light text-dark border">To: @log.NewValue</span>
+                                                <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 font-medium">To: @log.NewValue</span>
                                             }
                                         </div>
                                     }
                                 </td>
-                                <td class="text-nowrap">
-                                    <div class="fw-semibold small">@(string.IsNullOrWhiteSpace(log.TargetUserName) ? "-" : log.TargetUserName)</div>
-                                    <div class="text-muted" style="font-size: 0.78rem;">@log.TargetUserEmail</div>
+                                <td class="py-2.5 px-3.5 whitespace-nowrap">
+                                    <div class="font-semibold text-slate-900">@(string.IsNullOrWhiteSpace(log.TargetUserName) ? "-" : log.TargetUserName)</div>
+                                    <div class="text-[11px] text-slate-500">@log.TargetUserEmail</div>
                                 </td>
-                                <td class="text-nowrap small fw-semibold text-secondary">
+                                <td class="py-2.5 px-3.5 whitespace-nowrap font-semibold text-slate-600">
                                     @(string.IsNullOrWhiteSpace(log.PerformedByName) ? "System" : log.PerformedByName)
                                 </td>
-                                <td class="text-nowrap small text-muted">
+                                <td class="py-2.5 px-3.5 whitespace-nowrap text-slate-500">
                                     @log.CreatedAt.ToString("dd MMM yyyy, hh:mm tt")
                                 </td>
                             </tr>
@@ -146,33 +150,43 @@ else
     }
 }
 
-<!-- Subtle Info Modal (Only Close Button) -->
+<!-- Info Modal -->
 @if (showInfoModal)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="z-index: 1055; background-color: rgba(0,0,0,0.45);" role="dialog">
-        <div class="modal-dialog modal-dialog-centered mx-2 mx-sm-auto">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header border-bottom py-2 px-3">
-                    <h6 class="modal-title fw-bold mb-0">
-                        <i class="bi bi-info-circle text-primary me-1"></i>About Account History
-                    </h6>
-                    <button type="button" class="btn-close" aria-label="Close" @onclick="() => showInfoModal = false"></button>
-                </div>
-                <div class="modal-body small text-secondary">
-                    <p class="text-dark mb-2">
-                        This section keeps an automatic record of important changes made to Admin and Employee accounts in the system.
-                    </p>
-                    <p class="fw-semibold text-dark mb-1">A history log is created whenever:</p>
-                    <ul class="mb-0 ps-3">
-                        <li class="mb-1"><strong>Account Created:</strong> A new Admin or Employee account is added.</li>
-                        <li class="mb-1"><strong>Email Changed:</strong> A user's login email is updated by an Admin.</li>
-                        <li class="mb-1"><strong>Role Changed:</strong> A user's role is switched between <em>Admin</em> and <em>Employee</em>.</li>
-                        <li><strong>Account Deleted:</strong> A user account is removed from the system.</li>
-                    </ul>
-                </div>
-                <div class="modal-footer border-top py-2 px-3">
-                    <button type="button" class="btn btn-sm btn-secondary px-3" @onclick="() => showInfoModal = false">Close</button>
-                </div>
+    <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+         role="dialog"
+         @onclick="() => showInfoModal = false">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden"
+             @onclick:stopPropagation="true">
+            <div class="px-4 py-3 bg-[#181a38] text-white flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wide flex items-center gap-1.5">
+                    <i class="fa-solid fa-circle-info text-indigo-300"></i> About Account History
+                </span>
+                <button type="button"
+                        class="border-0 bg-transparent text-white/80 hover:text-white cursor-pointer"
+                        aria-label="Close"
+                        @onclick="() => showInfoModal = false">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>
+            <div class="p-4 text-xs text-slate-600 space-y-2">
+                <p class="m-0 text-slate-800">
+                    This section keeps an automatic record of important changes made to Admin and Employee accounts in the system.
+                </p>
+                <p class="m-0 font-bold text-slate-900">A history log is created whenever:</p>
+                <ul class="m-0 pl-4 space-y-1 list-disc">
+                    <li><strong>Account Created:</strong> A new Admin or Employee account is added.</li>
+                    <li><strong>Email Changed:</strong> A user's login email is updated by an Admin.</li>
+                    <li><strong>Role Changed:</strong> A user's role is switched between <em>Admin</em> and <em>Employee</em>.</li>
+                    <li><strong>Account Deleted:</strong> A user account is removed from the system.</li>
+                </ul>
+            </div>
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button type="button"
+                        class="h-8 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                        @onclick="() => showInfoModal = false">
+                    Close
+                </button>
             </div>
         </div>
     </div>
@@ -232,10 +246,10 @@ else
 
     private static string GetActionBadgeCss(string? actionType) => actionType switch
     {
-        "UserCreated" => "bg-success",
-        "EmailChanged" => "bg-info text-dark",
-        "RoleChanged" => "bg-warning text-dark",
-        "UserDeleted" => "bg-danger",
-        _ => "bg-secondary"
+        "UserCreated" => "bg-emerald-50 text-emerald-700 border border-emerald-200",
+        "EmailChanged" => "bg-sky-50 text-sky-700 border border-sky-200",
+        "RoleChanged" => "bg-amber-50 text-amber-800 border border-amber-200",
+        "UserDeleted" => "bg-rose-50 text-rose-700 border border-rose-200",
+        _ => "bg-slate-100 text-slate-700 border border-slate-200"
     };
 }

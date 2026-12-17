@@ -7,7 +7,7 @@
     <div class="flex items-center gap-2.5">
         <a href="students"
            class="h-8 px-3 rounded-lg bg-white hover:bg-slate-50 !text-slate-700 border border-slate-200 shadow-xs text-xs font-semibold !no-underline inline-flex items-center gap-1.5 transition">
-            <i class="bi bi-arrow-left"></i>
+            <i class="fa-solid fa-arrow-left"></i>
             <span>Back</span>
         </a>
         <div class="flex items-center gap-2">
@@ -30,7 +30,7 @@
     {
         <div class="bg-white rounded-xl border border-slate-200/90 shadow-xs p-8 text-center space-y-3">
             <div class="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 mx-auto flex items-center justify-center text-xl">
-                <i class="bi bi-person-x-fill"></i>
+                <i class="fa-solid fa-user-xmark"></i>
             </div>
             <div>
                 <h6 class="m-0 text-sm font-extrabold text-slate-900">Student Record Not Found</h6>
@@ -46,7 +46,7 @@
     }
     else
     {
-        <!-- 1. TOP STUDENT PROFILE HERO CARD (Compact 360° Personal & Guardian Identity) -->
+        <!-- 1. TOP STUDENT PROFILE HERO CARD -->
         <section class="bg-white rounded-xl border border-slate-200/90 shadow-xs p-3.5 shrink-0">
             <div class="flex flex-col xl:flex-row xl:items-start justify-between gap-3">
 
@@ -70,61 +70,61 @@
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <h1 class="m-0 text-base font-extrabold text-slate-900 tracking-tight truncate">@student.StudentName</h1>
-                            <span class="font-mono text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md">
+                            <span class="font-mono text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md">
                                 @student.StudentId
                             </span>
-                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md @(student.Status == "Active" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : student.Status == "Completed" ? "bg-indigo-50 text-indigo-700 border border-indigo-200" : "bg-slate-100 text-slate-600 border border-slate-300")">
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-md @(student.Status == "Active" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : student.Status == "Completed" ? "bg-indigo-50 text-indigo-700 border border-indigo-200" : "bg-slate-100 text-slate-600 border border-slate-300")">
                                 @student.Status
                             </span>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-xs text-slate-600">
                             <span class="inline-flex items-center gap-1">
-                                <i class="bi bi-person text-slate-400"></i>
+                                <i class="fa-solid fa-user text-slate-400"></i>
                                 <span>S/O: <strong class="font-semibold text-slate-800">@(string.IsNullOrWhiteSpace(student.FatherName) ? "—" : student.FatherName)</strong></span>
                             </span>
-                            <span class="inline-flex items-center gap-1 font-mono text-[11px]">
-                                <i class="bi bi-telephone text-indigo-500"></i>
+                            <span class="inline-flex items-center gap-1 font-mono text-xs">
+                                <i class="fa-solid fa-phone text-indigo-500"></i>
                                 <span class="text-slate-800 font-medium">@(string.IsNullOrWhiteSpace(student.Contact) ? "—" : student.Contact)</span>
                                 @if (!string.IsNullOrWhiteSpace(student.Contact))
                                 {
                                     <a href="@($"https://wa.me/{CleanPhone(student.Contact)}")" target="_blank"
                                        title="Message on WhatsApp"
-                                       class="ml-0.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-600 hover:bg-emerald-100 !no-underline transition">
-                                        <i class="bi bi-whatsapp text-[11px]"></i>
+                                       class="ml-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-600 hover:bg-emerald-100 !no-underline transition">
+                                        <i class="fa-brands fa-whatsapp text-xs"></i>
                                     </a>
                                 }
                             </span>
-                            <span class="inline-flex items-center gap-1 text-[11px] text-slate-500">
-                                <i class="bi bi-envelope text-slate-400"></i>
+                            <span class="inline-flex items-center gap-1 text-xs text-slate-500">
+                                <i class="fa-solid fa-envelope text-slate-400"></i>
                                 <span>@(string.IsNullOrWhiteSpace(student.Email) ? "No email recorded" : student.Email)</span>
                             </span>
                         </div>
 
-                        <!-- Compact Metadata Strip (Personal & Guardian Details) -->
-                        <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-x-4 gap-y-1.5 mt-2.5 pt-2 border-t border-slate-100 text-[11px]">
+                        <!-- Compact Metadata Strip -->
+                        <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-x-4 gap-y-1.5 mt-2.5 pt-2 border-t border-slate-100 text-xs">
                             <div>
-                                <span class="text-slate-400 block text-[10px] uppercase font-semibold">Gender / Caste</span>
+                                <span class="text-slate-500 block text-xs font-semibold">Gender / Caste</span>
                                 <span class="font-semibold text-slate-700">@student.Gender • @student.Caste</span>
                             </div>
                             <div>
-                                <span class="text-slate-400 block text-[10px] uppercase font-semibold">DOB (Age)</span>
+                                <span class="text-slate-500 block text-xs font-semibold">DOB (Age)</span>
                                 <span class="font-semibold text-slate-700">@FormatDobWithAge(student.DOB)</span>
                             </div>
                             <div>
-                                <span class="text-slate-400 block text-[10px] uppercase font-semibold">Form-B / CNIC</span>
+                                <span class="text-slate-500 block text-xs font-semibold">Form-B / CNIC</span>
                                 <span class="font-mono font-semibold text-slate-700">@(string.IsNullOrWhiteSpace(student.FormB) ? "—" : student.FormB)</span>
                             </div>
                             <div>
-                                <span class="text-slate-400 block text-[10px] uppercase font-semibold">Father CNIC</span>
+                                <span class="text-slate-500 block text-xs font-semibold">Father CNIC</span>
                                 <span class="font-mono font-semibold text-slate-700">@(string.IsNullOrWhiteSpace(student.FatherCNIC) ? "—" : student.FatherCNIC)</span>
                             </div>
                             <div>
-                                <span class="text-slate-400 block text-[10px] uppercase font-semibold">Father Contact</span>
+                                <span class="text-slate-500 block text-xs font-semibold">Father Contact</span>
                                 <span class="font-mono font-semibold text-slate-700">@(string.IsNullOrWhiteSpace(student.FatherContact) ? "—" : student.FatherContact)</span>
                             </div>
                             <div>
-                                <span class="text-slate-400 block text-[10px] uppercase font-semibold">Religion / Prof.</span>
+                                <span class="text-slate-500 block text-xs font-semibold">Religion / Prof.</span>
                                 <span class="font-semibold text-slate-700">
                                     @(string.IsNullOrWhiteSpace(student.Religion) ? "Islam" : student.Religion)
                                     @(string.IsNullOrWhiteSpace(student.Profession) ? "" : $" • {student.Profession}")
@@ -140,14 +140,14 @@
                         <button type="button"
                                 class="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 border-0 !text-white text-xs font-semibold shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer"
                                 @onclick="OpenCollectFeePopup">
-                            <i class="bi bi-cash-stack"></i>
+                            <i class="fa-solid fa-money-bill-wave"></i>
                             <span>+ Collect Fee</span>
                         </button>
 
                         <button type="button"
                                 class="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-semibold shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer"
                                 @onclick="OpenEnrollCoursePopup">
-                            <i class="bi bi-journal-plus"></i>
+                            <i class="fa-solid fa-book-medical"></i>
                             <span>+ Enroll Course</span>
                         </button>
 
@@ -155,7 +155,7 @@
                                 class="h-8 px-2.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition inline-flex items-center gap-1 cursor-pointer"
                                 title="Edit Student Profile"
                                 @onclick="OpenEditStudentPopup">
-                            <i class="bi bi-pencil-square text-slate-500"></i>
+                            <i class="fa-solid fa-pen-to-square text-slate-500"></i>
                             <span class="hidden sm:inline">Edit</span>
                         </button>
 
@@ -163,7 +163,7 @@
                                 class="h-8 px-2.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition inline-flex items-center gap-1 cursor-pointer"
                                 title="Print Fee Challan / Slip"
                                 @onclick="() => OpenFeeSlipPopup(VisibleLedgers.FirstOrDefault())">
-                            <i class="bi bi-printer text-slate-500"></i>
+                            <i class="fa-solid fa-print text-slate-500"></i>
                             <span class="hidden sm:inline">Slip</span>
                         </button>
 
@@ -173,14 +173,14 @@
                                     class="h-8 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:!text-white border border-rose-200 hover:border-rose-600 text-xs font-semibold transition inline-flex items-center gap-1 cursor-pointer"
                                     title="Delete Student Record (Admin Only)"
                                     @onclick="OpenDeleteStudentPopup">
-                                <i class="bi bi-trash"></i>
+                                <i class="fa-solid fa-trash"></i>
                                 <span class="hidden sm:inline">Delete</span>
                             </button>
                         }
                     </div>
 
-                    <div class="inline-flex items-center gap-1.5 text-[11px] text-slate-500 bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-lg max-w-md">
-                        <i class="bi bi-geo-alt-fill text-rose-500 shrink-0"></i>
+                    <div class="inline-flex items-center gap-1.5 text-xs text-slate-500 bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-lg max-w-md">
+                        <i class="fa-solid fa-location-dot text-rose-500 shrink-0"></i>
                         <span class="truncate">@(string.IsNullOrWhiteSpace(student.Address) ? "Address not recorded" : student.Address)</span>
                     </div>
                 </div>
@@ -194,12 +194,12 @@
             <section class="lg:col-span-5 bg-white rounded-xl border border-slate-200/90 shadow-xs p-3.5 flex flex-col">
                 <div class="flex items-center justify-between pb-2 mb-2.5 border-b border-slate-100">
                     <div class="flex items-center gap-2">
-                        <span class="w-5 h-5 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center text-xs">
-                            <i class="bi bi-layers-fill"></i>
+                        <span class="w-6 h-6 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center text-xs">
+                            <i class="fa-solid fa-layer-group"></i>
                         </span>
                         <h2 class="m-0 text-xs font-bold uppercase tracking-wide text-slate-800">Enrolled Courses</h2>
                     </div>
-                    <span class="text-[11px] font-mono font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">
+                    <span class="text-xs font-mono font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">
                         @student.Enrollments.Count Course@(student.Enrollments.Count == 1 ? "" : "s")
                     </span>
                 </div>
@@ -213,7 +213,10 @@
                 else
                 {
                     <div class="space-y-2.5">
-                        @foreach (var enr in student.Enrollments)
+                        @foreach (var enr in student.Enrollments
+                            .OrderByDescending(e => e.EntryDate)
+                            .ThenByDescending(e => e.EnrollmentSessions.Any() ? e.EnrollmentSessions.Max(s => s.StartDate) : DateOnly.MinValue)
+                            .ThenByDescending(e => e.CourseId))
                         {
                             var latestSession = enr.EnrollmentSessions
                                 .OrderByDescending(s => s.StartDate)
@@ -235,23 +238,27 @@
                             decimal totalPaid = enrLedgers.SelectMany(l => l.FeeTransactions).Sum(t => t.AmountPaid);
                             decimal remainingDue = Math.Max(0, totalBilled - totalPaid);
                             int feePct = totalBilled > 0 ? Math.Min(100, (int)Math.Round((totalPaid / totalBilled) * 100)) : 100;
-                            int courseProgressPct = 0; // Placeholder until Course Progress module is implemented
+                            int courseProgressPct = 0;
                             bool isMuted = sessionStatus is "Disabled" or "Cancelled" or "Left";
+
+                            var cleanReasonOrNote = !string.IsNullOrWhiteSpace(latestSession?.LeavingReason)
+                                ? latestSession.LeavingReason
+                                : StripAuditNotes(latestSession?.Notes);
 
                             <div class="p-3 rounded-xl border transition space-y-2.5 @(isMuted ? "border-slate-200 bg-slate-100/70 opacity-85" : "border-slate-200/90 bg-slate-50/40 hover:bg-white")">
                                 <div class="flex items-start justify-between gap-2">
                                     <div class="min-w-0">
                                         <div class="flex flex-wrap items-center gap-1.5">
-                                            <span class="font-mono text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded">
+                                            <span class="font-mono text-xs font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded-md">
                                                 @enr.CourseId
                                             </span>
-                                            <span class="text-[10px] text-slate-400">Enrolled: @startDateDisplay</span>
+                                            <span class="text-xs text-slate-400">Enrolled: @startDateDisplay</span>
                                         </div>
-                                        <h3 class="m-0 text-xs font-extrabold text-slate-900 mt-1 @(sessionStatus == "Cancelled" ? "line-through text-slate-500" : "")">
+                                        <h3 class="m-0 text-sm font-extrabold text-slate-900 mt-1 @(sessionStatus == "Cancelled" ? "line-through text-slate-500" : "")">
                                             @courseTitle
                                         </h3>
-                                        <p class="m-0 text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                                            <i class="bi bi-cash text-slate-400"></i>
+                                        <p class="m-0 text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                                            <i class="fa-solid fa-money-bill text-slate-400"></i>
                                             <span>Monthly Fee: <strong class="font-mono text-slate-700">Rs. @monthlyFee.ToString("N0")</strong> / mo</span>
                                         </p>
                                     </div>
@@ -262,25 +269,25 @@
                                         </span>
 
                                         <button type="button"
-                                                class="h-6 px-2 rounded-md bg-white hover:bg-indigo-600 text-slate-700 hover:!text-white border border-slate-200 hover:border-indigo-600 text-[11px] font-semibold transition inline-flex items-center gap-1 cursor-pointer"
+                                                class="h-8 px-2.5 rounded-md bg-white hover:bg-indigo-600 text-slate-700 hover:!text-white border border-slate-200 hover:border-indigo-600 text-xs font-semibold transition inline-flex items-center gap-1 cursor-pointer"
                                                 title="Manage / Edit Enrolled Course"
                                                 @onclick="() => OpenManageCoursePopup(enr)">
-                                            <i class="bi bi-sliders"></i>
+                                            <i class="fa-solid fa-sliders"></i>
                                             <span>Edit</span>
                                         </button>
                                     </div>
                                 </div>
 
-                                @if (!string.IsNullOrWhiteSpace(latestSession?.LeavingReason) || !string.IsNullOrWhiteSpace(latestSession?.Notes))
+                                @if (!string.IsNullOrWhiteSpace(cleanReasonOrNote))
                                 {
-                                    <div class="px-2.5 py-1.5 rounded-lg bg-amber-50/80 border border-amber-200/70 text-[11px] text-amber-800 flex items-center gap-1.5">
-                                        <i class="bi bi-info-circle-fill text-amber-500"></i>
-                                        <span>@(latestSession?.LeavingReason ?? latestSession?.Notes)</span>
+                                    <div class="px-2.5 py-1.5 rounded-lg bg-amber-50/80 border border-amber-200/70 text-xs text-amber-800 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-circle-info text-amber-500"></i>
+                                        <span>@cleanReasonOrNote</span>
                                     </div>
                                 }
 
-                                <!-- Financial Mini Breakdown (4 Columns) -->
-                                <div class="grid grid-cols-4 gap-1.5 bg-white p-2 rounded-lg border border-slate-200/70 text-[10px]">
+                                <!-- Financial Mini Breakdown -->
+                                <div class="grid grid-cols-4 gap-1.5 bg-white p-2 rounded-lg border border-slate-200/70 text-xs">
                                     <div>
                                         <span class="text-slate-400 block">Billed</span>
                                         <span class="font-mono font-bold text-slate-700 tabular-nums">Rs. @totalBilled.ToString("N0")</span>
@@ -301,15 +308,15 @@
                                     </div>
                                 </div>
 
-                                <!-- Dual Progress Bars: Fee Clearance & Course Syllabus -->
-                                <div class="grid grid-cols-2 gap-3 pt-0.5 text-[10px]">
+                                <!-- Dual Progress Bars -->
+                                <div class="grid grid-cols-2 gap-3 pt-0.5 text-xs">
                                     <div>
                                         <div class="flex justify-between font-semibold mb-1">
                                             <span class="text-slate-500">Fee Cleared</span>
                                             <span class="font-mono @(feePct == 100 ? "text-emerald-600" : "text-amber-600")">@feePct%</span>
                                         </div>
-                                        <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                                            <div class="h-full @(feePct == 100 ? "bg-emerald-500" : "bg-amber-500") rounded-full transition-all"
+                                        <div class="w-full h-1.5 bg-slate-200 rounded-md overflow-hidden">
+                                            <div class="h-full @(feePct == 100 ? "bg-emerald-500" : "bg-amber-500") rounded-md transition-all"
                                                  style="width: @($"{feePct}%")"></div>
                                         </div>
                                     </div>
@@ -319,8 +326,8 @@
                                             <span class="text-slate-500">Course Progress</span>
                                             <span class="font-mono text-indigo-600">@courseProgressPct%</span>
                                         </div>
-                                        <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                                            <div class="h-full bg-indigo-600 rounded-full transition-all"
+                                        <div class="w-full h-1.5 bg-slate-200 rounded-md overflow-hidden">
+                                            <div class="h-full bg-indigo-600 rounded-md transition-all"
                                                  style="width: @($"{courseProgressPct}%")"></div>
                                         </div>
                                     </div>
@@ -335,8 +342,8 @@
             <section class="lg:col-span-7 bg-white rounded-xl border border-slate-200/90 shadow-xs p-3.5 flex flex-col">
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2.5 border-b border-slate-100">
                     <div class="flex items-center gap-2">
-                        <span class="w-5 h-5 rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs">
-                            <i class="bi bi-receipt"></i>
+                        <span class="w-6 h-6 rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs">
+                            <i class="fa-solid fa-receipt"></i>
                         </span>
                         <h2 class="m-0 text-xs font-bold uppercase tracking-wide text-slate-800">
                             Fee Ledger &amp; Transactions
@@ -345,8 +352,8 @@
 
                     <!-- Course Filter Dropdown -->
                     <div class="flex items-center gap-1.5">
-                        <label class="text-[11px] text-slate-500 font-medium m-0">Filter:</label>
-                        <select class="h-7 text-[11px] font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2 text-slate-700 focus:outline-none focus:border-indigo-500"
+                        <label class="text-xs text-slate-500 font-medium m-0">Filter:</label>
+                        <select class="h-8 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2.5 text-slate-700 focus:outline-none focus:border-indigo-500"
                                 @bind="selectedLedgerCourseFilter">
                             <option value="ALL">All Enrolled Courses (@student.Enrollments.Count)</option>
                             @foreach (var enr in student.Enrollments)
@@ -357,12 +364,11 @@
                     </div>
                 </div>
 
-                <!-- Employee Restricted Visibility Notice Banner -->
                 @if (!CanViewFullFeeHistory)
                 {
-                    <div class="mb-2.5 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200/90 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-800">
+                    <div class="mb-2.5 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200/90 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-800">
                         <div class="flex items-center gap-2">
-                            <i class="bi bi-shield-exclamation text-amber-600 text-xs"></i>
+                            <i class="fa-solid fa-shield-halved text-amber-600 text-xs"></i>
                             <span>
                                 <strong>Employee View:</strong> Showing current &amp; previous month fee records plus any unpaid dues.
                                 @if (HiddenOlderPaidCount > 0)
@@ -374,25 +380,25 @@
                     </div>
                 }
 
-                <!-- Summary KPI Strip (4 Cards) -->
+                <!-- Summary KPI Strip -->
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2.5">
-                    <div class="p-2 rounded-lg bg-slate-50 border border-slate-200/80">
-                        <span class="text-[10px] font-semibold uppercase text-slate-400 block">Net Payable</span>
-                        <span class="font-mono text-xs sm:text-sm font-bold text-slate-800 tabular-nums">Rs. @VisibleNetPayable.ToString("N0")</span>
+                    <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
+                        <span class="text-xs font-semibold text-slate-500 block">Net Payable</span>
+                        <span class="font-mono text-sm font-bold text-slate-800 tabular-nums">Rs. @VisibleNetPayable.ToString("N0")</span>
                     </div>
-                    <div class="p-2 rounded-lg bg-slate-50 border border-slate-200/80">
-                        <span class="text-[10px] font-semibold uppercase text-slate-400 block">Total Discount</span>
-                        <span class="font-mono text-xs sm:text-sm font-bold text-indigo-600 tabular-nums">Rs. @VisibleTotalDiscount.ToString("N0")</span>
+                    <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
+                        <span class="text-xs font-semibold text-slate-500 block">Total Discount</span>
+                        <span class="font-mono text-sm font-bold text-indigo-600 tabular-nums">Rs. @VisibleTotalDiscount.ToString("N0")</span>
                     </div>
-                    <div class="p-2 rounded-lg bg-emerald-50/60 border border-emerald-200/80">
-                        <span class="text-[10px] font-semibold uppercase text-emerald-700 block">Total Paid</span>
-                        <span class="font-mono text-xs sm:text-sm font-bold text-emerald-700 tabular-nums">Rs. @VisibleTotalPaid.ToString("N0")</span>
+                    <div class="p-2.5 rounded-lg bg-emerald-50/60 border border-emerald-200/80">
+                        <span class="text-xs font-semibold text-emerald-700 block">Total Paid</span>
+                        <span class="font-mono text-sm font-bold text-emerald-700 tabular-nums">Rs. @VisibleTotalPaid.ToString("N0")</span>
                     </div>
-                    <div class="p-2 rounded-lg @(VisibleRemainingDue == 0 ? "bg-emerald-50/70 border border-emerald-200/80" : "bg-rose-50/70 border border-rose-200/80")">
-                        <span class="text-[10px] font-semibold uppercase @(VisibleRemainingDue == 0 ? "text-emerald-700" : "text-rose-700") block">
+                    <div class="p-2.5 rounded-lg @(VisibleRemainingDue == 0 ? "bg-emerald-50/70 border border-emerald-200/80" : "bg-rose-50/70 border border-rose-200/80")">
+                        <span class="text-xs font-semibold @(VisibleRemainingDue == 0 ? "text-emerald-700" : "text-rose-700") block">
                             @(VisibleRemainingDue == 0 ? "Balance Cleared" : "Remaining Due")
                         </span>
-                        <span class="font-mono text-xs sm:text-sm font-bold tabular-nums @(VisibleRemainingDue == 0 ? "text-emerald-700" : "text-rose-700")">
+                        <span class="font-mono text-sm font-bold tabular-nums @(VisibleRemainingDue == 0 ? "text-emerald-700" : "text-rose-700")">
                             Rs. @VisibleRemainingDue.ToString("N0")
                         </span>
                     </div>
@@ -401,7 +407,7 @@
                 <!-- Monthly & Admission Fee Ledgers Table -->
                 <div class="overflow-x-auto border border-slate-200/80 rounded-lg">
                     <table class="w-full text-left border-collapse">
-                        <thead class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600">
                             <tr>
                                 <th class="py-2 px-2.5">Month / Head</th>
                                 <th class="py-2 px-2.5">Course</th>
@@ -431,47 +437,47 @@
 
                                     <tr class="hover:bg-slate-50/90 transition">
                                         <td class="py-2 px-2.5 whitespace-nowrap">
-                                            <div class="text-[11px] font-bold text-slate-800">@monthLabel</div>
-                                            <div class="text-[10px] text-slate-400">@ledger.Head</div>
+                                            <div class="text-xs font-bold text-slate-800">@monthLabel</div>
+                                            <div class="text-xs text-slate-400">@ledger.Head</div>
                                         </td>
-                                        <td class="py-2 px-2.5 text-[11px] font-semibold text-slate-800 max-w-[165px] truncate" title="@ledger.CourseFullName">
+                                        <td class="py-2 px-2.5 text-xs font-semibold text-slate-800 max-w-[165px] truncate" title="@ledger.CourseFullName">
                                             @ledger.CourseFullName
                                         </td>
-                                        <td class="py-2 px-2.5 font-mono text-[11px] font-semibold text-slate-700 text-right whitespace-nowrap tabular-nums">
+                                        <td class="py-2 px-2.5 font-mono text-xs font-semibold text-slate-700 text-right whitespace-nowrap tabular-nums">
                                             Rs. @ledger.TotalAmount.ToString("N0")
                                         </td>
-                                        <td class="py-2 px-2.5 font-mono text-[11px] font-bold text-emerald-700 text-right whitespace-nowrap tabular-nums">
+                                        <td class="py-2 px-2.5 font-mono text-xs font-bold text-emerald-700 text-right whitespace-nowrap tabular-nums">
                                             Rs. @paid.ToString("N0")
                                         </td>
-                                        <td class="py-2 px-2.5 font-mono text-[11px] font-bold text-right whitespace-nowrap tabular-nums @(due > 0 ? "text-rose-600" : "text-slate-400")">
+                                        <td class="py-2 px-2.5 font-mono text-xs font-bold text-right whitespace-nowrap tabular-nums @(due > 0 ? "text-rose-600" : "text-slate-400")">
                                             Rs. @due.ToString("N0")
                                         </td>
                                         <td class="py-2 px-2.5 whitespace-nowrap">
                                             @if (due == 0)
                                             {
-                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
                                                     Paid
                                                 </span>
                                             }
                                             else if (paid > 0)
                                             {
-                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">
+                                                <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">
                                                     Partial
                                                 </span>
                                             }
                                             else
                                             {
-                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">
+                                                <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">
                                                     Unpaid
                                                 </span>
                                             }
                                         </td>
                                         <td class="py-2 px-2.5 text-center">
                                             <button type="button"
-                                                    class="p-1 rounded-md border-0 bg-transparent text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition inline-flex items-center justify-center cursor-pointer"
+                                                    class="p-1.5 rounded-md border-0 bg-transparent text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition inline-flex items-center justify-center cursor-pointer"
                                                     title="View Receipt Slip"
                                                     @onclick="() => OpenFeeSlipPopup(ledger)">
-                                                <i class="bi bi-file-earmark-text"></i>
+                                                <i class="fa-solid fa-file-lines"></i>
                                             </button>
                                         </td>
                                     </tr>
@@ -484,25 +490,25 @@
                 <!-- Recent Payment Receipts Sub-List -->
                 <div class="mt-3 pt-2.5 border-t border-slate-100">
                     <div class="flex items-center justify-between mb-2">
-                        <span class="text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                        <span class="text-xs font-bold uppercase tracking-wide text-slate-600">
                             Payment Receipts (@VisibleTransactions.Count)
                         </span>
                     </div>
                     @if (!VisibleTransactions.Any())
                     {
-                        <div class="text-[11px] text-slate-400 italic">No payment receipts recorded for visible ledgers.</div>
+                        <div class="text-xs text-slate-400 italic">No payment receipts recorded for visible ledgers.</div>
                     }
                     else
                     {
                         <div class="space-y-1.5">
                             @foreach (var tx in VisibleTransactions)
                             {
-                                <div class="px-3 py-2 rounded-lg bg-slate-50/70 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                <div class="px-3 py-2 rounded-lg bg-slate-50/70 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
                                     <div class="flex items-center gap-2 min-w-0">
                                         <span class="font-mono font-bold text-indigo-600">TXN-@tx.TransactionId.ToString("D4")</span>
                                         <span class="text-slate-300">•</span>
                                         <span class="font-semibold text-slate-800 truncate">@tx.CourseName</span>
-                                        <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-700">
+                                        <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700">
                                             @tx.PaymentMethod
                                         </span>
                                     </div>
@@ -518,39 +524,40 @@
             </section>
         </div>
 
-        <!-- ===================================================================== -->
-        <!-- SEPARATE MODULAR POPUP COMPONENTS (In Same Students Namespace)        -->
-        <!-- ===================================================================== -->
-        <EditStudentModal IsOpen="@showEditStudentModal"
+        <!-- SEPARATE MODULAR POPUP COMPONENTS (Wrapped with high z-index to stay above Top Bar) -->
+        <div class="relative z-[9999]">
+            <EditStudentModal IsOpen="@showEditStudentModal"
+                              Student="@student"
+                              OnClose="CloseAllPopups"
+                              OnSaved="ReloadStudentAsync" />
+
+            <ManageCourseModal IsOpen="@showManageCourseModal"
+                               Student="@student"
+                               Enrollment="@selectedEnrollmentForModal"
+                               OnClose="CloseAllPopups"
+                               OnSaved="ReloadStudentAsync"
+                               OnRequestEnrollCourse="OpenEnrollCoursePopup" />
+
+            <DeleteStudentModal IsOpen="@(showDeleteStudentModal && isAdmin)"
+                                Student="@student"
+                                OnClose="CloseAllPopups"
+                                OnDeleted="HandleStudentDeleted" />
+
+            <CollectFeeModal IsOpen="@showCollectFeeModal"
+                             Student="@student"
+                             Ledgers="@AllStudentLedgers"
+                             OnClose="CloseAllPopups"
+                             OnSaved="ReloadStudentAsync" />
+
+            <EnrollCourseModal IsOpen="@showEnrollCourseModal"
+                               Student="@student"
+                               OnClose="CloseAllPopups"
+                               OnSaved="ReloadStudentAsync" />
+
+            <FeeSlipModal IsOpen="@showFeeSlipModal"
                           Student="@student"
-                          OnClose="CloseAllPopups"
-                          OnSaved="ReloadStudentAsync" />
-
-        <ManageCourseModal IsOpen="@showManageCourseModal"
-                           Student="@student"
-                           Enrollment="@selectedEnrollmentForModal"
-                           OnClose="CloseAllPopups"
-                           OnSaved="ReloadStudentAsync" />
-
-        <DeleteStudentModal IsOpen="@(showDeleteStudentModal && isAdmin)"
-                            Student="@student"
-                            OnClose="CloseAllPopups"
-                            OnDeleted="HandleStudentDeleted" />
-
-        <CollectFeeModal IsOpen="@showCollectFeeModal"
-                         Student="@student"
-                         Ledgers="@AllStudentLedgers"
-                         OnClose="CloseAllPopups"
-                         OnSaved="ReloadStudentAsync" />
-
-        <EnrollCourseModal IsOpen="@showEnrollCourseModal"
-                           Student="@student"
-                           OnClose="CloseAllPopups"
-                           OnSaved="ReloadStudentAsync" />
-
-        <FeeSlipModal IsOpen="@showFeeSlipModal"
-                      Student="@student"
-                      Ledger="@selectedLedgerForSlip"
-                      OnClose="CloseAllPopups" />
+                          Ledger="@selectedLedgerForSlip"
+                          OnClose="CloseAllPopups" />
+        </div>
     }
 </div>

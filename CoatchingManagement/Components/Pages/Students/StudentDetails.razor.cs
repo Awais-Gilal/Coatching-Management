@@ -225,6 +225,19 @@ public partial class StudentDetails : ComponentBase
     // =========================================================================
     // DISPLAY & PARSING HELPERS
     // =========================================================================
+    private static string? StripAuditNotes(string? notes)
+    {
+        if (string.IsNullOrWhiteSpace(notes)) return null;
+
+        var cleanedParts = notes
+            .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(p => !p.StartsWith("[Re-opened by", StringComparison.OrdinalIgnoreCase) &&
+                        !p.StartsWith("[Status changed by", StringComparison.OrdinalIgnoreCase));
+
+        var result = string.Join(" | ", cleanedParts).Trim();
+        return string.IsNullOrWhiteSpace(result) ? null : result;
+    }
+
     private static bool TryParseStudentCompositeKey(string rawId, out int keyYear, out int keyMon, out int keyNo)
     {
         keyYear = 0;

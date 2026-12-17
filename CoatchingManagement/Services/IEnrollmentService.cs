@@ -35,12 +35,32 @@ namespace CoatchingManagement.Services
             string? notes = null,
             CancellationToken cancellationToken = default);
 
+        Task<ServiceResult<EnrollmentSession>> ReopenSessionAsync(
+            int sessionId,
+            string? reason = null,
+            CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<EnrollmentSession>> UpdateSessionStatusAsync(
+            int sessionId,
+            string newStatus,
+            string? reason = null,
+            CancellationToken cancellationToken = default);
+
         Task<ServiceResult<Enrollment>> UpdateEnrollmentMetaAsync(
             int keyYear,
             int keyMon,
             int keyNo,
             string courseId,
             string? certNo,
+            CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<Enrollment>> UpdateEnrollmentMetaCourseAsync(
+            int keyYear,
+            int keyMon,
+            int keyNo,
+            string courseId,
+            string updatedCourseId,
+            bool updateLedgerCourseNames = true,
             CancellationToken cancellationToken = default);
 
         Task<ServiceResult<List<Enrollment>>> GetEnrollmentsByStudentAsync(
