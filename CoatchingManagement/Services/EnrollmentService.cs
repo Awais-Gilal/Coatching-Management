@@ -221,7 +221,7 @@ namespace CoatchingManagement.Services
                                 StudentFullName = student.StudentName,
                                 CourseFullName = course.CourseName,
                                 Head = "Admission Fee",
-                                CreatedAt = today,
+                                CreatedAt = now,
                                 CreatedByUserId = actorUserId,
                                 CreatedByName = actorName
                             };

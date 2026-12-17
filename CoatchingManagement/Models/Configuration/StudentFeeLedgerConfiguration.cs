@@ -8,7 +8,7 @@ namespace CoatchingManagement.Models.Configuration
         {
             builder.HasKey(x => x.FeeLedgerId);
             builder.Property(x => x.FeeLedgerId).ValueGeneratedOnAdd();
-            builder.HasIndex(x => new { x.SessionId, x.FeeMonth, x.FeeYear }).IsUnique().HasFilter("[SessionId] IS NOT NULL");
+            builder.HasIndex(x => new { x.SessionId, x.FeeMonth, x.FeeYear, x.Head }).IsUnique().HasFilter("[SessionId] IS NOT NULL");
             builder.Property(x => x.StudentFullName).IsRequired().HasMaxLength(100);
             builder.Property(x => x.CourseFullName).IsRequired().HasMaxLength(100);
             builder.Property(x => x.Head).IsRequired().HasMaxLength(50);

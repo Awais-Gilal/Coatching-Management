@@ -129,7 +129,7 @@ namespace CoatchingManagement.Services
                     StudentFullName = student.StudentName,
                     CourseFullName = course.CourseName,
                     Head = "Monthly Fee",
-                    CreatedAt = DateOnly.FromDateTime(DateTime.Now),
+                    CreatedAt = DateTime.Now,
                     CreatedByUserId = actorUserId,
                     CreatedByName = actorName
                 };
@@ -218,7 +218,7 @@ namespace CoatchingManagement.Services
                         StudentFullName = session.Enrollment.Student.StudentName,
                         CourseFullName = session.Enrollment.Course.CourseName,
                         Head = "Monthly Fee",
-                        CreatedAt = today,
+                        CreatedAt = DateTime.Now,
                         CreatedByUserId = actorUserId,
                         CreatedByName = actorName
                     });
@@ -491,6 +491,59 @@ namespace CoatchingManagement.Services
             {
                 _logger.LogError(ex, "Error fetching fee transactions.");
                 return ServiceResult<List<FeeTransaction>>.Fail($"Failed to load fee transactions: {ex.Message}");
+            }
+        }
+        public async Task<ServiceResult<bool>> DeleteTransactionAsync(
+    int transactionId,
+    CancellationToken cancellationToken = default)
+        {
+            if (transactionId <= 0)
+                return ServiceResult<bool>.Fail("Invalid transaction ID.");
+
+            try
+            {
+                var authState = await _authStateProvider.GetAuthenticationStateAsync();
+                var user = authState.User;
+
+                if (user.Identity?.IsAuthenticated != true)
+                    return ServiceResult<bool>.Fail("User is not authenticated.");
+
+                string? currentUserId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+                bool isAdmin = user.IsInRole("Admin");
+
+                await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+                var transaction = await db.FeeTransactions
+                    .FirstOrDefaultAsync(t => t.TransactionId == transactionId, cancellationToken);
+
+                if (transaction is null)
+                    return ServiceResult<bool>.Fail("Payment transaction not found.");
+
+                var age = DateTime.Now - transaction.PaymentDate;
+                if (age.TotalHours > 12)
+                    return ServiceResult<bool>.Fail("Transactions can only be deleted within 12 hours of payment.");
+
+                // Employee sirf apni receive ki hui payment delete kar sakta hai (12 ghante ke andar)
+                if (!isAdmin &&
+                    (string.IsNullOrWhiteSpace(currentUserId) ||
+                     !string.Equals(transaction.ReceivedByUserId, currentUserId, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return ServiceResult<bool>.Fail("You can only delete payments that you received.");
+                }
+
+                db.FeeTransactions.Remove(transaction);
+                await db.SaveChangesAsync(cancellationToken);
+
+                _logger.LogInformation(
+                    "Fee transaction {TxnId} (PKR {Amount}) deleted by UserId {UserId} (Admin: {IsAdmin}).",
+                    transactionId, transaction.AmountPaid, currentUserId, isAdmin);
+
+                return ServiceResult<bool>.Ok(true, $"Payment of Rs. {transaction.AmountPaid:N0} deleted and balance reversed.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error deleting fee transaction {TransactionId}.", transactionId);
+                return ServiceResult<bool>.Fail($"Failed to delete transaction: {ex.Message}");
             }
         }
     }

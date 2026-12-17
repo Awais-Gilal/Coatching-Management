@@ -13,7 +13,7 @@
 
 @if (IsOpen && Student is not null)
 {
-    <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+    <div class="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
          @onclick="HandleBackdropClick">
         <div class="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden"
              @onclick:stopPropagation="true">
@@ -51,7 +51,7 @@
                         class="px-3 py-1.5 rounded-t-lg text-xs font-bold border border-b-0 transition cursor-pointer flex items-center gap-1.5 @(activeTab == TabMode.AdvanceOrCustom ? "bg-white text-indigo-700 border-slate-200 shadow-2xs" : "bg-transparent text-slate-500 border-transparent hover:text-slate-800")"
                         @onclick="() => SwitchTab(TabMode.AdvanceOrCustom)">
                     <i class="fa-solid fa-calendar-plus"></i>
-                    <span>Advance / Custom Month</span>
+                    <span>Advance / Custom Fee</span>
                 </button>
             </div>
 
@@ -76,14 +76,14 @@
                             <div>
                                 <h6 class="m-0 text-sm font-extrabold text-slate-900">All Pending Dues Cleared!</h6>
                                 <p class="m-0 mt-1 text-xs text-slate-500">
-                                    No unpaid ledger exists right now. Need to collect advance or a specific month's fee?
+                                    No unpaid ledger exists right now. Need to collect advance, certificate, or a custom fee?
                                 </p>
                             </div>
                             <button type="button"
                                     class="h-8 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-semibold shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer"
                                     @onclick="() => SwitchTab(TabMode.AdvanceOrCustom)">
                                 <i class="fa-solid fa-calendar-plus"></i>
-                                <span>Pay Advance / Custom Month</span>
+                                <span>Pay Advance / Custom Fee</span>
                             </button>
                         </div>
                     }
@@ -209,17 +209,58 @@
                 }
                 else
                 {
+                    <!-- Fee Head Selector -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                Fee Head <span class="text-rose-600">*</span>
+                            </label>
+                            <select class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+                                    disabled="@isSubmitting"
+                                    value="@customHead"
+                                    @onchange="OnCustomHeadChanged">
+                                <option value="Monthly Fee">Monthly Fee</option>
+                                <option value="Certificate Fee">Certificate Fee</option>
+                                <option value="Exam Fee">Exam Fee</option>
+                                <option value="Other">Other / Custom Head</option>
+                            </select>
+                        </div>
+
+                        @if (customHead == "Other")
+                        {
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                    Custom Head Name <span class="text-rose-600">*</span>
+                                </label>
+                                <input type="text"
+                                       maxlength="50"
+                                       disabled="@isSubmitting"
+                                       placeholder="e.g. Fine, ID Card, Re-test"
+                                       class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+                                       @bind="customHeadText" />
+                            </div>
+                        }
+                    </div>
+
                     @if (!AvailableCourseSessions.Any())
                     {
-                        <div class="py-8 text-center text-xs text-slate-400">
-                            No enrolled course session found for this student. Please enroll the student in a course first.
+                        <div class="py-8 text-center space-y-2">
+                            <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center text-lg border border-slate-200">
+                                <i class="fa-solid fa-book-open"></i>
+                            </div>
+                            <h6 class="m-0 text-sm font-extrabold text-slate-800">No Eligible Courses Found</h6>
+                            <p class="m-0 text-xs text-slate-500">
+                                @(IsMonthlyFeeSelected
+                                    ? "Advance / monthly fees can only be collected for currently Active enrolled courses."
+                                    : "No active or completed course sessions found for this student.")
+                            </p>
                         </div>
                     }
                     else
                     {
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                Select Enrolled Course <span class="text-rose-600">*</span>
+                                Select Course <span class="text-rose-600">*</span>
                             </label>
                             <select class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
                                     disabled="@isSubmitting"
@@ -228,7 +269,7 @@
                                 @foreach (var item in AvailableCourseSessions)
                                 {
                                     <option value="@item.Session.SessionId">
-                                        @item.CourseName (@item.CourseId) — Started @item.Session.StartDate.ToString("dd MMM yyyy") [@(item.Session.Status ?? "Active")]
+                                        @item.CourseName (@item.CourseId) — [@item.Session.Status] Started @item.Session.StartDate.ToString("dd MMM yyyy")
                                     </option>
                                 }
                             </select>
@@ -269,8 +310,9 @@
                         @if (SelectedCustomCourseSession is not null)
                         {
                             var existingLedger = ExistingCustomMonthLedger;
-                            bool isAdmissionMonth = IsSessionStartMonth(SelectedCustomCourseSession.Session, customYear, customMonth);
-                            bool isBeforeStartMonth = IsBeforeSessionStartMonth(SelectedCustomCourseSession.Session, customYear, customMonth);
+                            bool isMonthly = IsMonthlyFeeSelected;
+                            bool isAdmissionMonth = isMonthly && IsSessionStartMonth(SelectedCustomCourseSession.Session, customYear, customMonth);
+                            bool isBeforeStartMonth = isMonthly && IsBeforeSessionStartMonth(SelectedCustomCourseSession.Session, customYear, customMonth);
 
                             @if (isBeforeStartMonth)
                             {
@@ -298,7 +340,7 @@
                                     <div class="px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
                                         <i class="fa-solid fa-circle-check text-emerald-600"></i>
                                         <span>
-                                            Ledger for <strong>@FormatMonthYear(customYear, customMonth)</strong> already exists and is <strong>Fully Paid (PKR @ToWholePkr(existingLedger.TotalAmount).ToString("N0"))</strong>.
+                                            <strong>@EffectiveCustomHead</strong> ledger for <strong>@FormatMonthYear(customYear, customMonth)</strong> already exists and is <strong>Fully Paid (PKR @ToWholePkr(existingLedger.TotalAmount).ToString("N0"))</strong>.
                                         </span>
                                     </div>
                                 }
@@ -307,7 +349,7 @@
                                     <div class="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
                                         <i class="fa-solid fa-receipt text-amber-600"></i>
                                         <span>
-                                            Ledger for <strong>@FormatMonthYear(customYear, customMonth)</strong> already exists with remaining due of <strong>PKR @existingDue.ToString("N0")</strong>. Payment will be added to it.
+                                            <strong>@EffectiveCustomHead</strong> ledger for <strong>@FormatMonthYear(customYear, customMonth)</strong> already exists with remaining due of <strong>PKR @existingDue.ToString("N0")</strong>. Payment will be added to it.
                                         </span>
                                     </div>
                                 }
@@ -317,7 +359,14 @@
                                 <div class="px-3 py-2 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs flex items-center gap-2">
                                     <i class="fa-solid fa-wand-magic-sparkles text-indigo-600"></i>
                                     <span>
-                                        New monthly ledger for <strong>@FormatMonthYear(customYear, customMonth)</strong> will be created automatically (Monthly Fee: <strong>PKR @SelectedCustomCourseSession.MonthlyFee.ToString("N0")</strong>).
+                                        @if (isMonthly)
+                                        {
+                                            <span>New monthly ledger for <strong>@FormatMonthYear(customYear, customMonth)</strong> will be created automatically (Monthly Fee: <strong>PKR @SelectedCustomCourseSession.MonthlyFee.ToString("N0")</strong>).</span>
+                                        }
+                                        else
+                                        {
+                                            <span>New <strong>@EffectiveCustomHead</strong> ledger for <strong>@FormatMonthYear(customYear, customMonth)</strong> will be created. Leave Paying Now as <strong>0</strong> to record it as Unpaid.</span>
+                                        }
                                     </span>
                                 </div>
                             }
@@ -329,14 +378,30 @@
 
                                 @if (existingLedger is null)
                                 {
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                        @if (!isMonthly)
+                                        {
+                                            <div>
+                                                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                                    Total Amount (PKR) <span class="text-rose-600">*</span>
+                                                </label>
+                                                <input type="number"
+                                                       min="@MaxLengths.MinPayableAmount"
+                                                       step="1"
+                                                       disabled="@isSubmitting"
+                                                       class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+                                                       value="@customTotalAmount"
+                                                       @oninput="OnCustomTotalAmountInput" />
+                                            </div>
+                                        }
+
                                         <div>
                                             <label class="block text-xs font-semibold text-slate-700 mb-1">
                                                 Discount (PKR)
                                             </label>
                                             <input type="number"
                                                    min="@MaxLengths.MinFeeAmount"
-                                                   max="@SelectedCustomCourseSession.MonthlyFee"
+                                                   max="@(isMonthly ? SelectedCustomCourseSession.MonthlyFee : customTotalAmount)"
                                                    step="1"
                                                    disabled="@isSubmitting"
                                                    class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white font-mono text-xs text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
@@ -344,12 +409,12 @@
                                                    @oninput="OnCustomDiscountInput" />
                                         </div>
 
-                                        <div>
+                                        <div class="@(isMonthly ? "sm:col-span-2" : "")">
                                             <div class="flex items-center justify-between mb-1">
                                                 <label class="text-xs font-semibold text-slate-700 m-0">
-                                                    Amount Paying Now (PKR) <span class="text-rose-600">*</span>
+                                                    Paying Now (PKR)
                                                 </label>
-                                                @if (customAmountPaid != maxPayableNow)
+                                                @if (customAmountPaid != maxPayableNow && maxPayableNow > 0)
                                                 {
                                                     <button type="button"
                                                             disabled="@isSubmitting"
@@ -360,11 +425,11 @@
                                                 }
                                             </div>
                                             <input type="number"
-                                                   min="@MaxLengths.MinPayableAmount"
+                                                   min="@MaxLengths.MinFeeAmount"
                                                    max="@maxPayableNow"
                                                    step="1"
                                                    disabled="@isSubmitting"
-                                                   class="h-9 w-full px-3 rounded-lg border @(customAmountPaid < MaxLengths.MinPayableAmount || customAmountPaid > maxPayableNow ? "border-rose-500 bg-rose-50/30" : "border-slate-300 bg-white") font-mono text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+                                                   class="h-9 w-full px-3 rounded-lg border @(customAmountPaid < MaxLengths.MinFeeAmount || customAmountPaid > maxPayableNow ? "border-rose-500 bg-rose-50/30" : "border-slate-300 bg-white") font-mono text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
                                                    value="@customAmountPaid"
                                                    @oninput="OnCustomAmountInput" />
                                         </div>
@@ -420,7 +485,7 @@
                                         <input type="text"
                                                maxlength="@MaxLengths.Remarks"
                                                disabled="@isSubmitting"
-                                               placeholder="e.g. Advance fee, Receipt #"
+                                               placeholder="e.g. Certificate fee, Receipt #"
                                                class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
                                                @bind="remarks" />
                                     </div>
@@ -428,7 +493,7 @@
 
                                 <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1 text-xs">
                                     <div class="flex justify-between text-slate-500">
-                                        <span>Net Payable (@FormatMonthYear(customYear, customMonth))</span>
+                                        <span>Net Payable (@EffectiveCustomHead • @FormatMonthYear(customYear, customMonth))</span>
                                         <span class="font-mono font-bold text-slate-800 tabular-nums">PKR @maxPayableNow.ToString("N0")</span>
                                     </div>
                                     <div class="flex justify-between text-emerald-700">
@@ -489,7 +554,11 @@
                         else
                         {
                             <i class="fa-solid fa-circle-check"></i>
-                            <span>@(ExistingCustomMonthLedger is null ? "Create Ledger & Pay" : "Record Payment")</span>
+                            <span>
+                                @(ExistingCustomMonthLedger is null
+                                    ? (customAmountPaid > MaxLengths.MinFeeAmount ? "Create Ledger & Pay" : "Create Ledger Only")
+                                    : "Record Payment")
+                            </span>
                         }
                     </button>
                 }
@@ -511,6 +580,9 @@
     private int selectedLedgerId;
     private int amountPaid;
 
+    private string customHead = "Monthly Fee";
+    private string customHeadText = string.Empty;
+    private int customTotalAmount;
     private int customSessionId;
     private int customMonth = DateTime.Now.Month;
     private int customYear = DateTime.Now.Year;
@@ -529,6 +601,14 @@
         string CourseName,
         int MonthlyFee);
 
+    private bool IsMonthlyFeeSelected =>
+        string.Equals(customHead, "Monthly Fee", StringComparison.OrdinalIgnoreCase);
+
+    private string EffectiveCustomHead =>
+        customHead == "Other"
+            ? (string.IsNullOrWhiteSpace(customHeadText) ? "Other Fee" : customHeadText.Trim())
+            : customHead;
+
     private List<StudentFeeLedger> PayableLedgers => Ledgers
         .Where(l => GetDueAmount(l) > MaxLengths.MinFeeAmount)
         .OrderBy(l => l.FeeYear)
@@ -541,6 +621,7 @@
 
     private int TotalStudentPendingDue => PayableLedgers.Sum(GetDueAmount);
 
+    // Har course ka sirf EK sab se naya eligible session (Active ko tarjih, warna latest Completed)
     private List<CourseSessionOption> AvailableCourseSessions
     {
         get
@@ -548,12 +629,28 @@
             if (Student is null) return new();
 
             return Student.Enrollments
-                .SelectMany(e => e.EnrollmentSessions.Select(s => new CourseSessionOption(
-                    s,
-                    e.CourseId,
-                    e.Course?.CourseName ?? e.CourseId,
-                    ToWholePkr(e.Course?.MonthlyFee ?? 0m))))
-                .OrderByDescending(x => x.Session.Status == "Active")
+                .Select(e =>
+                {
+                    var latestEligibleSession = e.EnrollmentSessions
+                        .Where(s =>
+                            string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase) ||
+                            (!IsMonthlyFeeSelected && string.Equals(s.Status, "Completed", StringComparison.OrdinalIgnoreCase)))
+                        .OrderByDescending(s => string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                        .ThenByDescending(s => s.StartDate)
+                        .ThenByDescending(s => s.SessionId)
+                        .FirstOrDefault();
+
+                    return latestEligibleSession is null
+                        ? null
+                        : new CourseSessionOption(
+                            latestEligibleSession,
+                            e.CourseId,
+                            e.Course?.CourseName ?? e.CourseId,
+                            ToWholePkr(e.Course?.MonthlyFee ?? 0m));
+                })
+                .Where(x => x is not null)
+                .Select(x => x!)
+                .OrderByDescending(x => string.Equals(x.Session.Status, "Active", StringComparison.OrdinalIgnoreCase))
                 .ThenByDescending(x => x.Session.StartDate)
                 .ThenByDescending(x => x.Session.SessionId)
                 .ToList();
@@ -569,18 +666,18 @@
             : Ledgers.FirstOrDefault(l =>
                 l.SessionId == SelectedCustomCourseSession.Session.SessionId &&
                 l.FeeMonth == customMonth &&
-                l.FeeYear == customYear);
+                l.FeeYear == customYear &&
+                string.Equals(l.Head, EffectiveCustomHead, StringComparison.OrdinalIgnoreCase));
 
     private List<int> SelectableYears
     {
         get
         {
             int currentYear = DateTime.Now.Year;
-            int minYear = Student?.Enrollments
-                .SelectMany(e => e.EnrollmentSessions)
-                .Select(s => s.StartDate.Year)
+            int minYear = AvailableCourseSessions
+                .Select(x => x.Session.StartDate.Year)
                 .DefaultIfEmpty(currentYear - 1)
-                .Min() ?? (currentYear - 1);
+                .Min();
 
             minYear = Math.Min(minYear, currentYear - 1);
             int maxYear = currentYear + 2;
@@ -599,8 +696,9 @@
             if (SelectedCustomCourseSession is null)
                 return MaxLengths.MinFeeAmount;
 
-            int safeDisc = Math.Clamp(customDiscount, MaxLengths.MinFeeAmount, SelectedCustomCourseSession.MonthlyFee);
-            return Math.Max(MaxLengths.MinFeeAmount, SelectedCustomCourseSession.MonthlyFee - safeDisc);
+            int baseAmount = IsMonthlyFeeSelected ? SelectedCustomCourseSession.MonthlyFee : customTotalAmount;
+            int safeDisc = Math.Clamp(customDiscount, MaxLengths.MinFeeAmount, baseAmount);
+            return Math.Max(MaxLengths.MinFeeAmount, baseAmount - safeDisc);
         }
     }
 
@@ -617,18 +715,30 @@
             if (SelectedCustomCourseSession is null || string.IsNullOrWhiteSpace(paymentMethod))
                 return false;
 
-            if (IsBeforeSessionStartMonth(SelectedCustomCourseSession.Session, customYear, customMonth) ||
-                IsSessionStartMonth(SelectedCustomCourseSession.Session, customYear, customMonth))
+            if (customHead == "Other" && string.IsNullOrWhiteSpace(customHeadText))
                 return false;
 
-            if (ExistingCustomMonthLedger is not null && GetDueAmount(ExistingCustomMonthLedger) <= MaxLengths.MinFeeAmount)
+            if (IsMonthlyFeeSelected &&
+                (IsBeforeSessionStartMonth(SelectedCustomCourseSession.Session, customYear, customMonth) ||
+                 IsSessionStartMonth(SelectedCustomCourseSession.Session, customYear, customMonth)))
                 return false;
 
-            if (ExistingCustomMonthLedger is null &&
-                (customDiscount < MaxLengths.MinFeeAmount || customDiscount > SelectedCustomCourseSession.MonthlyFee))
+            if (ExistingCustomMonthLedger is not null)
+            {
+                if (GetDueAmount(ExistingCustomMonthLedger) <= MaxLengths.MinFeeAmount)
+                    return false;
+
+                return customAmountPaid >= MaxLengths.MinPayableAmount && customAmountPaid <= CustomNetPayableOrDue;
+            }
+
+            int baseAmount = IsMonthlyFeeSelected ? SelectedCustomCourseSession.MonthlyFee : customTotalAmount;
+            if (baseAmount < MaxLengths.MinPayableAmount)
                 return false;
 
-            return customAmountPaid >= MaxLengths.MinPayableAmount && customAmountPaid <= CustomNetPayableOrDue;
+            if (customDiscount < MaxLengths.MinFeeAmount || customDiscount > baseAmount)
+                return false;
+
+            return customAmountPaid >= MaxLengths.MinFeeAmount && customAmountPaid <= CustomNetPayableOrDue;
         }
     }
 
@@ -647,6 +757,9 @@
         isSubmitting = false;
         paymentMethod = MaxLengths.PaymentMethods.FirstOrDefault() ?? "Cash";
         remarks = string.Empty;
+        customHead = "Monthly Fee";
+        customHeadText = string.Empty;
+        customTotalAmount = 0;
 
         var firstUnpaid = PayableLedgers.FirstOrDefault();
         if (firstUnpaid is not null)
@@ -674,7 +787,7 @@
     private void SetSmartDefaultMonthYear(EnrollmentSession session)
     {
         var now = DateTime.Now;
-        if (session.StartDate.Year == now.Year && session.StartDate.Month == now.Month)
+        if (IsMonthlyFeeSelected && session.StartDate.Year == now.Year && session.StartDate.Month == now.Month)
         {
             var next = now.AddMonths(1);
             customYear = next.Year;
@@ -714,6 +827,40 @@
 
     private void OnPendingAmountInput(ChangeEventArgs e) =>
         amountPaid = ParseWholePkr(e.Value?.ToString());
+
+    private void OnCustomHeadChanged(ChangeEventArgs e)
+    {
+        errorMessage = null;
+        customHead = e.Value?.ToString() ?? "Monthly Fee";
+
+        if (!AvailableCourseSessions.Any(x => x.Session.SessionId == customSessionId))
+        {
+            customSessionId = AvailableCourseSessions.FirstOrDefault()?.Session.SessionId ?? 0;
+        }
+
+        if (IsMonthlyFeeSelected)
+        {
+            customTotalAmount = SelectedCustomCourseSession?.MonthlyFee ?? 0;
+            if (SelectedCustomCourseSession is not null)
+            {
+                SetSmartDefaultMonthYear(SelectedCustomCourseSession.Session);
+            }
+        }
+        else
+        {
+            customTotalAmount = 0;
+            customMonth = DateTime.Now.Month;
+            customYear = DateTime.Now.Year;
+        }
+
+        RecalculateCustomDefaults();
+    }
+
+    private void OnCustomTotalAmountInput(ChangeEventArgs e)
+    {
+        customTotalAmount = ParseWholePkr(e.Value?.ToString());
+        customAmountPaid = CustomNetPayableOrDue;
+    }
 
     private void OnCustomSessionChanged(ChangeEventArgs e)
     {
@@ -838,7 +985,8 @@
                     .FirstOrDefaultAsync(fl =>
                         fl.SessionId == SelectedCustomCourseSession.Session.SessionId &&
                         fl.FeeMonth == customMonth &&
-                        fl.FeeYear == customYear);
+                        fl.FeeYear == customYear &&
+                        fl.Head == EffectiveCustomHead);
 
                 if (existingDbLedger is not null)
                 {
@@ -847,7 +995,8 @@
                 else
                 {
                     var (actorUserId, actorName) = await GetCurrentActorAsync(db);
-                    int netFee = Math.Max(MaxLengths.MinFeeAmount, SelectedCustomCourseSession.MonthlyFee - customDiscount);
+                    int baseFee = IsMonthlyFeeSelected ? SelectedCustomCourseSession.MonthlyFee : customTotalAmount;
+                    int netFee = Math.Max(MaxLengths.MinFeeAmount, baseFee - customDiscount);
 
                     var newLedger = new StudentFeeLedger
                     {
@@ -858,8 +1007,8 @@
                         DiscountAmount = customDiscount,
                         StudentFullName = Student.StudentName,
                         CourseFullName = SelectedCustomCourseSession.CourseName,
-                        Head = "Monthly Fee",
-                        CreatedAt = DateOnly.FromDateTime(DateTime.Now),
+                        Head = EffectiveCustomHead,
+                        CreatedAt = DateTime.Now,
                         CreatedByUserId = actorUserId,
                         CreatedByName = actorName
                     };
@@ -870,30 +1019,41 @@
                 }
             }
 
-            string finalRemarks = string.IsNullOrWhiteSpace(remarks)
-                ? $"Fee for {FormatMonthYear(customYear, customMonth)}"
-                : remarks.Trim();
-
-            var payResult = await FeeService.RecordPaymentAsync(
-                ledgerId: targetLedgerId,
-                amountPaid: customAmountPaid,
-                paymentMethod: paymentMethod,
-                remarks: finalRemarks);
-
-            if (payResult.Success)
+            if (customAmountPaid > MaxLengths.MinFeeAmount)
             {
-                AlertService.Show(payResult.Message, "alert-success");
-                await OnSaved.InvokeAsync();
-                await OnClose.InvokeAsync();
+                string finalRemarks = string.IsNullOrWhiteSpace(remarks)
+                    ? $"{EffectiveCustomHead} for {FormatMonthYear(customYear, customMonth)}"
+                    : remarks.Trim();
+
+                var payResult = await FeeService.RecordPaymentAsync(
+                    ledgerId: targetLedgerId,
+                    amountPaid: customAmountPaid,
+                    paymentMethod: paymentMethod,
+                    remarks: finalRemarks);
+
+                if (payResult.Success)
+                {
+                    AlertService.Show(payResult.Message, "alert-success");
+                    await OnSaved.InvokeAsync();
+                    await OnClose.InvokeAsync();
+                }
+                else
+                {
+                    errorMessage = payResult.Message;
+                }
             }
             else
             {
-                errorMessage = payResult.Message;
+                AlertService.Show(
+                    $"{EffectiveCustomHead} ledger of PKR {CustomNetPayableOrDue:N0} created as Unpaid for {FormatMonthYear(customYear, customMonth)}.",
+                    "alert-success");
+                await OnSaved.InvokeAsync();
+                await OnClose.InvokeAsync();
             }
         }
         catch (Exception ex)
         {
-            errorMessage = $"Error processing custom month fee: {ex.Message}";
+            errorMessage = $"Error processing fee: {ex.Message}";
         }
         finally
         {

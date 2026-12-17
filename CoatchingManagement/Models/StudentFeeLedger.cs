@@ -13,7 +13,7 @@
         public string CourseFullName { get; set; } = string.Empty;
         public string Head { get; set; } = string.Empty;
 
-        public DateOnly CreatedAt { get; set; } = DateOnly.FromDateTime(DateTime.Now);
+        public DateTime CreatedAt { get; set; } = DateTime.Now;
         public string? CreatedByUserId { get; set; } = null;
         public string? CreatedByName { get; set; } = null;
 

@@ -17,7 +17,7 @@ namespace CoatchingManagement.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -448,8 +448,8 @@ namespace CoatchingManagement.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<DateOnly>("CreatedAt")
-                        .HasColumnType("date");
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("CreatedByName")
                         .HasMaxLength(100)
@@ -488,7 +488,7 @@ namespace CoatchingManagement.Migrations
 
                     b.HasKey("FeeLedgerId");
 
-                    b.HasIndex("SessionId", "FeeMonth", "FeeYear")
+                    b.HasIndex("SessionId", "FeeMonth", "FeeYear", "Head")
                         .IsUnique()
                         .HasFilter("[SessionId] IS NOT NULL");
 

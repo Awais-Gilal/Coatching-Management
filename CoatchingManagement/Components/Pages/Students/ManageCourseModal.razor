@@ -2,6 +2,7 @@
 @using CoatchingManagement.Models
 @using CoatchingManagement.Services
 @using Microsoft.AspNetCore.Components.Authorization
+@using System.Globalization
 @inject IEnrollmentService EnrollmentService
 @inject ICourseService CourseService
 @inject AlertService AlertService
@@ -150,6 +151,31 @@
                                 <span>
                                     Note: This course still has <strong>PKR @CourseRemainingDue.ToString("N0")</strong> in unpaid fee ledgers. Closing the session will preserve those ledgers in history.
                                 </span>
+                            </div>
+                        }
+
+                        @if (AdvancePaidAmount > MaxLengths.MinFeeAmount)
+                        {
+                            <div class="px-3 py-2.5 rounded-lg bg-sky-50 border border-sky-300 text-sky-900 text-xs flex items-start gap-2">
+                                <i class="fa-solid fa-circle-info text-sky-600 mt-0.5 shrink-0 text-sm"></i>
+                                <div class="space-y-1">
+                                    <div class="font-bold text-sky-900">
+                                        Advance Fee Detected: PKR @AdvancePaidAmount.ToString("N0")
+                                    </div>
+                                    <p class="m-0 text-sky-800">
+                                        This student has paid advance fee for future month(s).
+                                        Please review manual refund / adjustment before or after marking this course as <strong>@(closingStatus == "Completed" ? "Completed" : "Left")</strong>:
+                                    </p>
+                                    <div class="flex flex-wrap gap-1 pt-0.5">
+                                        @foreach (var adv in AdvancePaidLedgers)
+                                        {
+                                            int advPaid = ToWholePkr(adv.FeeTransactions?.Sum(t => t.AmountPaid) ?? 0m);
+                                            <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-sky-200 text-sky-800">
+                                                @FormatMonthYear(adv.FeeYear, adv.FeeMonth): PKR @advPaid.ToString("N0")
+                                            </span>
+                                        }
+                                    </div>
+                                </div>
                             </div>
                         }
 
@@ -500,9 +526,15 @@
     private string? errorMessage;
     private bool previousIsOpen;
 
+    // Sorting: Active (0) -> Completed (1) -> Left / Closed (2), phir StartDate aur SessionId descending
     private List<EnrollmentSession> OrderedSessions =>
         Enrollment?.EnrollmentSessions
-            .OrderByDescending(s => string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(s =>
+            {
+                if (string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase)) return 0;
+                if (string.Equals(s.Status, "Completed", StringComparison.OrdinalIgnoreCase)) return 1;
+                return 2;
+            })
             .ThenByDescending(s => s.StartDate)
             .ThenByDescending(s => s.SessionId)
             .ToList() ?? new();
@@ -526,6 +558,30 @@
             return Math.Max(MaxLengths.MinFeeAmount, total - paid);
         }
     }
+
+    private List<StudentFeeLedger> AdvancePaidLedgers
+    {
+        get
+        {
+            if (ActiveSession?.StudentFeeLedger is null)
+                return new();
+
+            var currentMonthStart = new DateOnly(DateTime.Now.Year, DateTime.Now.Month, 1);
+
+            return ActiveSession.StudentFeeLedger
+                .Where(l =>
+                    string.Equals(l.Head, "Monthly Fee", StringComparison.OrdinalIgnoreCase) &&
+                    l.FeeYear > 0 && l.FeeMonth >= 1 && l.FeeMonth <= 12 &&
+                    new DateOnly(l.FeeYear, l.FeeMonth, 1) > currentMonthStart &&
+                    (l.FeeTransactions?.Sum(t => t.AmountPaid) ?? 0m) > 0m)
+                .OrderBy(l => l.FeeYear)
+                .ThenBy(l => l.FeeMonth)
+                .ToList();
+        }
+    }
+
+    private int AdvancePaidAmount =>
+        AdvancePaidLedgers.Sum(l => ToWholePkr(l.FeeTransactions?.Sum(t => t.AmountPaid) ?? 0m));
 
     private List<Course> SwitchableTargetCourses
     {
@@ -822,4 +878,12 @@
 
     private static int ToWholePkr(decimal value) =>
         (int)Math.Round(value, 0, MidpointRounding.AwayFromZero);
+
+    private static string FormatMonthYear(int year, int month)
+    {
+        int safeMonth = Math.Clamp(month, 1, 12);
+        int safeYear = year > 0 ? year : DateTime.Now.Year;
+        string monthName = CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedMonthName(safeMonth);
+        return $"{monthName} {safeYear}";
+    }
 }

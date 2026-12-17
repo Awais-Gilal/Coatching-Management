@@ -47,5 +47,8 @@ namespace CoatchingManagement.Services
             DateOnly? toDate = null,
             string? receivedByUserId = null,
             CancellationToken cancellationToken = default);
+        Task<ServiceResult<bool>> DeleteTransactionAsync(
+            int transactionId,
+            CancellationToken cancellationToken = default);
     }
-}
+}   
