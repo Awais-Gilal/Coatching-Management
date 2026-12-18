@@ -2325,6 +2325,9 @@
     .hover\:bg-amber-600:hover {
       background-color: var(--color-amber-600);
     }
+    .hover\:bg-emerald-50:hover {
+      background-color: var(--color-emerald-50);
+    }
     .hover\:bg-emerald-100:hover {
       background-color: var(--color-emerald-100);
     }

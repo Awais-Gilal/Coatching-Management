@@ -341,6 +341,7 @@
             <!-- RIGHT COLUMN (7 Cols): Separate FeeLedgerSection Component -->
             <FeeLedgerSection Student="@student"
                               OnOpenSlip="OpenFeeSlipPopup"
+                              OnPayLedger="OpenCollectFeeForLedger"
                               OnDataChanged="ReloadStudentAsync" />
         </div>
 
@@ -366,6 +367,7 @@
             <CollectFeeModal IsOpen="@showCollectFeeModal"
                              Student="@student"
                              Ledgers="@AllStudentLedgers"
+                             PreselectedLedgerId="@preselectedLedgerId"
                              OnClose="CloseAllPopups"
                              OnSaved="ReloadStudentAsync" />
 

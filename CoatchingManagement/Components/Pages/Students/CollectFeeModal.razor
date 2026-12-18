@@ -571,6 +571,7 @@
     [Parameter] public bool IsOpen { get; set; }
     [Parameter] public Student? Student { get; set; }
     [Parameter] public List<StudentFeeLedger> Ledgers { get; set; } = new();
+    [Parameter] public int? PreselectedLedgerId { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnSaved { get; set; }
 
@@ -761,11 +762,14 @@
         customHeadText = string.Empty;
         customTotalAmount = 0;
 
-        var firstUnpaid = PayableLedgers.FirstOrDefault();
-        if (firstUnpaid is not null)
+        var targetLedger = PreselectedLedgerId.HasValue
+            ? PayableLedgers.FirstOrDefault(l => l.FeeLedgerId == PreselectedLedgerId.Value)
+            : PayableLedgers.FirstOrDefault();
+
+        if (targetLedger is not null)
         {
-            selectedLedgerId = firstUnpaid.FeeLedgerId;
-            amountPaid = GetDueAmount(firstUnpaid);
+            selectedLedgerId = targetLedger.FeeLedgerId;
+            amountPaid = GetDueAmount(targetLedger);
             activeTab = TabMode.PendingDues;
         }
         else

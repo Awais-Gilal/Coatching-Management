@@ -37,6 +37,7 @@ public partial class StudentDetails : ComponentBase
 
     private Enrollment? selectedEnrollmentForModal;
     private StudentFeeLedger? selectedLedgerForSlip;
+    private int? preselectedLedgerId;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -175,11 +176,20 @@ public partial class StudentDetails : ComponentBase
         showDeleteStudentModal = false;
         selectedEnrollmentForModal = null;
         selectedLedgerForSlip = null;
+        preselectedLedgerId = null;
     }
 
     private void OpenCollectFeePopup()
     {
         CloseAllPopups();
+        preselectedLedgerId = null;
+        showCollectFeeModal = true;
+    }
+
+    private void OpenCollectFeeForLedger(StudentFeeLedger ledger)
+    {
+        CloseAllPopups();
+        preselectedLedgerId = ledger.FeeLedgerId;
         showCollectFeeModal = true;
     }
 
