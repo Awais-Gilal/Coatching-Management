@@ -24,6 +24,29 @@ namespace CoatchingManagement.Services
             string? remarks = null,
             CancellationToken cancellationToken = default);
 
+        Task<ServiceResult<StudentFeeLedger>> UpdateLedgerDiscountAsync(
+            int ledgerId,
+            decimal newDiscountAmount,
+            CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<FeeTransaction>> RefundLedgerAsync(
+            int ledgerId,
+            decimal refundAmount,
+            string paymentMethod = "Cash",
+            string? remarks = null,
+            CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<FeeTransaction>> RefundTransactionAsync(
+            int transactionId,
+            decimal refundAmount,
+            string paymentMethod = "Cash",
+            string? remarks = null,
+            CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<bool>> DeleteLedgerAsync(
+            int ledgerId,
+            CancellationToken cancellationToken = default);
+
         Task<ServiceResult<List<StudentFeeLedger>>> GetLedgersByStudentAsync(
             int keyYear,
             int keyMon,
@@ -34,7 +57,7 @@ namespace CoatchingManagement.Services
         Task<ServiceResult<List<StudentFeeLedger>>> GetAllLedgersAsync(
             int? feeMonth = null,
             int? feeYear = null,
-            string? statusFilter = null, // "All", "Paid", "Partial", "Unpaid"
+            string? statusFilter = null, // "All", "Paid", "Partial", "Unpaid", "RefundDue"
             string? searchTerm = null,
             CancellationToken cancellationToken = default);
 
@@ -47,8 +70,9 @@ namespace CoatchingManagement.Services
             DateOnly? toDate = null,
             string? receivedByUserId = null,
             CancellationToken cancellationToken = default);
+
         Task<ServiceResult<bool>> DeleteTransactionAsync(
             int transactionId,
             CancellationToken cancellationToken = default);
     }
-}   
+}

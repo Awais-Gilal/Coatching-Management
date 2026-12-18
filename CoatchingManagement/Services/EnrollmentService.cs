@@ -759,5 +759,94 @@ namespace CoatchingManagement.Services
                 return ServiceResult<EnrollmentSession>.Fail($"Failed to fetch session details: {ex.Message}");
             }
         }
+        public async Task<ServiceResult<bool>> DeleteSessionAsync(int sessionId)
+        {
+            try
+            {
+                await using var db = await _dbFactory.CreateDbContextAsync();
+
+                var session = await db.EnrollmentSessions
+                    .Include(s => s.StudentFeeLedger)
+                    .FirstOrDefaultAsync(s => s.SessionId == sessionId);
+
+                if (session is null)
+                    return ServiceResult<bool>.Fail("Session not found.");
+
+                int ledgerCount = session.StudentFeeLedger?.Count ?? 0;
+                if (ledgerCount > 0)
+                {
+                    return ServiceResult<bool>.Fail(
+                        $"This session currently has {ledgerCount} fee ledger(s) attached. Please manually delete them from the Fee Ledger section first, then return here to delete the session.");
+                }
+
+                // Check if this is the ONLY remaining session for this course enrollment
+                int otherSessionsInSameCourse = await db.EnrollmentSessions
+                    .CountAsync(s =>
+                        s.SessionId != session.SessionId &&
+                        s.KeyYear == session.KeyYear &&
+                        s.KeyMon == session.KeyMon &&
+                        s.KeyNo == session.KeyNo &&
+                        s.CourseId == session.CourseId);
+
+                bool deletedEnrollmentToo = false;
+                bool markedStudentInactive = false;
+
+                db.EnrollmentSessions.Remove(session);
+
+                if (otherSessionsInSameCourse == 0)
+                {
+                    var enrollment = await db.Enrollments.FirstOrDefaultAsync(e =>
+                        e.KeyYear == session.KeyYear &&
+                        e.KeyMon == session.KeyMon &&
+                        e.KeyNo == session.KeyNo &&
+                        e.CourseId == session.CourseId);
+
+                    if (enrollment is not null)
+                    {
+                        db.Enrollments.Remove(enrollment);
+                        deletedEnrollmentToo = true;
+                    }
+                }
+
+                // Check if the student has ANY other active session left across ALL courses
+                bool hasAnyOtherActiveSession = await db.EnrollmentSessions
+                    .AnyAsync(s =>
+                        s.SessionId != session.SessionId &&
+                        s.KeyYear == session.KeyYear &&
+                        s.KeyMon == session.KeyMon &&
+                        s.KeyNo == session.KeyNo &&
+                        s.Status == "Active");
+
+                if (!hasAnyOtherActiveSession)
+                {
+                    var student = await db.Students.FirstOrDefaultAsync(s =>
+                        s.KeyYear == session.KeyYear &&
+                        s.KeyMon == session.KeyMon &&
+                        s.KeyNo == session.KeyNo);
+
+                    if (student is not null && !string.Equals(student.Status, "Inactive", StringComparison.OrdinalIgnoreCase))
+                    {
+                        student.Status = "Inactive";
+                        markedStudentInactive = true;
+                    }
+                }
+
+                await db.SaveChangesAsync();
+
+                string message = (deletedEnrollmentToo, markedStudentInactive) switch
+                {
+                    (true, true) => "Last session and course enrollment were deleted. Student has been marked as Inactive.",
+                    (true, false) => "Last session and its course enrollment were permanently deleted.",
+                    (false, true) => "Session deleted. No active sessions remain, so student has been marked as Inactive.",
+                    _ => "Session permanently deleted."
+                };
+
+                return ServiceResult<bool>.Ok(true, message);
+            }
+            catch (Exception ex)
+            {
+                return ServiceResult<bool>.Fail($"Error deleting session: {ex.Message}");
+            }
+        }
     }
 }

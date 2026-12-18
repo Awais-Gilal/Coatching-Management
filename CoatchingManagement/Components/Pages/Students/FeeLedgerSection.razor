@@ -18,9 +18,8 @@
             </h2>
         </div>
 
-        <!-- Course Filter Dropdown -->
-        <div class="flex items-center gap-1.5">
-            <label class="text-xs text-slate-500 font-medium m-0">Filter:</label>
+        <!-- Course Filter FIRST, Status Filter SECOND -->
+        <div class="flex flex-wrap items-center gap-1.5">
             <select class="h-8 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2.5 text-slate-700 focus:outline-none focus:border-indigo-500"
                     @bind="selectedCourseFilter">
                 <option value="ALL">All Enrolled Courses (@(Student?.Enrollments.Count ?? 0))</option>
@@ -31,6 +30,14 @@
                         <option value="@enr.CourseId">@(enr.Course?.CourseName ?? enr.CourseId)</option>
                     }
                 }
+            </select>
+
+            <select class="h-8 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2.5 text-slate-700 focus:outline-none focus:border-indigo-500"
+                    @bind="selectedStatusFilter">
+                <option value="ALL">All Statuses</option>
+                <option value="UNPAID">Unpaid / Partial</option>
+                <option value="PAID">Paid</option>
+                <option value="REFUND">Refund Due</option>
             </select>
         </div>
     </div>
@@ -51,19 +58,29 @@
                 <span class="text-xs font-semibold text-emerald-700 block">Total Paid</span>
                 <span class="font-mono text-sm font-bold text-emerald-700 tabular-nums">Rs. @VisibleTotalPaid.ToString("N0")</span>
             </div>
-            <div class="p-2.5 rounded-lg @(VisibleRemainingDue == 0 ? "bg-emerald-50/70 border border-emerald-200/80" : "bg-rose-50/70 border border-rose-200/80")">
-                <span class="text-xs font-semibold @(VisibleRemainingDue == 0 ? "text-emerald-700" : "text-rose-700") block">
-                    @(VisibleRemainingDue == 0 ? "Balance Cleared" : "Remaining Due")
-                </span>
-                <span class="font-mono text-sm font-bold tabular-nums @(VisibleRemainingDue == 0 ? "text-emerald-700" : "text-rose-700")">
-                    Rs. @VisibleRemainingDue.ToString("N0")
-                </span>
-            </div>
+            @if (VisibleTotalRefundDue > 0)
+            {
+                <div class="p-2.5 rounded-lg bg-purple-50/80 border border-purple-200">
+                    <span class="text-xs font-semibold text-purple-700 block">Refund Due</span>
+                    <span class="font-mono text-sm font-bold text-purple-700 tabular-nums">Rs. @VisibleTotalRefundDue.ToString("N0")</span>
+                </div>
+            }
+            else
+            {
+                <div class="p-2.5 rounded-lg @(VisibleRemainingDue == 0 ? "bg-emerald-50/70 border border-emerald-200/80" : "bg-rose-50/70 border border-rose-200/80")">
+                    <span class="text-xs font-semibold @(VisibleRemainingDue == 0 ? "text-emerald-700" : "text-rose-700") block">
+                        @(VisibleRemainingDue == 0 ? "Balance Cleared" : "Remaining Due")
+                    </span>
+                    <span class="font-mono text-sm font-bold tabular-nums @(VisibleRemainingDue == 0 ? "text-emerald-700" : "text-rose-700")">
+                        Rs. @VisibleRemainingDue.ToString("N0")
+                    </span>
+                </div>
+            }
         </div>
     }
 
     <!-- Monthly & Admission Fee Ledgers Table -->
-    <div class="overflow-x-auto border border-slate-200/80 rounded-lg">
+    <div class="overflow-x-auto border border-slate-200/80 rounded-lg" @onclick="CloseActionMenu">
         <table class="w-full text-left border-collapse">
             <thead class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600">
                 <tr>
@@ -74,38 +91,41 @@
                         <th class="py-2 px-2.5 text-right">Net Fee</th>
                         <th class="py-2 px-2.5 text-right">Paid</th>
                     }
-                    <th class="py-2 px-2.5 text-right">Due</th>
+                    <th class="py-2 px-2.5 text-right">Balance</th>
                     <th class="py-2 px-2.5">Status</th>
-                    <th class="py-2 px-2.5 text-center">Actions</th>
+                    <th class="py-2 px-2.5 text-center w-14">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 text-xs">
-                @if (!VisibleLedgers.Any())
+                @if (!FilteredLedgers.Any())
                 {
                     <tr>
                         <td colspan="@(isAdmin ? 7 : 5)" class="py-8 text-center text-slate-400 text-xs">
-                            No fee ledger entries visible for this filter.
+                            No fee ledger entries match the selected filter.
                         </td>
                     </tr>
                 }
                 else
                 {
-                    @foreach (var ledger in VisibleLedgers)
+                    @foreach (var ledger in FilteredLedgers)
                     {
                         decimal paid = ledger.FeeTransactions.Sum(t => t.AmountPaid);
-                        decimal due = Math.Max(0, ledger.TotalAmount - paid);
+                        decimal diff = ledger.TotalAmount - paid;
+                        decimal due = Math.Max(0, diff);
+                        decimal refundDue = Math.Max(0, -diff);
                         string monthLabel = FormatMonthYear(ledger.FeeYear, ledger.FeeMonth);
-
-                        var latestDeletableTx = ledger.FeeTransactions
-                            .Where(CanDeleteFeeTransaction)
-                            .OrderByDescending(t => t.PaymentDate)
-                            .ThenByDescending(t => t.TransactionId)
-                            .FirstOrDefault();
+                        bool isMenuOpen = openMenuLedgerId == ledger.FeeLedgerId;
 
                         <tr class="hover:bg-slate-50/90 transition">
                             <td class="py-2 px-2.5 whitespace-nowrap">
                                 <div class="text-xs font-bold text-slate-800">@monthLabel</div>
-                                <div class="text-xs text-slate-400">@ledger.Head</div>
+                                <div class="text-xs text-slate-400">
+                                    @ledger.Head
+                                    @if (ledger.DiscountAmount > 0)
+                                    {
+                                        <span class="ml-1 text-[10px] font-semibold text-indigo-600">(Disc: Rs. @ledger.DiscountAmount.ToString("N0"))</span>
+                                    }
+                                </div>
                             </td>
                             <td class="py-2 px-2.5 text-xs font-semibold text-slate-800 max-w-[165px] truncate" title="@ledger.CourseFullName">
                                 @ledger.CourseFullName
@@ -119,11 +139,17 @@
                                     Rs. @paid.ToString("N0")
                                 </td>
                             }
-                            <td class="py-2 px-2.5 font-mono text-xs font-bold text-right whitespace-nowrap tabular-nums @(due > 0 ? "text-rose-600" : "text-slate-400")">
-                                Rs. @due.ToString("N0")
+                            <td class="py-2 px-2.5 font-mono text-xs font-bold text-right whitespace-nowrap tabular-nums @(refundDue > 0 ? "text-purple-700" : due > 0 ? "text-rose-600" : "text-slate-400")">
+                                @(refundDue > 0 ? $"Refund Rs. {refundDue:N0}" : $"Rs. {due:N0}")
                             </td>
                             <td class="py-2 px-2.5 whitespace-nowrap">
-                                @if (due == 0)
+                                @if (refundDue > 0)
+                                {
+                                    <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
+                                        Refund Due
+                                    </span>
+                                }
+                                else if (due == 0)
                                 {
                                     <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
                                         Paid
@@ -142,35 +168,63 @@
                                     </span>
                                 }
                             </td>
-                            <td class="py-2 px-2.5 text-center whitespace-nowrap">
-                                <div class="inline-flex items-center gap-1">
-                                    @if (due > 0)
-                                    {
-                                        <button type="button"
-                                                class="p-1.5 rounded-md border-0 bg-transparent text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 transition inline-flex items-center justify-center cursor-pointer"
-                                                title="Pay Remaining Due (Rs. @due.ToString("N0"))"
-                                                @onclick="() => OnPayLedger.InvokeAsync(ledger)">
-                                            <i class="fa-solid fa-money-bill-wave"></i>
-                                        </button>
-                                    }
+                            <td class="py-2 px-2.5 text-center whitespace-nowrap relative" @onclick:stopPropagation="true">
+                                <button type="button"
+                                        class="w-7 h-7 rounded-md border-0 bg-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition inline-flex items-center justify-center cursor-pointer"
+                                        title="Actions"
+                                        @onclick="() => ToggleActionMenu(ledger.FeeLedgerId)">
+                                    <i class="fa-solid fa-ellipsis-vertical text-sm"></i>
+                                </button>
 
-                                    <button type="button"
-                                            class="p-1.5 rounded-md border-0 bg-transparent text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition inline-flex items-center justify-center cursor-pointer"
-                                            title="View Receipt Slip"
-                                            @onclick="() => OnOpenSlip.InvokeAsync(ledger)">
-                                        <i class="fa-solid fa-file-lines"></i>
-                                    </button>
+                                @if (isMenuOpen)
+                                {
+                                    <div class="absolute right-2 top-9 z-50 w-44 bg-white rounded-xl border border-slate-200 shadow-lg py-1 text-left">
+                                        @if (due > 0)
+                                        {
+                                            <button type="button"
+                                                    class="w-full px-3 py-1.5 border-0 bg-transparent hover:bg-emerald-50 text-emerald-700 text-xs font-semibold flex items-center gap-2 cursor-pointer"
+                                                    @onclick="() => { CloseActionMenu(); OnPayLedger.InvokeAsync(ledger); }">
+                                                <i class="fa-solid fa-money-bill-wave w-4 text-center"></i>
+                                                <span>Pay Remaining Due</span>
+                                            </button>
+                                        }
 
-                                    @if (latestDeletableTx is not null)
-                                    {
+                                        @if (refundDue > 0)
+                                        {
+                                            <button type="button"
+                                                    class="w-full px-3 py-1.5 border-0 bg-transparent hover:bg-purple-50 text-purple-700 text-xs font-semibold flex items-center gap-2 cursor-pointer"
+                                                    @onclick="() => { CloseActionMenu(); OpenLedgerRefundPopup(ledger, refundDue); }">
+                                                <i class="fa-solid fa-rotate-left w-4 text-center"></i>
+                                                <span>Record Refund</span>
+                                            </button>
+                                        }
+
                                         <button type="button"
-                                                class="p-1.5 rounded-md border-0 bg-transparent text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition inline-flex items-center justify-center cursor-pointer"
-                                                title="Delete Recent Payment (within 12 hrs)"
-                                                @onclick="() => OpenDeleteTransactionPopup(latestDeletableTx, ledger.CourseFullName)">
-                                            <i class="fa-solid fa-trash-can"></i>
+                                                class="w-full px-3 py-1.5 border-0 bg-transparent hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-semibold flex items-center gap-2 cursor-pointer"
+                                                @onclick="() => { CloseActionMenu(); OpenEditLedgerPopup(ledger); }">
+                                            <i class="fa-solid fa-pen-to-square w-4 text-center text-indigo-500"></i>
+                                            <span>Edit / Discount</span>
                                         </button>
-                                    }
-                                </div>
+
+                                        <button type="button"
+                                                class="w-full px-3 py-1.5 border-0 bg-transparent hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-2 cursor-pointer"
+                                                @onclick="() => { CloseActionMenu(); OnOpenSlip.InvokeAsync(ledger); }">
+                                            <i class="fa-solid fa-file-lines w-4 text-center text-slate-500"></i>
+                                            <span>View Receipt Slip</span>
+                                        </button>
+
+                                        @if (isAdmin)
+                                        {
+                                            <div class="my-1 border-t border-slate-100"></div>
+                                            <button type="button"
+                                                    class="w-full px-3 py-1.5 border-0 bg-transparent hover:bg-rose-50 text-rose-600 text-xs font-semibold flex items-center gap-2 cursor-pointer"
+                                                    @onclick="() => { CloseActionMenu(); OpenDeleteLedgerPopup(ledger); }">
+                                                <i class="fa-solid fa-trash-can w-4 text-center"></i>
+                                                <span>Delete Ledger</span>
+                                            </button>
+                                        }
+                                    </div>
+                                }
                             </td>
                         </tr>
                     }
@@ -179,59 +233,265 @@
         </table>
     </div>
 
-    <!-- Payment Receipts Sub-List (Admin Only, NO Transaction ID) -->
-    @if (isAdmin)
-    {
-        <div class="mt-3 pt-2.5 border-t border-slate-100">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-bold uppercase tracking-wide text-slate-600">
-                    Payment Receipts (@VisibleTransactions.Count)
-                </span>
-            </div>
-
-            @if (!VisibleTransactions.Any())
-            {
-                <div class="text-xs text-slate-400 italic">No payment receipts recorded for visible ledgers.</div>
-            }
-            else
-            {
-                <div class="space-y-1.5">
-                    @foreach (var tx in VisibleTransactions)
-                    {
-                        <div class="px-3 py-2 rounded-lg bg-slate-50/70 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div class="flex flex-wrap items-center gap-2 min-w-0">
-                                <span class="font-semibold text-slate-800 truncate">@tx.CourseName</span>
-                                <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700">
-                                    @tx.PaymentMethod
-                                </span>
-                                <span class="text-slate-500 text-[11px] inline-flex items-center gap-1">
-                                    <i class="fa-solid fa-user-check text-slate-400"></i>
-                                    <span>@(string.IsNullOrWhiteSpace(tx.ReceivedByName) ? "System" : tx.ReceivedByName)</span>
-                                </span>
-                            </div>
-
-                            <div class="flex items-center gap-2.5 shrink-0">
-                                <span class="text-slate-500 text-[11px]">@tx.PaymentDate.ToString("dd MMM yyyy, hh:mm tt")</span>
-                                <span class="font-mono font-bold text-emerald-700 tabular-nums">+ Rs. @tx.AmountPaid.ToString("N0")</span>
-                                @if (CanDeleteTransactionRow(tx))
-                                {
-                                    <button type="button"
-                                            title="Delete &amp; Reverse Receipt"
-                                            class="p-1.5 rounded-lg border-0 bg-transparent text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition inline-flex items-center justify-center cursor-pointer"
-                                            @onclick="() => OpenDeleteTransactionPopup(tx)">
-                                        <i class="fa-solid fa-trash-can"></i>
-                                    </button>
-                                }
-                            </div>
-                        </div>
-                    }
-                </div>
-            }
+    <!-- Payment Receipts Sub-List -->
+    <div class="mt-3 pt-2.5 border-t border-slate-100">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wide text-slate-600">
+                Payment Receipts (@VisibleTransactions.Count)
+            </span>
         </div>
-    }
+
+        @if (!VisibleTransactions.Any())
+        {
+            <div class="text-xs text-slate-400 italic">No payment receipts match the selected filter.</div>
+        }
+        else
+        {
+            <div class="space-y-1.5">
+                @foreach (var tx in VisibleTransactions)
+                {
+                    bool isRefund = tx.AmountPaid < 0;
+                    bool within12Hours = IsWithin12Hours(tx);
+                    bool canDelete = !isRefund && within12Hours && CanCurrentUserDelete(tx);
+                    bool canRefund = !isRefund && !within12Hours;
+
+                    <div class="px-3 py-2 rounded-lg @(isRefund ? "bg-purple-50/70 border border-purple-200/80" : "bg-slate-50/70 border border-slate-200/80") flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="flex flex-wrap items-center gap-2 min-w-0">
+                            <span class="font-semibold text-slate-800 truncate">@tx.CourseName</span>
+                            <span class="px-2 py-0.5 rounded-md @(isRefund ? "bg-purple-100 border border-purple-300 text-purple-800" : "bg-slate-100 border border-slate-200 text-slate-700") text-[11px] font-semibold">
+                                @tx.PaymentMethod
+                            </span>
+                            <span class="text-slate-500 text-[11px] inline-flex items-center gap-1">
+                                <i class="fa-solid fa-user-check text-slate-400"></i>
+                                <span>@(string.IsNullOrWhiteSpace(tx.ReceivedByName) ? "System" : tx.ReceivedByName)</span>
+                            </span>
+                        </div>
+
+                        <div class="flex items-center gap-2.5 shrink-0">
+                            <span class="text-slate-500 text-[11px]">@tx.PaymentDate.ToString("dd MMM yyyy, hh:mm tt")</span>
+                            <span class="font-mono font-bold tabular-nums @(isRefund ? "text-purple-700" : "text-emerald-700")">
+                                @(isRefund ? $"- Rs. {Math.Abs(tx.AmountPaid):N0}" : $"+ Rs. {tx.AmountPaid:N0}")
+                            </span>
+
+                            @if (canDelete)
+                            {
+                                <button type="button"
+                                        title="Delete Payment (within 12 hrs)"
+                                        class="p-1.5 rounded-lg border-0 bg-transparent text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition inline-flex items-center justify-center cursor-pointer"
+                                        @onclick="() => OpenDeleteTransactionPopup(tx)">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            }
+                            else if (canRefund)
+                            {
+                                <button type="button"
+                                        title="Record Manual Refund (older than 12 hrs)"
+                                        class="h-6 px-2 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-600 text-amber-700 hover:!text-white text-[11px] font-semibold transition inline-flex items-center gap-1 cursor-pointer"
+                                        @onclick="() => OpenRefundPopup(tx)">
+                                    <i class="fa-solid fa-rotate-left"></i>
+                                    <span>Refund</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
 </section>
 
-<!-- Delete / Reverse Payment Confirmation Modal -->
+<!-- 1. Edit Ledger / Discount Modal (Discount ONLY — no auto-refund) -->
+@if (showEditLedgerModal && selectedLedgerToEdit is not null)
+{
+    decimal grossFee = selectedLedgerToEdit.TotalAmount + selectedLedgerToEdit.DiscountAmount;
+    decimal currentPaid = selectedLedgerToEdit.FeeTransactions.Sum(t => t.AmountPaid);
+    decimal previewNet = Math.Max(0, grossFee - editDiscountInput);
+    decimal overpayment = currentPaid - previewNet;
+
+    <div class="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+         @onclick="CloseEditLedgerModal">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden"
+             @onclick:stopPropagation="true">
+            <div class="px-4 py-3 bg-[#181a38] text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-pen-to-square text-indigo-300 text-sm"></i>
+                    <h3 class="m-0 text-xs font-bold uppercase tracking-wider">Edit Fee Ledger / Discount</h3>
+                </div>
+                <button type="button"
+                        disabled="@isSavingLedger"
+                        class="border-0 bg-transparent text-white/80 hover:text-white cursor-pointer"
+                        @onclick="CloseEditLedgerModal">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+
+            <div class="p-4 space-y-3 text-xs">
+                @if (!string.IsNullOrWhiteSpace(editLedgerError))
+                {
+                    <div class="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 flex items-start gap-2">
+                        <i class="fa-solid fa-circle-exclamation mt-0.5 shrink-0"></i>
+                        <span>@editLedgerError</span>
+                    </div>
+                }
+
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/90 space-y-1">
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Course / Month:</span>
+                        <strong class="text-slate-800">@selectedLedgerToEdit.CourseFullName (@FormatMonthYear(selectedLedgerToEdit.FeeYear, selectedLedgerToEdit.FeeMonth))</strong>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Original Fee (Before Discount):</span>
+                        <strong class="font-mono text-slate-800">Rs. @grossFee.ToString("N0")</strong>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Already Paid (Net):</span>
+                        <strong class="font-mono text-emerald-700">Rs. @currentPaid.ToString("N0")</strong>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">
+                        Discount Amount (PKR) <span class="text-slate-400 font-normal">(Set 0 to remove discount)</span>
+                    </label>
+                    <input type="number"
+                           min="0"
+                           max="@((int)grossFee)"
+                           step="1"
+                           disabled="@isSavingLedger"
+                           class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white font-mono text-xs text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
+                           @bind="editDiscountInput"
+                           @bind:event="oninput" />
+                </div>
+
+                <div class="flex justify-between items-center px-3 py-2 rounded-lg bg-indigo-50 border border-indigo-200">
+                    <span class="font-semibold text-indigo-800">New Net Payable:</span>
+                    <span class="font-mono font-bold text-indigo-900">Rs. @previewNet.ToString("N0")</span>
+                </div>
+
+                @if (overpayment > 0)
+                {
+                    <div class="px-3 py-2 rounded-lg bg-purple-50 border border-purple-200 text-purple-800 flex items-start gap-2">
+                        <i class="fa-solid fa-circle-info text-purple-600 mt-0.5 shrink-0"></i>
+                        <span>
+                            No cash will be refunded automatically. After saving, this ledger's status will change to
+                            <strong>Refund Due (Rs. @overpayment.ToString("N0"))</strong> so you can refund it manually later.
+                        </span>
+                    </div>
+                }
+            </div>
+
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+                <button type="button"
+                        disabled="@isSavingLedger"
+                        class="h-8 px-3 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                        @onclick="CloseEditLedgerModal">
+                    Cancel
+                </button>
+                <button type="button"
+                        disabled="@isSavingLedger"
+                        class="h-8 px-3.5 rounded-lg border-0 bg-indigo-600 hover:bg-indigo-700 !text-white text-xs font-semibold shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        @onclick="ConfirmSaveLedgerDiscountAsync">
+                    @if (isSavingLedger)
+                    {
+                        <span class="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
+                        <span>Saving...</span>
+                    }
+                    else
+                    {
+                        <i class="fa-solid fa-check"></i>
+                        <span>Save Discount</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- 2. Delete Complete Fee Ledger Confirmation Modal (Admin Only) -->
+@if (showDeleteLedgerModal && selectedLedgerToDelete is not null)
+{
+    int txnCount = selectedLedgerToDelete.FeeTransactions.Count;
+
+    <div class="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+         @onclick="CloseDeleteLedgerModal">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden"
+             @onclick:stopPropagation="true">
+            <div class="px-4 py-3 bg-rose-50 border-b border-rose-100 flex items-center justify-between">
+                <div class="flex items-center gap-2 text-rose-700">
+                    <i class="fa-solid fa-trash-can text-sm"></i>
+                    <h3 class="m-0 text-xs font-bold uppercase tracking-wider">Delete Complete Fee Ledger</h3>
+                </div>
+                <button type="button"
+                        disabled="@isDeletingLedger"
+                        class="border-0 bg-transparent text-rose-400 hover:text-rose-700 cursor-pointer"
+                        @onclick="CloseDeleteLedgerModal">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+
+            <div class="p-4 space-y-3 text-xs">
+                @if (!string.IsNullOrWhiteSpace(deleteLedgerError))
+                {
+                    <div class="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 flex items-start gap-2">
+                        <i class="fa-solid fa-circle-exclamation mt-0.5 shrink-0"></i>
+                        <span>@deleteLedgerError</span>
+                    </div>
+                }
+
+                <p class="m-0 text-slate-600 leading-relaxed">
+                    Are you sure you want to permanently delete this entire <strong class="text-slate-900">Fee Ledger</strong>
+                    @if (txnCount > 0)
+                    {
+                        <span> and all <strong class="text-rose-600">@txnCount attached payment transaction(s)</strong></span>
+                    }
+                    ?
+                    This action cannot be undone.
+                </p>
+
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/90 space-y-1">
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Ledger:</span>
+                        <strong class="text-slate-800">@selectedLedgerToDelete.Head — @FormatMonthYear(selectedLedgerToDelete.FeeYear, selectedLedgerToDelete.FeeMonth)</strong>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Course:</span>
+                        <strong class="text-slate-800">@selectedLedgerToDelete.CourseFullName</strong>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Net Payable:</span>
+                        <strong class="font-mono text-slate-800">Rs. @selectedLedgerToDelete.TotalAmount.ToString("N0")</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+                <button type="button"
+                        disabled="@isDeletingLedger"
+                        class="h-8 px-3 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                        @onclick="CloseDeleteLedgerModal">
+                    Cancel
+                </button>
+                <button type="button"
+                        disabled="@isDeletingLedger"
+                        class="h-8 px-3.5 rounded-lg border-0 bg-rose-600 hover:bg-rose-700 !text-white text-xs font-semibold shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        @onclick="ConfirmDeleteLedgerAsync">
+                    @if (isDeletingLedger)
+                    {
+                        <span class="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
+                        <span>Deleting...</span>
+                    }
+                    else
+                    {
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Delete Ledger</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- 3. Delete Single Payment Receipt Modal (Within 12 Hours) -->
 @if (showDeleteModal && selectedTxToDelete is not null)
 {
     <div class="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
@@ -241,7 +501,7 @@
             <div class="px-4 py-3 bg-rose-50 border-b border-rose-100 flex items-center justify-between">
                 <div class="flex items-center gap-2 text-rose-700">
                     <i class="fa-solid fa-trash-can text-sm"></i>
-                    <h3 class="m-0 text-xs font-bold uppercase tracking-wider">Delete &amp; Reverse Payment</h3>
+                    <h3 class="m-0 text-xs font-bold uppercase tracking-wider">Delete Payment Receipt</h3>
                 </div>
                 <button type="button"
                         disabled="@isDeleting"
@@ -261,7 +521,7 @@
                 }
 
                 <p class="m-0 text-slate-600 leading-relaxed">
-                    Are you sure you want to delete this payment? The fee ledger head will <strong class="text-slate-900">remain intact</strong>, and this amount will revert back to <strong class="text-rose-600">Remaining Due</strong>.
+                    Are you sure you want to delete only this payment receipt? The fee ledger head will <strong class="text-slate-900">remain intact</strong>, and this amount will revert back to <strong class="text-rose-600">Remaining Due</strong>.
                 </p>
 
                 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/90 space-y-1.5">
@@ -302,8 +562,102 @@
                     }
                     else
                     {
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Delete Payment</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- 4. Manual Refund Modal (For both Refund-Due Ledger & Old Transactions) -->
+@if (showRefundModal && (selectedLedgerToRefund is not null || selectedTxToRefund is not null))
+{
+    <div class="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+         @onclick="CloseRefundModal">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden"
+             @onclick:stopPropagation="true">
+            <div class="px-4 py-3 bg-purple-50 border-b border-purple-200 flex items-center justify-between">
+                <div class="flex items-center gap-2 text-purple-800">
+                    <i class="fa-solid fa-rotate-left text-sm"></i>
+                    <h3 class="m-0 text-xs font-bold uppercase tracking-wider">Record Manual Refund</h3>
+                </div>
+                <button type="button"
+                        disabled="@isRefunding"
+                        class="border-0 bg-transparent text-purple-500 hover:text-purple-800 cursor-pointer"
+                        @onclick="CloseRefundModal">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+
+            <div class="p-4 space-y-3 text-xs">
+                @if (!string.IsNullOrWhiteSpace(refundError))
+                {
+                    <div class="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 flex items-start gap-2">
+                        <i class="fa-solid fa-circle-exclamation mt-0.5 shrink-0"></i>
+                        <span>@refundError</span>
+                    </div>
+                }
+
+                <p class="m-0 text-slate-600 leading-relaxed">
+                    Recording this refund will add a <strong>negative transaction entry</strong> and keep the full payment history intact.
+                </p>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Refund Amount (PKR)</label>
+                        <input type="number"
+                               min="1"
+                               max="@((int)refundMaxAmount)"
+                               step="1"
+                               disabled="@isRefunding"
+                               class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white font-mono text-xs text-slate-800"
+                               @bind="refundAmountInput" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Refund Method</label>
+                        <select class="h-9 w-full px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                                disabled="@isRefunding"
+                                @bind="refundMethodInput">
+                            <option value="Cash">Cash</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="Easypaisa">Easypaisa</option>
+                            <option value="JazzCash">JazzCash</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Reason / Remarks</label>
+                    <input type="text"
+                           placeholder="e.g. Manual cash refund to student..."
+                           disabled="@isRefunding"
+                           class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-800"
+                           @bind="refundRemarksInput" />
+                </div>
+            </div>
+
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+                <button type="button"
+                        disabled="@isRefunding"
+                        class="h-8 px-3 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                        @onclick="CloseRefundModal">
+                    Cancel
+                </button>
+                <button type="button"
+                        disabled="@isRefunding"
+                        class="h-8 px-3.5 rounded-lg border-0 bg-purple-600 hover:bg-purple-700 !text-white text-xs font-semibold shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        @onclick="ConfirmRefundAsync">
+                    @if (isRefunding)
+                    {
+                        <span class="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
+                        <span>Processing...</span>
+                    }
+                    else
+                    {
                         <i class="fa-solid fa-rotate-left"></i>
-                        <span>Delete &amp; Reverse Balance</span>
+                        <span>Confirm Refund</span>
                     }
                 </button>
             </div>
@@ -313,6 +667,7 @@
 
 @code {
     [Parameter] public Student? Student { get; set; }
+    [Parameter] public string? CourseFilter { get; set; }
     [Parameter] public EventCallback<StudentFeeLedger?> OnOpenSlip { get; set; }
     [Parameter] public EventCallback<StudentFeeLedger> OnPayLedger { get; set; }
     [Parameter] public EventCallback OnDataChanged { get; set; }
@@ -323,11 +678,39 @@
     private bool CanViewFullFeeHistory => isAdmin || employeeFullHistoryPermitted;
 
     private string selectedCourseFilter = "ALL";
+    private string selectedStatusFilter = "ALL";
+    private string? lastAppliedCourseFilter;
+    private int? openMenuLedgerId;
 
+    // Edit Ledger / Discount Modal State
+    private bool showEditLedgerModal;
+    private StudentFeeLedger? selectedLedgerToEdit;
+    private decimal editDiscountInput;
+    private bool isSavingLedger;
+    private string? editLedgerError;
+
+    // Delete Complete Ledger Modal State
+    private bool showDeleteLedgerModal;
+    private StudentFeeLedger? selectedLedgerToDelete;
+    private bool isDeletingLedger;
+    private string? deleteLedgerError;
+
+    // Delete Transaction Modal State (Within 12 hrs)
     private bool showDeleteModal;
     private TransactionRowView? selectedTxToDelete;
     private bool isDeleting;
     private string? deleteError;
+
+    // Manual Refund Modal State (Ledger Overpayment OR Old Transaction)
+    private bool showRefundModal;
+    private StudentFeeLedger? selectedLedgerToRefund;
+    private TransactionRowView? selectedTxToRefund;
+    private decimal refundAmountInput;
+    private decimal refundMaxAmount;
+    private string refundMethodInput = "Cash";
+    private string refundRemarksInput = string.Empty;
+    private bool isRefunding;
+    private string? refundError;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -337,6 +720,22 @@
         isAdmin = user.IsInRole("Admin");
         employeeFullHistoryPermitted = isAdmin || user.HasClaim("Permission", "FullFeeHistory");
         currentUserId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!string.IsNullOrWhiteSpace(CourseFilter) && CourseFilter != lastAppliedCourseFilter)
+        {
+            selectedCourseFilter = CourseFilter;
+            lastAppliedCourseFilter = CourseFilter;
+        }
+    }
+
+    private void ToggleActionMenu(int ledgerId)
+    {
+        openMenuLedgerId = openMenuLedgerId == ledgerId ? null : ledgerId;
+    }
+
+    private void CloseActionMenu()
+    {
+        openMenuLedgerId = null;
     }
 
     private List<StudentFeeLedger> AllLedgers
@@ -364,29 +763,42 @@
             var all = AllLedgers;
             if (CanViewFullFeeHistory) return all;
 
-            var now = DateTime.Now;
-            var prevMonth = now.AddMonths(-1);
+            var currentMonthStart = new DateOnly(DateTime.Now.Year, DateTime.Now.Month, 1);
+            var prevMonthStart = currentMonthStart.AddMonths(-1);
 
             return all.Where(l =>
             {
                 decimal paid = l.FeeTransactions.Sum(t => t.AmountPaid);
-                decimal due = Math.Max(0, l.TotalAmount - paid);
+                decimal diff = l.TotalAmount - paid;
 
-                bool isCurrentOrPrevMonth =
-                    (l.FeeYear == now.Year && l.FeeMonth == now.Month) ||
-                    (l.FeeYear == prevMonth.Year && l.FeeMonth == prevMonth.Month);
+                var ledgerMonth = (l.FeeYear > 0 && l.FeeMonth is >= 1 and <= 12)
+                    ? new DateOnly(l.FeeYear, l.FeeMonth, 1)
+                    : currentMonthStart;
 
-                return isCurrentOrPrevMonth || due > 0;
+                bool isUnpaidOrRefundDue = diff != 0;
+                bool isFuture = ledgerMonth > currentMonthStart;
+                bool isCurrentOrPrevMonth = ledgerMonth == currentMonthStart || ledgerMonth == prevMonthStart;
+
+                return isUnpaidOrRefundDue || isFuture || isCurrentOrPrevMonth;
             }).ToList();
         }
     }
+
+    private List<StudentFeeLedger> FilteredLedgers => selectedStatusFilter switch
+    {
+        "UNPAID" => VisibleLedgers.Where(l => l.TotalAmount - l.FeeTransactions.Sum(t => t.AmountPaid) > 0).ToList(),
+        "PAID" => VisibleLedgers.Where(l => l.TotalAmount - l.FeeTransactions.Sum(t => t.AmountPaid) == 0).ToList(),
+        "REFUND" => VisibleLedgers.Where(l => l.FeeTransactions.Sum(t => t.AmountPaid) > l.TotalAmount).ToList(),
+        _ => VisibleLedgers
+    };
 
     private decimal VisibleNetPayable => VisibleLedgers.Sum(l => l.TotalAmount);
     private decimal VisibleTotalDiscount => VisibleLedgers.Sum(l => l.DiscountAmount);
     private decimal VisibleTotalPaid => VisibleLedgers.SelectMany(l => l.FeeTransactions).Sum(t => t.AmountPaid);
     private decimal VisibleRemainingDue => Math.Max(0, VisibleNetPayable - VisibleTotalPaid);
+    private decimal VisibleTotalRefundDue => VisibleLedgers.Sum(l => Math.Max(0, l.FeeTransactions.Sum(t => t.AmountPaid) - l.TotalAmount));
 
-    private List<TransactionRowView> VisibleTransactions => VisibleLedgers
+    private List<TransactionRowView> VisibleTransactions => FilteredLedgers
         .SelectMany(l => l.FeeTransactions.Select(t => new TransactionRowView(
             t.TransactionId,
             l.CourseFullName,
@@ -399,43 +811,125 @@
         .ThenByDescending(x => x.TransactionId)
         .ToList();
 
-    private bool CanDeleteFeeTransaction(FeeTransaction t)
-    {
-        var age = DateTime.Now - t.PaymentDate;
-        if (age.TotalHours < 0 || age.TotalHours > 12) return false;
-
-        if (isAdmin) return true;
-
-        return !string.IsNullOrWhiteSpace(currentUserId) &&
-               string.Equals(t.ReceivedByUserId, currentUserId, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private bool CanDeleteTransactionRow(TransactionRowView tx)
+    private static bool IsWithin12Hours(TransactionRowView tx)
     {
         var age = DateTime.Now - tx.PaymentDate;
-        if (age.TotalHours < 0 || age.TotalHours > 12) return false;
+        return age.TotalHours >= 0 && age.TotalHours <= 12;
+    }
 
+    private bool CanCurrentUserDelete(TransactionRowView tx)
+    {
         if (isAdmin) return true;
 
         return !string.IsNullOrWhiteSpace(currentUserId) &&
                string.Equals(tx.ReceivedByUserId, currentUserId, StringComparison.OrdinalIgnoreCase);
     }
 
-    private void OpenDeleteTransactionPopup(FeeTransaction t, string courseName)
+    // --- Edit Ledger / Discount (Discount Only) ---
+    private void OpenEditLedgerPopup(StudentFeeLedger ledger)
     {
-        OpenDeleteTransactionPopup(new TransactionRowView(
-            t.TransactionId,
-            courseName,
-            string.IsNullOrWhiteSpace(t.PaymentMethod) ? "Cash" : t.PaymentMethod,
-            t.PaymentDate,
-            t.AmountPaid,
-            t.ReceivedByUserId,
-            t.ReceivedByName));
+        selectedLedgerToEdit = ledger;
+        editDiscountInput = Math.Round(ledger.DiscountAmount, 0);
+        editLedgerError = null;
+        showEditLedgerModal = true;
     }
 
+    private void CloseEditLedgerModal()
+    {
+        if (isSavingLedger) return;
+        showEditLedgerModal = false;
+        selectedLedgerToEdit = null;
+        editLedgerError = null;
+    }
+
+    private async Task ConfirmSaveLedgerDiscountAsync()
+    {
+        if (selectedLedgerToEdit is null || isSavingLedger) return;
+
+        isSavingLedger = true;
+        editLedgerError = null;
+
+        try
+        {
+            var result = await FeeService.UpdateLedgerDiscountAsync(
+                selectedLedgerToEdit.FeeLedgerId,
+                Math.Round(editDiscountInput, 0));
+
+            if (result.Success)
+            {
+                AlertService.Show(result.Message, "alert-success");
+                showEditLedgerModal = false;
+                selectedLedgerToEdit = null;
+                await OnDataChanged.InvokeAsync();
+            }
+            else
+            {
+                editLedgerError = result.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            editLedgerError = $"Error updating ledger: {ex.Message}";
+        }
+        finally
+        {
+            isSavingLedger = false;
+        }
+    }
+
+    // --- Delete Complete Ledger ---
+    private void OpenDeleteLedgerPopup(StudentFeeLedger ledger)
+    {
+        if (!isAdmin) return;
+        selectedLedgerToDelete = ledger;
+        deleteLedgerError = null;
+        showDeleteLedgerModal = true;
+    }
+
+    private void CloseDeleteLedgerModal()
+    {
+        if (isDeletingLedger) return;
+        showDeleteLedgerModal = false;
+        selectedLedgerToDelete = null;
+        deleteLedgerError = null;
+    }
+
+    private async Task ConfirmDeleteLedgerAsync()
+    {
+        if (selectedLedgerToDelete is null || isDeletingLedger) return;
+
+        isDeletingLedger = true;
+        deleteLedgerError = null;
+
+        try
+        {
+            var result = await FeeService.DeleteLedgerAsync(selectedLedgerToDelete.FeeLedgerId);
+            if (result.Success)
+            {
+                AlertService.Show(result.Message, "alert-success");
+                showDeleteLedgerModal = false;
+                selectedLedgerToDelete = null;
+                await OnDataChanged.InvokeAsync();
+            }
+            else
+            {
+                deleteLedgerError = result.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            deleteLedgerError = $"Error deleting ledger: {ex.Message}";
+        }
+        finally
+        {
+            isDeletingLedger = false;
+        }
+    }
+
+    // --- Delete Single Transaction ---
     private void OpenDeleteTransactionPopup(TransactionRowView tx)
     {
-        if (!CanDeleteTransactionRow(tx)) return;
+        if (!IsWithin12Hours(tx) || !CanCurrentUserDelete(tx)) return;
         deleteError = null;
         selectedTxToDelete = tx;
         showDeleteModal = true;
@@ -478,6 +972,95 @@
         finally
         {
             isDeleting = false;
+        }
+    }
+
+    // --- Manual Refund (Ledger Overpayment OR Old Transaction) ---
+    private void OpenLedgerRefundPopup(StudentFeeLedger ledger, decimal refundDue)
+    {
+        selectedLedgerToRefund = ledger;
+        selectedTxToRefund = null;
+        refundAmountInput = Math.Round(refundDue, 0);
+        refundMaxAmount = Math.Round(refundDue, 0);
+        refundMethodInput = "Cash";
+        refundRemarksInput = string.Empty;
+        refundError = null;
+        showRefundModal = true;
+    }
+
+    private void OpenRefundPopup(TransactionRowView tx)
+    {
+        selectedLedgerToRefund = null;
+        selectedTxToRefund = tx;
+        refundAmountInput = Math.Round(tx.AmountPaid, 0);
+        refundMaxAmount = Math.Round(tx.AmountPaid, 0);
+        refundMethodInput = "Cash";
+        refundRemarksInput = string.Empty;
+        refundError = null;
+        showRefundModal = true;
+    }
+
+    private void CloseRefundModal()
+    {
+        if (isRefunding) return;
+        showRefundModal = false;
+        selectedLedgerToRefund = null;
+        selectedTxToRefund = null;
+        refundError = null;
+    }
+
+    private async Task ConfirmRefundAsync()
+    {
+        if (isRefunding) return;
+
+        isRefunding = true;
+        refundError = null;
+
+        try
+        {
+            CoatchingManagement.Services.Results.ServiceResult<FeeTransaction> result;
+
+            if (selectedLedgerToRefund is not null)
+            {
+                result = await FeeService.RefundLedgerAsync(
+                    selectedLedgerToRefund.FeeLedgerId,
+                    Math.Round(refundAmountInput, 0),
+                    refundMethodInput,
+                    refundRemarksInput);
+            }
+            else if (selectedTxToRefund is not null)
+            {
+                result = await FeeService.RefundTransactionAsync(
+                    selectedTxToRefund.TransactionId,
+                    Math.Round(refundAmountInput, 0),
+                    refundMethodInput,
+                    refundRemarksInput);
+            }
+            else
+            {
+                return;
+            }
+
+            if (result.Success)
+            {
+                AlertService.Show(result.Message, "alert-success");
+                showRefundModal = false;
+                selectedLedgerToRefund = null;
+                selectedTxToRefund = null;
+                await OnDataChanged.InvokeAsync();
+            }
+            else
+            {
+                refundError = result.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            refundError = $"Error recording refund: {ex.Message}";
+        }
+        finally
+        {
+            isRefunding = false;
         }
     }
 

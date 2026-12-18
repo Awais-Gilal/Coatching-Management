@@ -72,5 +72,7 @@ namespace CoatchingManagement.Services
         Task<ServiceResult<EnrollmentSession>> GetSessionByIdAsync(
             int sessionId,
             CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<bool>> DeleteSessionAsync(int sessionId);
     }
 }

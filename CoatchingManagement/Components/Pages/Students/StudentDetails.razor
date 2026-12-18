@@ -101,33 +101,56 @@
                             </span>
                         </div>
 
-                        <!-- Compact Metadata Strip -->
-                        <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-x-4 gap-y-1.5 mt-2.5 pt-2 border-t border-slate-100 text-xs">
-                            <div>
-                                <span class="text-slate-500 block text-xs font-semibold">Gender / Caste</span>
-                                <span class="font-semibold text-slate-700">@student.Gender • @student.Caste</span>
+                        <!-- Compact Metadata Strip (Better Spacing + No CNIC Wrapping + Separate Religion & Profession) -->
+                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-x-6 gap-y-2.5 mt-3 pt-2.5 border-t border-slate-100 text-xs">
+                            <div class="min-w-0">
+                                <span class="text-slate-500 block text-[11px] font-semibold uppercase tracking-wide">Gender / Caste</span>
+                                <span class="font-semibold text-slate-800 break-words">
+                                    @student.Gender
+                                    @if (!string.IsNullOrWhiteSpace(student.Caste))
+                                    {
+                                        <span class="text-slate-400 mx-1">•</span><span>@student.Caste</span>
+                                    }
+                                </span>
                             </div>
-                            <div>
-                                <span class="text-slate-500 block text-xs font-semibold">DOB (Age)</span>
-                                <span class="font-semibold text-slate-700">@FormatDobWithAge(student.DOB)</span>
+
+                            <div class="min-w-0">
+                                <span class="text-slate-500 block text-[11px] font-semibold uppercase tracking-wide">DOB (Age)</span>
+                                <span class="font-semibold text-slate-800 whitespace-nowrap">@FormatDobWithAge(student.DOB)</span>
                             </div>
-                            <div>
-                                <span class="text-slate-500 block text-xs font-semibold">Form-B / CNIC</span>
-                                <span class="font-mono font-semibold text-slate-700">@(string.IsNullOrWhiteSpace(student.FormB) ? "—" : student.FormB)</span>
+
+                            <div class="min-w-0">
+                                <span class="text-slate-500 block text-[11px] font-semibold uppercase tracking-wide">Form-B / CNIC</span>
+                                <span class="font-mono font-semibold text-slate-800 whitespace-nowrap tabular-nums">
+                                    @(string.IsNullOrWhiteSpace(student.FormB) ? "—" : student.FormB)
+                                </span>
                             </div>
-                            <div>
-                                <span class="text-slate-500 block text-xs font-semibold">Father CNIC</span>
-                                <span class="font-mono font-semibold text-slate-700">@(string.IsNullOrWhiteSpace(student.FatherCNIC) ? "—" : student.FatherCNIC)</span>
+
+                            <div class="min-w-0">
+                                <span class="text-slate-500 block text-[11px] font-semibold uppercase tracking-wide">Father CNIC</span>
+                                <span class="font-mono font-semibold text-slate-800 whitespace-nowrap tabular-nums">
+                                    @(string.IsNullOrWhiteSpace(student.FatherCNIC) ? "—" : student.FatherCNIC)
+                                </span>
                             </div>
-                            <div>
-                                <span class="text-slate-500 block text-xs font-semibold">Father Contact</span>
-                                <span class="font-mono font-semibold text-slate-700">@(string.IsNullOrWhiteSpace(student.FatherContact) ? "—" : student.FatherContact)</span>
+
+                            <div class="min-w-0">
+                                <span class="text-slate-500 block text-[11px] font-semibold uppercase tracking-wide">Father Contact</span>
+                                <span class="font-mono font-semibold text-slate-800 whitespace-nowrap tabular-nums">
+                                    @(string.IsNullOrWhiteSpace(student.FatherContact) ? "—" : student.FatherContact)
+                                </span>
                             </div>
-                            <div>
-                                <span class="text-slate-500 block text-xs font-semibold">Religion / Prof.</span>
-                                <span class="font-semibold text-slate-700">
+
+                            <div class="min-w-0">
+                                <span class="text-slate-500 block text-[11px] font-semibold uppercase tracking-wide">Religion</span>
+                                <span class="font-semibold text-slate-800 break-words">
                                     @(string.IsNullOrWhiteSpace(student.Religion) ? "Islam" : student.Religion)
-                                    @(string.IsNullOrWhiteSpace(student.Profession) ? "" : $" • {student.Profession}")
+                                </span>
+                            </div>
+
+                            <div class="min-w-0">
+                                <span class="text-slate-500 block text-[11px] font-semibold uppercase tracking-wide">Profession</span>
+                                <span class="font-semibold text-slate-800 break-words">
+                                    @(string.IsNullOrWhiteSpace(student.Profession) ? "—" : student.Profession)
                                 </span>
                             </div>
                         </div>
@@ -340,6 +363,7 @@
 
             <!-- RIGHT COLUMN (7 Cols): Separate FeeLedgerSection Component -->
             <FeeLedgerSection Student="@student"
+                              CourseFilter="@selectedLedgerCourseFilter"
                               OnOpenSlip="OpenFeeSlipPopup"
                               OnPayLedger="OpenCollectFeeForLedger"
                               OnDataChanged="ReloadStudentAsync" />
@@ -357,7 +381,8 @@
                                Enrollment="@selectedEnrollmentForModal"
                                OnClose="CloseAllPopups"
                                OnSaved="ReloadStudentAsync"
-                               OnRequestEnrollCourse="OpenEnrollCoursePopup" />
+                               OnRequestEnrollCourse="OpenEnrollCoursePopup" 
+                               OnNavigateToLedger="HandleNavigateToLedger" />
 
             <DeleteStudentModal IsOpen="@(showDeleteStudentModal && isAdmin)"
                                 Student="@student"

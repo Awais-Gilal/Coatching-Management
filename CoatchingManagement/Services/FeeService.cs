@@ -94,11 +94,9 @@ namespace CoatchingManagement.Services
                 if (!string.Equals(session.Status, "Active", StringComparison.OrdinalIgnoreCase))
                     return ServiceResult<StudentFeeLedger>.Fail("Cannot generate monthly fee for an inactive or closed session.");
 
-                // Business Rule: First month of admission is silently covered by Admission Fee
                 if (session.StartDate.Year == feeYear && session.StartDate.Month == feeMonth)
                     return ServiceResult<StudentFeeLedger>.Fail("First month's tuition is already included in the Admission Fee.");
 
-                // Prevent generating fee before session start month
                 var targetMonthStart = new DateOnly(feeYear, feeMonth, 1);
                 var sessionStartMonth = new DateOnly(session.StartDate.Year, session.StartDate.Month, 1);
                 if (targetMonthStart < sessionStartMonth)
@@ -169,7 +167,6 @@ namespace CoatchingManagement.Services
             {
                 await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
-                // Fetch all active sessions that started BEFORE target month (skipping admission month)
                 var eligibleSessions = await db.EnrollmentSessions
                     .AsNoTracking()
                     .Include(es => es.Enrollment)
@@ -197,7 +194,6 @@ namespace CoatchingManagement.Services
                     .ToHashSetAsync(cancellationToken);
 
                 var (actorUserId, actorName) = await GetCurrentActorAsync(db, cancellationToken);
-                var today = DateOnly.FromDateTime(DateTime.Now);
 
                 var newLedgers = new List<StudentFeeLedger>();
                 foreach (var session in eligibleSessions)
@@ -270,7 +266,7 @@ namespace CoatchingManagement.Services
                 decimal remainingBalance = ledger.TotalAmount - alreadyPaid;
 
                 if (remainingBalance <= 0)
-                    return ServiceResult<FeeTransaction>.Fail("This fee ledger is already fully paid.");
+                    return ServiceResult<FeeTransaction>.Fail("This fee ledger has no remaining due balance.");
 
                 if (amountPaid > remainingBalance)
                     return ServiceResult<FeeTransaction>.Fail($"Payment ({amountPaid:N0}) exceeds remaining balance ({remainingBalance:N0}).");
@@ -295,12 +291,225 @@ namespace CoatchingManagement.Services
                 _logger.LogInformation("Fee payment of {Amount} recorded on Ledger {LedgerId} by {Actor} at {Time}.",
                     amountPaid, ledgerId, actorName, now);
 
-                return ServiceResult<FeeTransaction>.Ok(transaction, $"Payment of PKR {amountPaid:N0} recorded successfully.");
+                return ServiceResult<FeeTransaction>.Ok(transaction, $"Payment of Rs. {amountPaid:N0} recorded successfully.");
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error recording payment on ledger {LedgerId}.", ledgerId);
                 return ServiceResult<FeeTransaction>.Fail($"Failed to record fee payment: {ex.Message}");
+            }
+        }
+
+        public async Task<ServiceResult<StudentFeeLedger>> UpdateLedgerDiscountAsync(
+            int ledgerId,
+            decimal newDiscountAmount,
+            CancellationToken cancellationToken = default)
+        {
+            if (newDiscountAmount < 0)
+                return ServiceResult<StudentFeeLedger>.Fail("Discount amount cannot be negative.");
+
+            try
+            {
+                await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+                var ledger = await db.StudentFeeLedgers
+                    .Include(fl => fl.FeeTransactions)
+                    .FirstOrDefaultAsync(fl => fl.FeeLedgerId == ledgerId, cancellationToken);
+
+                if (ledger is null)
+                    return ServiceResult<StudentFeeLedger>.Fail("Fee ledger not found.");
+
+                decimal grossAmount = ledger.TotalAmount + ledger.DiscountAmount;
+                if (newDiscountAmount > grossAmount)
+                    return ServiceResult<StudentFeeLedger>.Fail($"Discount (Rs. {newDiscountAmount:N0}) cannot exceed original fee (Rs. {grossAmount:N0}).");
+
+                decimal newNetPayable = grossAmount - newDiscountAmount;
+                decimal currentNetPaid = ledger.FeeTransactions.Sum(t => t.AmountPaid);
+                decimal overpayment = currentNetPaid - newNetPayable;
+
+                ledger.DiscountAmount = newDiscountAmount;
+                ledger.TotalAmount = newNetPayable;
+
+                await db.SaveChangesAsync(cancellationToken);
+
+                string message = overpayment > 0
+                    ? $"Discount updated to Rs. {newDiscountAmount:N0}. This ledger is now marked as Refund Due (Rs. {overpayment:N0}) — process the refund manually when ready."
+                    : $"Ledger discount updated to Rs. {newDiscountAmount:N0}.";
+
+                return ServiceResult<StudentFeeLedger>.Ok(ledger, message);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error updating discount on ledger {LedgerId}.", ledgerId);
+                return ServiceResult<StudentFeeLedger>.Fail($"Failed to update ledger discount: {ex.Message}");
+            }
+        }
+
+        public async Task<ServiceResult<FeeTransaction>> RefundLedgerAsync(
+            int ledgerId,
+            decimal refundAmount,
+            string paymentMethod = "Cash",
+            string? remarks = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (refundAmount <= 0)
+                return ServiceResult<FeeTransaction>.Fail("Refund amount must be greater than zero.");
+
+            try
+            {
+                await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+                var ledger = await db.StudentFeeLedgers
+                    .Include(l => l.FeeTransactions)
+                    .FirstOrDefaultAsync(l => l.FeeLedgerId == ledgerId, cancellationToken);
+
+                if (ledger is null)
+                    return ServiceResult<FeeTransaction>.Fail("Fee ledger not found.");
+
+                decimal netPaid = ledger.FeeTransactions.Sum(t => t.AmountPaid);
+                decimal refundable = Math.Max(0, netPaid - ledger.TotalAmount);
+
+                if (refundable <= 0)
+                    return ServiceResult<FeeTransaction>.Fail("No overpayment exists on this ledger to refund.");
+
+                if (refundAmount > refundable)
+                    return ServiceResult<FeeTransaction>.Fail($"Refund amount cannot exceed refundable balance (Rs. {refundable:N0}).");
+
+                var (actorUserId, actorName) = await GetCurrentActorAsync(db, cancellationToken);
+                var cleanMethod = string.IsNullOrWhiteSpace(paymentMethod) ? "Cash" : paymentMethod.Trim();
+                var refundRemarks = string.IsNullOrWhiteSpace(remarks)
+                    ? "Manual overpayment refund"
+                    : remarks.Trim();
+
+                var refundTx = new FeeTransaction
+                {
+                    LedgerId = ledger.FeeLedgerId,
+                    AmountPaid = -refundAmount,
+                    PaymentDate = DateTime.Now,
+                    PaymentMethod = $"Refund - {cleanMethod}",
+                    Remarks = refundRemarks,
+                    ReceivedByUserId = actorUserId,
+                    ReceivedByName = actorName
+                };
+
+                db.FeeTransactions.Add(refundTx);
+                await db.SaveChangesAsync(cancellationToken);
+
+                return ServiceResult<FeeTransaction>.Ok(refundTx, $"Refund of Rs. {refundAmount:N0} recorded successfully.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error refunding ledger {LedgerId}.", ledgerId);
+                return ServiceResult<FeeTransaction>.Fail($"Failed to record refund: {ex.Message}");
+            }
+        }
+
+        public async Task<ServiceResult<FeeTransaction>> RefundTransactionAsync(
+            int transactionId,
+            decimal refundAmount,
+            string paymentMethod = "Cash",
+            string? remarks = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (refundAmount <= 0)
+                return ServiceResult<FeeTransaction>.Fail("Refund amount must be greater than zero.");
+
+            try
+            {
+                await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+                var original = await db.FeeTransactions
+                    .Include(t => t.StudentFeeLedger)
+                        .ThenInclude(l => l.FeeTransactions)
+                    .FirstOrDefaultAsync(t => t.TransactionId == transactionId, cancellationToken);
+
+                if (original is null)
+                    return ServiceResult<FeeTransaction>.Fail("Original payment transaction not found.");
+
+                if (original.AmountPaid <= 0)
+                    return ServiceResult<FeeTransaction>.Fail("Cannot refund an already-refunded or negative transaction.");
+
+                decimal ledgerNetPaid = original.StudentFeeLedger.FeeTransactions.Sum(t => t.AmountPaid);
+                decimal maxRefundable = Math.Min(original.AmountPaid, ledgerNetPaid);
+
+                if (refundAmount > maxRefundable)
+                    return ServiceResult<FeeTransaction>.Fail($"Refund amount cannot exceed Rs. {maxRefundable:N0}.");
+
+                var (actorUserId, actorName) = await GetCurrentActorAsync(db, cancellationToken);
+                var cleanMethod = string.IsNullOrWhiteSpace(paymentMethod) ? "Cash" : paymentMethod.Trim();
+                var refundRemarks = string.IsNullOrWhiteSpace(remarks)
+                    ? $"Refund of payment dated {original.PaymentDate:dd MMM yyyy}"
+                    : remarks.Trim();
+
+                var refundTx = new FeeTransaction
+                {
+                    LedgerId = original.LedgerId,
+                    AmountPaid = -refundAmount,
+                    PaymentDate = DateTime.Now,
+                    PaymentMethod = $"Refund - {cleanMethod}",
+                    Remarks = refundRemarks,
+                    ReceivedByUserId = actorUserId,
+                    ReceivedByName = actorName
+                };
+
+                db.FeeTransactions.Add(refundTx);
+                await db.SaveChangesAsync(cancellationToken);
+
+                return ServiceResult<FeeTransaction>.Ok(refundTx, $"Refund of Rs. {refundAmount:N0} recorded successfully.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error refunding transaction {TransactionId}.", transactionId);
+                return ServiceResult<FeeTransaction>.Fail($"Failed to record refund: {ex.Message}");
+            }
+        }
+
+        public async Task<ServiceResult<bool>> DeleteLedgerAsync(
+            int ledgerId,
+            CancellationToken cancellationToken = default)
+        {
+            if (ledgerId <= 0)
+                return ServiceResult<bool>.Fail("Invalid ledger ID.");
+
+            try
+            {
+                var authState = await _authStateProvider.GetAuthenticationStateAsync();
+                var user = authState.User;
+
+                if (user.Identity?.IsAuthenticated != true)
+                    return ServiceResult<bool>.Fail("User is not authenticated.");
+
+                if (!user.IsInRole("Admin"))
+                    return ServiceResult<bool>.Fail("Only an Admin can permanently delete a fee ledger.");
+
+                await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+                var ledger = await db.StudentFeeLedgers
+                    .Include(l => l.FeeTransactions)
+                    .FirstOrDefaultAsync(l => l.FeeLedgerId == ledgerId, cancellationToken);
+
+                if (ledger is null)
+                    return ServiceResult<bool>.Fail("Fee ledger not found.");
+
+                int txnCount = ledger.FeeTransactions.Count;
+
+                if (txnCount > 0)
+                {
+                    db.FeeTransactions.RemoveRange(ledger.FeeTransactions);
+                }
+
+                db.StudentFeeLedgers.Remove(ledger);
+                await db.SaveChangesAsync(cancellationToken);
+
+                return ServiceResult<bool>.Ok(true,
+                    txnCount > 0
+                        ? $"Fee ledger and its {txnCount} attached transaction(s) permanently deleted."
+                        : "Fee ledger permanently deleted.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error deleting fee ledger {LedgerId}.", ledgerId);
+                return ServiceResult<bool>.Fail($"Failed to delete fee ledger: {ex.Message}");
             }
         }
 
@@ -398,7 +607,11 @@ namespace CoatchingManagement.Services
                 {
                     if (string.Equals(statusFilter, "Paid", StringComparison.OrdinalIgnoreCase))
                     {
-                        list = list.Where(fl => fl.FeeTransactions.Sum(t => t.AmountPaid) >= fl.TotalAmount).ToList();
+                        list = list.Where(fl => fl.FeeTransactions.Sum(t => t.AmountPaid) == fl.TotalAmount).ToList();
+                    }
+                    else if (string.Equals(statusFilter, "RefundDue", StringComparison.OrdinalIgnoreCase))
+                    {
+                        list = list.Where(fl => fl.FeeTransactions.Sum(t => t.AmountPaid) > fl.TotalAmount).ToList();
                     }
                     else if (string.Equals(statusFilter, "Partial", StringComparison.OrdinalIgnoreCase))
                     {
@@ -493,9 +706,10 @@ namespace CoatchingManagement.Services
                 return ServiceResult<List<FeeTransaction>>.Fail($"Failed to load fee transactions: {ex.Message}");
             }
         }
+
         public async Task<ServiceResult<bool>> DeleteTransactionAsync(
-    int transactionId,
-    CancellationToken cancellationToken = default)
+            int transactionId,
+            CancellationToken cancellationToken = default)
         {
             if (transactionId <= 0)
                 return ServiceResult<bool>.Fail("Invalid transaction ID.");
@@ -521,9 +735,8 @@ namespace CoatchingManagement.Services
 
                 var age = DateTime.Now - transaction.PaymentDate;
                 if (age.TotalHours > 12)
-                    return ServiceResult<bool>.Fail("Transactions can only be deleted within 12 hours of payment.");
+                    return ServiceResult<bool>.Fail("Transactions older than 12 hours cannot be deleted. Please use Refund instead.");
 
-                // Employee sirf apni receive ki hui payment delete kar sakta hai (12 ghante ke andar)
                 if (!isAdmin &&
                     (string.IsNullOrWhiteSpace(currentUserId) ||
                      !string.Equals(transaction.ReceivedByUserId, currentUserId, StringComparison.OrdinalIgnoreCase)))
@@ -533,10 +746,6 @@ namespace CoatchingManagement.Services
 
                 db.FeeTransactions.Remove(transaction);
                 await db.SaveChangesAsync(cancellationToken);
-
-                _logger.LogInformation(
-                    "Fee transaction {TxnId} (PKR {Amount}) deleted by UserId {UserId} (Admin: {IsAdmin}).",
-                    transactionId, transaction.AmountPaid, currentUserId, isAdmin);
 
                 return ServiceResult<bool>.Ok(true, $"Payment of Rs. {transaction.AmountPaid:N0} deleted and balance reversed.");
             }

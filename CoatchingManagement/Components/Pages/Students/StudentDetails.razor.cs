@@ -212,6 +212,12 @@ public partial class StudentDetails : ComponentBase
         showManageCourseModal = true;
     }
 
+    private void HandleNavigateToLedger(string courseId)
+    {
+        CloseAllPopups();
+        selectedLedgerCourseFilter = courseId;
+    }
+
     private void OpenFeeSlipPopup(StudentFeeLedger? ledger)
     {
         CloseAllPopups();
