@@ -60,5 +60,52 @@ namespace CoatchingManagement.Services
             await db.SaveChangesAsync();
             return (true, $"Session reopen window updated to {days} day(s).");
         }
+        public const string SessionDeleteWindowDaysKey = "SessionDeleteWindowDays";
+        public const int DefaultSessionDeleteWindowDays = 15;
+
+        public async Task<int> GetSessionDeleteWindowDaysAsync()
+        {
+            await using var db = await _dbFactory.CreateDbContextAsync();
+
+            var setting = await db.SystemSettings
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.SettingKey == SessionDeleteWindowDaysKey);
+
+            if (setting is not null && int.TryParse(setting.SettingValue, out int days) && days >= 0)
+                return days;
+
+            return DefaultSessionDeleteWindowDays;
+        }
+
+        public async Task<(bool Success, string Message)> UpdateSessionDeleteWindowDaysAsync(int days)
+        {
+            if (days < 0)
+                return (false, "Delete window days cannot be negative.");
+
+            await using var db = await _dbFactory.CreateDbContextAsync();
+
+            var setting = await db.SystemSettings
+                .FirstOrDefaultAsync(s => s.SettingKey == SessionDeleteWindowDaysKey);
+
+            if (setting is null)
+            {
+                setting = new SystemSetting
+                {
+                    SettingKey = SessionDeleteWindowDaysKey,
+                    SettingValue = days.ToString(),
+                    Description = "Maximum days after session start during which it can be permanently deleted.",
+                    UpdatedAt = DateTime.Now
+                };
+                db.SystemSettings.Add(setting);
+            }
+            else
+            {
+                setting.SettingValue = days.ToString();
+                setting.UpdatedAt = DateTime.Now;
+            }
+
+            await db.SaveChangesAsync();
+            return (true, $"Session delete window updated to {days} day(s).");
+        }
     }
 }

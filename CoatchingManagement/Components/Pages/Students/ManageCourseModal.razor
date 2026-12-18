@@ -5,6 +5,7 @@
 @using System.Globalization
 @inject IEnrollmentService EnrollmentService
 @inject ICourseService CourseService
+@inject ISettingsService SettingsService
 @inject AlertService AlertService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 
@@ -119,7 +120,7 @@
                                     <span>Open New Session (Enroll Course)</span>
                                 </button>
 
-                                @if (isAdmin && LatestSession is not null)
+                                @if (isAdmin && LatestSession is not null && CanReopenOrEditSession(LatestSession))
                                 {
                                     <button type="button"
                                             disabled="@isSubmitting"
@@ -347,6 +348,8 @@
                                     bool isEditingThis = editingSessionId == s.SessionId;
                                     bool isConfirmingDeleteThis = deletingSessionId == s.SessionId;
                                     bool isOnlySession = OrderedSessions.Count == 1;
+                                    bool canReopenOrEdit = CanReopenOrEditSession(s);
+                                    bool canDeleteThis = CanDeleteSession(s);
                                     int sessionLedgerCount = s.StudentFeeLedger?.Count ?? 0;
                                     var cleanNotes = StripAuditNotes(s.Notes);
 
@@ -387,10 +390,10 @@
                                             <div class="text-xs text-slate-400">Closed by: @s.ClosedByName</div>
                                         }
 
-                                        @if (isAdmin)
+                                        @if (isAdmin && ((!isAct && canReopenOrEdit) || canDeleteThis))
                                         {
                                             <div class="pt-1.5 mt-1 border-t border-slate-200/80 flex flex-wrap items-center gap-1.5">
-                                                @if (!isAct)
+                                                @if (!isAct && canReopenOrEdit)
                                                 {
                                                     <button type="button"
                                                             disabled="@isSubmitting"
@@ -409,116 +412,119 @@
                                                     </button>
                                                 }
 
-                                                <button type="button"
-                                                        disabled="@isSubmitting"
-                                                        class="h-7 px-2.5 rounded-md bg-rose-50 hover:bg-rose-600 text-rose-700 hover:!text-white border border-rose-200 hover:border-rose-600 text-[11px] font-semibold transition inline-flex items-center gap-1 cursor-pointer"
-                                                        @onclick="() => BeginDeleteSession(s)">
-                                                    <i class="fa-solid fa-trash-can"></i>
-                                                    <span>Delete Session</span>
-                                                </button>
+                                                @if (canDeleteThis)
+                                                {
+                                                    <button type="button"
+                                                            disabled="@isSubmitting"
+                                                            class="h-7 px-2.5 rounded-md bg-rose-50 hover:bg-rose-600 text-rose-700 hover:!text-white border border-rose-200 hover:border-rose-600 text-[11px] font-semibold transition inline-flex items-center gap-1 cursor-pointer"
+                                                            @onclick="() => BeginDeleteSession(s)">
+                                                        <i class="fa-solid fa-trash-can"></i>
+                                                        <span>Delete Session</span>
+                                                    </button>
+                                                }
                                             </div>
+                                        }
 
-                                            @if (isConfirmingDeleteThis)
-                                            {
-                                                <div class="mt-2 p-2.5 rounded-lg bg-white border border-rose-200 space-y-2">
-                                                    @if (sessionLedgerCount > 0)
-                                                    {
-                                                        <div class="flex items-start gap-2 text-rose-700">
-                                                            <i class="fa-solid fa-triangle-exclamation text-rose-600 mt-0.5 shrink-0"></i>
-                                                            <span>
-                                                                This session currently has <strong>@sessionLedgerCount fee ledger(s)</strong> attached.
-                                                                Please manually delete them from the <strong>Fee Ledger</strong> section first, then return here to permanently delete this session.
-                                                            </span>
-                                                        </div>
-                                                        <div class="flex justify-end gap-1.5">
-                                                            <button type="button"
-                                                                    class="h-7 px-2.5 rounded-md border border-slate-300 bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer"
-                                                                    @onclick="() => deletingSessionId = null">
-                                                                Close
-                                                            </button>
-                                                            <button type="button"
-                                                                    class="h-7 px-3 rounded-md border-0 bg-indigo-600 hover:bg-indigo-700 !text-white text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1"
-                                                                    @onclick="NavigateToCourseLedgerAsync">
-                                                                <i class="fa-solid fa-arrow-right"></i>
-                                                                <span>Go to Fee Ledger</span>
-                                                            </button>
-                                                        </div>
-                                                    }
-                                                    else
-                                                    {
-                                                        <div class="flex items-start gap-2 text-rose-700">
-                                                            <i class="fa-solid fa-circle-exclamation text-rose-600 mt-0.5 shrink-0"></i>
-                                                            <span>
-                                                                @if (isOnlySession)
-                                                                {
-                                                                    <span>
-                                                                        This is the <strong>only remaining session</strong> for this course.
-                                                                        Deleting it will also <strong>permanently delete the entire course enrollment</strong>. This action cannot be undone.
-                                                                    </span>
-                                                                }
-                                                                else
-                                                                {
-                                                                    <span>
-                                                                        Are you sure you want to <strong>permanently delete</strong> this session? This action cannot be undone.
-                                                                    </span>
-                                                                }
-                                                            </span>
-                                                        </div>
-                                                        <div class="flex justify-end gap-1.5">
-                                                            <button type="button"
-                                                                    disabled="@isSubmitting"
-                                                                    class="h-7 px-2.5 rounded-md border border-slate-300 bg-slate-50 text-slate-600 text-[11px] font-semibold cursor-pointer"
-                                                                    @onclick="() => deletingSessionId = null">
-                                                                Cancel
-                                                            </button>
-                                                            <button type="button"
-                                                                    disabled="@isSubmitting"
-                                                                    class="h-7 px-3 rounded-md border-0 bg-rose-600 hover:bg-rose-700 !text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
-                                                                    @onclick="() => ConfirmDeleteSessionAsync(s)">
-                                                                @(isSubmitting ? "Deleting..." : (isOnlySession ? "Delete Session & Enrollment" : "Confirm Permanent Delete"))
-                                                            </button>
-                                                        </div>
-                                                    }
-                                                </div>
-                                            }
-
-                                            @if (isEditingThis && !isAct)
-                                            {
-                                                <div class="mt-2 p-2.5 rounded-lg bg-white border border-indigo-200 space-y-2">
-                                                    <div class="grid grid-cols-2 gap-2">
-                                                        <div>
-                                                            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">New Status</label>
-                                                            <select class="h-8 w-full px-2 rounded-md border border-slate-300 text-xs font-semibold text-slate-800"
-                                                                    @bind="editSessionStatus">
-                                                                <option value="Completed">Completed / Certified</option>
-                                                                <option value="Left">Left / Dropped</option>
-                                                                <option value="Active">Active (Re-open)</option>
-                                                            </select>
-                                                        </div>
-                                                        <div>
-                                                            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Reason / Note</label>
-                                                            <input type="text"
-                                                                   maxlength="@MaxLengths.Remarks"
-                                                                   placeholder="Reason..."
-                                                                   class="h-8 w-full px-2 rounded-md border border-slate-300 text-xs text-slate-800"
-                                                                   @bind="editSessionReason" />
-                                                        </div>
+                                        @if (isAdmin && isConfirmingDeleteThis && canDeleteThis)
+                                        {
+                                            <div class="mt-2 p-2.5 rounded-lg bg-white border border-rose-200 space-y-2">
+                                                @if (sessionLedgerCount > 0)
+                                                {
+                                                    <div class="flex items-start gap-2 text-rose-700">
+                                                        <i class="fa-solid fa-triangle-exclamation text-rose-600 mt-0.5 shrink-0"></i>
+                                                        <span>
+                                                            This session currently has <strong>@sessionLedgerCount fee ledger(s)</strong> attached.
+                                                            Please manually delete them from the <strong>Fee Ledger</strong> section first, then return here to permanently delete this session.
+                                                        </span>
                                                     </div>
                                                     <div class="flex justify-end gap-1.5">
                                                         <button type="button"
+                                                                class="h-7 px-2.5 rounded-md border border-slate-300 bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer"
+                                                                @onclick="() => deletingSessionId = null">
+                                                            Close
+                                                        </button>
+                                                        <button type="button"
+                                                                class="h-7 px-3 rounded-md border-0 bg-indigo-600 hover:bg-indigo-700 !text-white text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1"
+                                                                @onclick="NavigateToCourseLedgerAsync">
+                                                            <i class="fa-solid fa-arrow-right"></i>
+                                                            <span>Go to Fee Ledger</span>
+                                                        </button>
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <div class="flex items-start gap-2 text-rose-700">
+                                                        <i class="fa-solid fa-circle-exclamation text-rose-600 mt-0.5 shrink-0"></i>
+                                                        <span>
+                                                            @if (isOnlySession)
+                                                            {
+                                                                <span>
+                                                                    This is the <strong>only remaining session</strong> for this course.
+                                                                    Deleting it will also <strong>permanently delete the entire course enrollment</strong>. This action cannot be undone.
+                                                                </span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <span>
+                                                                    Are you sure you want to <strong>permanently delete</strong> this session? This action cannot be undone.
+                                                                </span>
+                                                            }
+                                                        </span>
+                                                    </div>
+                                                    <div class="flex justify-end gap-1.5">
+                                                        <button type="button"
+                                                                disabled="@isSubmitting"
                                                                 class="h-7 px-2.5 rounded-md border border-slate-300 bg-slate-50 text-slate-600 text-[11px] font-semibold cursor-pointer"
-                                                                @onclick="() => editingSessionId = null">
+                                                                @onclick="() => deletingSessionId = null">
                                                             Cancel
                                                         </button>
                                                         <button type="button"
                                                                 disabled="@isSubmitting"
-                                                                class="h-7 px-3 rounded-md border-0 bg-indigo-600 hover:bg-indigo-700 !text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
-                                                                @onclick="() => SaveEditedSessionStatusAsync(s)">
-                                                            Save Status
+                                                                class="h-7 px-3 rounded-md border-0 bg-rose-600 hover:bg-rose-700 !text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                                                                @onclick="() => ConfirmDeleteSessionAsync(s)">
+                                                            @(isSubmitting ? "Deleting..." : (isOnlySession ? "Delete Session & Enrollment" : "Confirm Permanent Delete"))
                                                         </button>
                                                     </div>
+                                                }
+                                            </div>
+                                        }
+
+                                        @if (isAdmin && isEditingThis && !isAct && canReopenOrEdit)
+                                        {
+                                            <div class="mt-2 p-2.5 rounded-lg bg-white border border-indigo-200 space-y-2">
+                                                <div class="grid grid-cols-2 gap-2">
+                                                    <div>
+                                                        <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">New Status</label>
+                                                        <select class="h-8 w-full px-2 rounded-md border border-slate-300 text-xs font-semibold text-slate-800"
+                                                                @bind="editSessionStatus">
+                                                            <option value="Completed">Completed / Certified</option>
+                                                            <option value="Left">Left / Dropped</option>
+                                                            <option value="Active">Active (Re-open)</option>
+                                                        </select>
+                                                    </div>
+                                                    <div>
+                                                        <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Reason / Note</label>
+                                                        <input type="text"
+                                                               maxlength="@MaxLengths.Remarks"
+                                                               placeholder="Reason..."
+                                                               class="h-8 w-full px-2 rounded-md border border-slate-300 text-xs text-slate-800"
+                                                               @bind="editSessionReason" />
+                                                    </div>
                                                 </div>
-                                            }
+                                                <div class="flex justify-end gap-1.5">
+                                                    <button type="button"
+                                                            class="h-7 px-2.5 rounded-md border border-slate-300 bg-slate-50 text-slate-600 text-[11px] font-semibold cursor-pointer"
+                                                            @onclick="() => editingSessionId = null">
+                                                        Cancel
+                                                    </button>
+                                                    <button type="button"
+                                                            disabled="@isSubmitting"
+                                                            class="h-7 px-3 rounded-md border-0 bg-indigo-600 hover:bg-indigo-700 !text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                                                            @onclick="() => SaveEditedSessionStatusAsync(s)">
+                                                        Save Status
+                                                    </button>
+                                                </div>
+                                            </div>
                                         }
                                     </div>
                                 }
@@ -591,6 +597,8 @@
     private ManageTab activeTab = ManageTab.SessionStatus;
 
     private bool isAdmin;
+    private int sessionReopenWindowDays = 15;
+    private int sessionDeleteWindowDays = 15;
 
     private string closingStatus = "Completed";
     private string certNoInput = string.Empty;
@@ -633,6 +641,25 @@
         OrderedSessions.FirstOrDefault(s => string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase));
 
     private EnrollmentSession? LatestSession => OrderedSessions.FirstOrDefault();
+
+    private bool CanReopenOrEditSession(EnrollmentSession? session)
+    {
+        if (session is null) return false;
+        if (string.Equals(session.Status, "Active", StringComparison.OrdinalIgnoreCase)) return false;
+
+        if (!session.EndDate.HasValue) return true;
+
+        int daysSinceClosed = DateOnly.FromDateTime(DateTime.Today).DayNumber - session.EndDate.Value.DayNumber;
+        return daysSinceClosed <= sessionReopenWindowDays;
+    }
+
+    private bool CanDeleteSession(EnrollmentSession? session)
+    {
+        if (session is null) return false;
+
+        int daysSinceStarted = DateOnly.FromDateTime(DateTime.Today).DayNumber - session.StartDate.DayNumber;
+        return daysSinceStarted <= sessionDeleteWindowDays;
+    }
 
     private int CourseRemainingDue
     {
@@ -703,6 +730,8 @@
     {
         var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
         isAdmin = authState.User.IsInRole("Admin");
+        sessionReopenWindowDays = await SettingsService.GetSessionReopenWindowDaysAsync();
+        sessionDeleteWindowDays = await SettingsService.GetSessionDeleteWindowDaysAsync();
 
         errorMessage = null;
         isSubmitting = false;
@@ -777,6 +806,7 @@
 
     private void BeginEditSessionStatus(EnrollmentSession s)
     {
+        if (!CanReopenOrEditSession(s)) return;
         deletingSessionId = null;
         editingSessionId = s.SessionId;
         editSessionStatus = string.Equals(s.Status, "Completed", StringComparison.OrdinalIgnoreCase) ? "Left" : "Completed";
@@ -785,6 +815,7 @@
 
     private void BeginDeleteSession(EnrollmentSession s)
     {
+        if (!CanDeleteSession(s)) return;
         errorMessage = null;
         editingSessionId = null;
         deletingSessionId = s.SessionId;
@@ -792,7 +823,7 @@
 
     private async Task ConfirmDeleteSessionAsync(EnrollmentSession s)
     {
-        if (!isAdmin || isSubmitting) return;
+        if (!isAdmin || isSubmitting || !CanDeleteSession(s)) return;
 
         int ledgerCount = s.StudentFeeLedger?.Count ?? 0;
         if (ledgerCount > 0)
@@ -832,7 +863,7 @@
 
     private async Task ReopenSessionAsync(EnrollmentSession s)
     {
-        if (!isAdmin || isSubmitting) return;
+        if (!isAdmin || isSubmitting || !CanReopenOrEditSession(s)) return;
 
         errorMessage = null;
         isSubmitting = true;
@@ -866,7 +897,7 @@
 
     private async Task SaveEditedSessionStatusAsync(EnrollmentSession s)
     {
-        if (!isAdmin || isSubmitting) return;
+        if (!isAdmin || isSubmitting || !CanReopenOrEditSession(s)) return;
 
         errorMessage = null;
         isSubmitting = true;
