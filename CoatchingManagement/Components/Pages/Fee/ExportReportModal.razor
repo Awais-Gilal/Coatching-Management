@@ -1,0 +1,93 @@
+﻿@using CoatchingManagement.Services
+@using System.Text
+@inject IJSRuntime JSRuntime
+@inject AlertService AlertService
+
+@if (IsOpen && Snapshot is not null)
+{
+    <div class="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+         @onclick="CloseAsync">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden"
+             @onclick:stopPropagation="true">
+            <div class="px-5 py-3.5 bg-[#181a38] text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-file-export text-indigo-300 text-sm"></i>
+                    <h3 class="m-0 text-xs font-bold uppercase tracking-wider">Export Fee Report (CSV)</h3>
+                </div>
+                <button type="button" class="border-0 bg-transparent text-slate-300 hover:text-white cursor-pointer" @onclick="CloseAsync">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-3 text-xs">
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Report Scope</label>
+                    <select class="h-9 w-full px-2.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-800"
+                            @bind="selectedScope">
+                        <option value="receipts">Recent Receipts (@Snapshot.CurrentMonth.MonthName @Snapshot.Year)</option>
+                        <option value="daily">Daily Breakdown (@Snapshot.CurrentMonth.MonthName @Snapshot.Year)</option>
+                        <option value="yearly">Full Year Monthly Summary (@Snapshot.Year)</option>
+                    </select>
+                </div>
+
+                <div class="pt-2 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button"
+                            class="h-8 px-3.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"
+                            @onclick="CloseAsync">
+                        Cancel
+                    </button>
+                    <button type="button"
+                            class="h-8 px-4 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 !text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                            @onclick="ExportCsvAsync">
+                        <i class="fa-solid fa-download"></i>
+                        <span>Download CSV</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public FeeAnalyticsSnapshot? Snapshot { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string selectedScope = "receipts";
+
+    private async Task ExportCsvAsync()
+    {
+        if (Snapshot is null) return;
+
+        var sb = new StringBuilder();
+        string fileName;
+
+        if (selectedScope == "daily")
+        {
+            fileName = $"Daily_Fees_{Snapshot.Year}_{Snapshot.Month:D2}.csv";
+            sb.AppendLine("Date,Day,Receipts,Cash,Online,Total");
+            foreach (var d in Snapshot.DailySeries)
+                sb.AppendLine($"\"{d.DateLabel}\",{d.DayName},{d.ReceiptsCount},{d.CashAmount},{d.OnlineAmount},{d.TotalAmount}");
+        }
+        else if (selectedScope == "yearly")
+        {
+            fileName = $"Yearly_Fee_Summary_{Snapshot.Year}.csv";
+            sb.AppendLine("Month,Billed,Discount,Collected,RemainingDue,PendingLedgers");
+            foreach (var m in Snapshot.YearSeries)
+                sb.AppendLine($"{m.MonthName} {m.Year},{m.Billed},{m.Discount},{m.Collected},{m.Due},{m.PendingCount}");
+        }
+        else
+        {
+            fileName = $"Fee_Receipts_{Snapshot.Year}_{Snapshot.Month:D2}.csv";
+            sb.AppendLine("TxnCode,Date,StudentId,StudentName,Course,Method,CollectedBy,Amount");
+            foreach (var r in Snapshot.RecentReceipts)
+                sb.AppendLine($"{r.TxnCode},\"{r.PaymentDate:dd MMM yyyy hh:mm tt}\",{r.StudentId},\"{r.StudentName}\",\"{r.CourseName}\",\"{r.PaymentMethod}\",\"{r.ReceivedByName}\",{r.AmountPaid}");
+        }
+
+        await JSRuntime.InvokeVoidAsync("feeAnalyticsCharts.downloadCsv", fileName, sb.ToString());
+        AlertService.Show($"Exported {fileName} successfully!", "alert-success");
+        await OnClose.InvokeAsync();
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}

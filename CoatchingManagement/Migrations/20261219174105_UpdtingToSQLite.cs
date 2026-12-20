@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CoatchingManagement.Migrations
 {
     /// <inheritdoc />
-    public partial class thisis1 : Migration
+    public partial class UpdtingToSQLite : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -15,10 +15,10 @@ namespace CoatchingManagement.Migrations
                 name: "AspNetRoles",
                 columns: table => new
                 {
-                    Id = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    Name = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
-                    NormalizedName = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
-                    ConcurrencyStamp = table.Column<string>(type: "nvarchar(max)", nullable: true)
+                    Id = table.Column<string>(type: "TEXT", nullable: false),
+                    Name = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),
+                    NormalizedName = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),
+                    ConcurrencyStamp = table.Column<string>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -29,29 +29,29 @@ namespace CoatchingManagement.Migrations
                 name: "AspNetUsers",
                 columns: table => new
                 {
-                    Id = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    FirstName = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    LastName = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    SecurityQuestion = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    SecurityAnswer = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    ProfilePicture = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    AppPassword = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    IsProfileCompleted = table.Column<bool>(type: "bit", nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    UserName = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
-                    NormalizedUserName = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
-                    Email = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
-                    NormalizedEmail = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
-                    EmailConfirmed = table.Column<bool>(type: "bit", nullable: false),
-                    PasswordHash = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    SecurityStamp = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    ConcurrencyStamp = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    PhoneNumber = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    PhoneNumberConfirmed = table.Column<bool>(type: "bit", nullable: false),
-                    TwoFactorEnabled = table.Column<bool>(type: "bit", nullable: false),
-                    LockoutEnd = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
-                    LockoutEnabled = table.Column<bool>(type: "bit", nullable: false),
-                    AccessFailedCount = table.Column<int>(type: "int", nullable: false)
+                    Id = table.Column<string>(type: "TEXT", nullable: false),
+                    FirstName = table.Column<string>(type: "TEXT", nullable: false),
+                    LastName = table.Column<string>(type: "TEXT", nullable: false),
+                    SecurityQuestion = table.Column<string>(type: "TEXT", nullable: false),
+                    SecurityAnswer = table.Column<string>(type: "TEXT", nullable: false),
+                    ProfilePicture = table.Column<string>(type: "TEXT", nullable: false),
+                    AppPassword = table.Column<string>(type: "TEXT", nullable: true),
+                    IsProfileCompleted = table.Column<bool>(type: "INTEGER", nullable: false),
+                    CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    UserName = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),
+                    NormalizedUserName = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),
+                    Email = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),
+                    NormalizedEmail = table.Column<string>(type: "TEXT", maxLength: 256, nullable: true),
+                    EmailConfirmed = table.Column<bool>(type: "INTEGER", nullable: false),
+                    PasswordHash = table.Column<string>(type: "TEXT", nullable: true),
+                    SecurityStamp = table.Column<string>(type: "TEXT", nullable: true),
+                    ConcurrencyStamp = table.Column<string>(type: "TEXT", nullable: true),
+                    PhoneNumber = table.Column<string>(type: "TEXT", nullable: true),
+                    PhoneNumberConfirmed = table.Column<bool>(type: "INTEGER", nullable: false),
+                    TwoFactorEnabled = table.Column<bool>(type: "INTEGER", nullable: false),
+                    LockoutEnd = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
+                    LockoutEnabled = table.Column<bool>(type: "INTEGER", nullable: false),
+                    AccessFailedCount = table.Column<int>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -59,21 +59,37 @@ namespace CoatchingManagement.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "SystemSettings",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    SettingKey = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    SettingValue = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
+                    Description = table.Column<string>(type: "TEXT", maxLength: 300, nullable: true),
+                    UpdatedAt = table.Column<DateTime>(type: "TEXT", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_SystemSettings", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "UserAuditLogs",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    ActionType = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
-                    TargetUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
-                    TargetUserName = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
-                    TargetUserEmail = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false),
-                    PerformedByUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
-                    PerformedByName = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
-                    OldValue = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    NewValue = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    ActionType = table.Column<string>(type: "TEXT", maxLength: 50, nullable: false),
+                    Description = table.Column<string>(type: "TEXT", maxLength: 500, nullable: false),
+                    TargetUserId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: true),
+                    TargetUserName = table.Column<string>(type: "TEXT", maxLength: 150, nullable: false),
+                    TargetUserEmail = table.Column<string>(type: "TEXT", maxLength: 256, nullable: false),
+                    PerformedByUserId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: true),
+                    PerformedByName = table.Column<string>(type: "TEXT", maxLength: 150, nullable: false),
+                    OldValue = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
+                    NewValue = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -84,11 +100,11 @@ namespace CoatchingManagement.Migrations
                 name: "AspNetRoleClaims",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    RoleId = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    ClaimType = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    ClaimValue = table.Column<string>(type: "nvarchar(max)", nullable: true)
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    RoleId = table.Column<string>(type: "TEXT", nullable: false),
+                    ClaimType = table.Column<string>(type: "TEXT", nullable: true),
+                    ClaimValue = table.Column<string>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -105,11 +121,11 @@ namespace CoatchingManagement.Migrations
                 name: "AspNetUserClaims",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    UserId = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    ClaimType = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    ClaimValue = table.Column<string>(type: "nvarchar(max)", nullable: true)
+                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    UserId = table.Column<string>(type: "TEXT", nullable: false),
+                    ClaimType = table.Column<string>(type: "TEXT", nullable: true),
+                    ClaimValue = table.Column<string>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -126,10 +142,10 @@ namespace CoatchingManagement.Migrations
                 name: "AspNetUserLogins",
                 columns: table => new
                 {
-                    LoginProvider = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    ProviderKey = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    ProviderDisplayName = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    UserId = table.Column<string>(type: "nvarchar(450)", nullable: false)
+                    LoginProvider = table.Column<string>(type: "TEXT", nullable: false),
+                    ProviderKey = table.Column<string>(type: "TEXT", nullable: false),
+                    ProviderDisplayName = table.Column<string>(type: "TEXT", nullable: true),
+                    UserId = table.Column<string>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -146,8 +162,8 @@ namespace CoatchingManagement.Migrations
                 name: "AspNetUserRoles",
                 columns: table => new
                 {
-                    UserId = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    RoleId = table.Column<string>(type: "nvarchar(450)", nullable: false)
+                    UserId = table.Column<string>(type: "TEXT", nullable: false),
+                    RoleId = table.Column<string>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -170,10 +186,10 @@ namespace CoatchingManagement.Migrations
                 name: "AspNetUserTokens",
                 columns: table => new
                 {
-                    UserId = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    LoginProvider = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    Name = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    Value = table.Column<string>(type: "nvarchar(max)", nullable: true)
+                    UserId = table.Column<string>(type: "TEXT", nullable: false),
+                    LoginProvider = table.Column<string>(type: "TEXT", nullable: false),
+                    Name = table.Column<string>(type: "TEXT", nullable: false),
+                    Value = table.Column<string>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -190,15 +206,15 @@ namespace CoatchingManagement.Migrations
                 name: "Courses",
                 columns: table => new
                 {
-                    CourseId = table.Column<string>(type: "nvarchar(15)", maxLength: 15, nullable: false),
-                    CourseName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    MonthlyFee = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
-                    AdmissionFee = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
-                    Status = table.Column<string>(type: "nvarchar(max)", nullable: false, defaultValue: "Active"),
-                    AddedAt = table.Column<DateOnly>(type: "date", nullable: false, defaultValueSql: "CAST(GETDATE() AS DATE)"),
-                    CreatedByUserId = table.Column<string>(type: "nvarchar(450)", nullable: true),
-                    UpdatedByUserId = table.Column<string>(type: "nvarchar(450)", nullable: true),
-                    CreatedByName = table.Column<string>(type: "nvarchar(max)", nullable: true)
+                    CourseId = table.Column<string>(type: "TEXT", maxLength: 15, nullable: false),
+                    CourseName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    MonthlyFee = table.Column<decimal>(type: "TEXT", precision: 18, scale: 2, nullable: false),
+                    AdmissionFee = table.Column<decimal>(type: "TEXT", precision: 18, scale: 2, nullable: false),
+                    Status = table.Column<string>(type: "TEXT", nullable: false, defaultValue: "Active"),
+                    AddedAt = table.Column<DateOnly>(type: "TEXT", nullable: false),
+                    CreatedByUserId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: true),
+                    UpdatedByUserId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: true),
+                    CreatedByName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true)
                 },
                 constraints: table =>
                 {
@@ -219,30 +235,30 @@ namespace CoatchingManagement.Migrations
                 name: "Students",
                 columns: table => new
                 {
-                    KeyYear = table.Column<int>(type: "int", nullable: false),
-                    KeyMon = table.Column<int>(type: "int", nullable: false),
-                    KeyNo = table.Column<int>(type: "int", nullable: false),
-                    StudentName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Gender = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Caste = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    FormB = table.Column<string>(type: "nvarchar(13)", maxLength: 13, nullable: true),
-                    DOB = table.Column<DateOnly>(type: "date", nullable: true),
-                    Religion = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true, defaultValue: "Islam"),
-                    Email = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    Contact = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    ProfilePicture = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    FatherName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    FatherCNIC = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    FatherContact = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    Address = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    Profession = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    CreatedByUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
-                    CreatedByName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    UpdatedByUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
-                    UpdatedByName = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    UpdatedDate = table.Column<DateOnly>(type: "date", nullable: true),
-                    Status = table.Column<string>(type: "nvarchar(max)", nullable: false, defaultValue: "Active"),
-                    EntryDate = table.Column<DateTime>(type: "datetime2", nullable: true, defaultValueSql: "GETDATE()")
+                    KeyYear = table.Column<int>(type: "INTEGER", nullable: false),
+                    KeyMon = table.Column<int>(type: "INTEGER", nullable: false),
+                    KeyNo = table.Column<int>(type: "INTEGER", nullable: false),
+                    StudentName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    Gender = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    Caste = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    FormB = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
+                    DOB = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    Religion = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true, defaultValue: "Islam"),
+                    Email = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
+                    Contact = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    ProfilePicture = table.Column<string>(type: "TEXT", maxLength: 500, nullable: true),
+                    FatherName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    FatherCNIC = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
+                    FatherContact = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
+                    Address = table.Column<string>(type: "TEXT", nullable: true),
+                    Profession = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
+                    CreatedByUserId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: true),
+                    CreatedByName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
+                    UpdatedByUserId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: true),
+                    UpdatedByName = table.Column<string>(type: "TEXT", nullable: true),
+                    UpdatedDate = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    Status = table.Column<string>(type: "TEXT", nullable: false, defaultValue: "Active"),
+                    EntryDate = table.Column<DateTime>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -263,16 +279,16 @@ namespace CoatchingManagement.Migrations
                 name: "Enrollments",
                 columns: table => new
                 {
-                    KeyYear = table.Column<int>(type: "int", nullable: false),
-                    KeyMon = table.Column<int>(type: "int", nullable: false),
-                    KeyNo = table.Column<int>(type: "int", nullable: false),
-                    CourseId = table.Column<string>(type: "nvarchar(15)", nullable: false),
-                    CompCode = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    EntryDate = table.Column<DateOnly>(type: "date", nullable: false, defaultValueSql: "CAST(GETDATE() AS DATE)"),
-                    CertNo = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    CreatedByUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
-                    UpdatedByUserId = table.Column<string>(type: "nvarchar(450)", nullable: true),
-                    CreatedByName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true)
+                    KeyYear = table.Column<int>(type: "INTEGER", nullable: false),
+                    KeyMon = table.Column<int>(type: "INTEGER", nullable: false),
+                    KeyNo = table.Column<int>(type: "INTEGER", nullable: false),
+                    CourseId = table.Column<string>(type: "TEXT", nullable: false),
+                    CompCode = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
+                    EntryDate = table.Column<DateOnly>(type: "TEXT", nullable: false),
+                    CertNo = table.Column<string>(type: "TEXT", nullable: true),
+                    CreatedByUserId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: true),
+                    UpdatedByUserId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: true),
+                    CreatedByName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true)
                 },
                 constraints: table =>
                 {
@@ -305,22 +321,22 @@ namespace CoatchingManagement.Migrations
                 name: "EnrollmentSessions",
                 columns: table => new
                 {
-                    SessionId = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    KeyYear = table.Column<int>(type: "int", nullable: false),
-                    KeyMon = table.Column<int>(type: "int", nullable: false),
-                    KeyNo = table.Column<int>(type: "int", nullable: false),
-                    CourseId = table.Column<string>(type: "nvarchar(15)", maxLength: 15, nullable: false),
-                    StartDate = table.Column<DateOnly>(type: "date", nullable: false),
-                    EndDate = table.Column<DateOnly>(type: "date", nullable: true),
-                    Status = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false, defaultValue: "Active"),
-                    LeavingReason = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    CreatedByUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
-                    UpdatedByUserId = table.Column<string>(type: "nvarchar(450)", nullable: true),
-                    CreatedByName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    ClosedByUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
-                    ClosedByName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true)
+                    SessionId = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    KeyYear = table.Column<int>(type: "INTEGER", nullable: false),
+                    KeyMon = table.Column<int>(type: "INTEGER", nullable: false),
+                    KeyNo = table.Column<int>(type: "INTEGER", nullable: false),
+                    CourseId = table.Column<string>(type: "TEXT", maxLength: 15, nullable: false),
+                    StartDate = table.Column<DateOnly>(type: "TEXT", nullable: false),
+                    EndDate = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    Status = table.Column<string>(type: "TEXT", maxLength: 50, nullable: false, defaultValue: "Active"),
+                    LeavingReason = table.Column<string>(type: "TEXT", nullable: true),
+                    Notes = table.Column<string>(type: "TEXT", nullable: true),
+                    CreatedByUserId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: true),
+                    UpdatedByUserId = table.Column<string>(type: "TEXT", nullable: true),
+                    CreatedByName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true),
+                    ClosedByUserId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: true),
+                    ClosedByName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true)
                 },
                 constraints: table =>
                 {
@@ -352,19 +368,19 @@ namespace CoatchingManagement.Migrations
                 name: "StudentFeeLedgers",
                 columns: table => new
                 {
-                    FeeLedgerId = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    SessionId = table.Column<int>(type: "int", nullable: true),
-                    FeeMonth = table.Column<int>(type: "int", nullable: false),
-                    FeeYear = table.Column<int>(type: "int", nullable: false),
-                    TotalAmount = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
-                    DiscountAmount = table.Column<decimal>(type: "decimal(18,2)", nullable: false, defaultValue: 0m),
-                    StudentFullName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    CourseFullName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Head = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    CreatedAt = table.Column<DateOnly>(type: "date", nullable: false),
-                    CreatedByUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
-                    CreatedByName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true)
+                    FeeLedgerId = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    SessionId = table.Column<int>(type: "INTEGER", nullable: true),
+                    FeeMonth = table.Column<int>(type: "INTEGER", nullable: false),
+                    FeeYear = table.Column<int>(type: "INTEGER", nullable: false),
+                    TotalAmount = table.Column<decimal>(type: "TEXT", precision: 18, scale: 2, nullable: false),
+                    DiscountAmount = table.Column<decimal>(type: "TEXT", precision: 18, scale: 2, nullable: false, defaultValue: 0m),
+                    StudentFullName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    CourseFullName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
+                    Head = table.Column<string>(type: "TEXT", maxLength: 50, nullable: false),
+                    CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    CreatedByUserId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: true),
+                    CreatedByName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true)
                 },
                 constraints: table =>
                 {
@@ -381,15 +397,15 @@ namespace CoatchingManagement.Migrations
                 name: "FeeTransactions",
                 columns: table => new
                 {
-                    TransactionId = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    LedgerId = table.Column<int>(type: "int", nullable: false),
-                    AmountPaid = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
-                    PaymentDate = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    PaymentMethod = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    Remarks = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
-                    ReceivedByUserId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
-                    ReceivedByName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true)
+                    TransactionId = table.Column<int>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    LedgerId = table.Column<int>(type: "INTEGER", nullable: false),
+                    AmountPaid = table.Column<decimal>(type: "TEXT", precision: 18, scale: 2, nullable: false),
+                    PaymentDate = table.Column<DateTime>(type: "TEXT", nullable: false),
+                    PaymentMethod = table.Column<string>(type: "TEXT", maxLength: 50, nullable: false),
+                    Remarks = table.Column<string>(type: "TEXT", maxLength: 200, nullable: false),
+                    ReceivedByUserId = table.Column<string>(type: "TEXT", maxLength: 450, nullable: true),
+                    ReceivedByName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: true)
                 },
                 constraints: table =>
                 {
@@ -402,6 +418,11 @@ namespace CoatchingManagement.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
+            migrationBuilder.InsertData(
+                table: "SystemSettings",
+                columns: new[] { "Id", "Description", "SettingKey", "SettingValue", "UpdatedAt" },
+                values: new object[] { 1, "Maximum days after closing a session during which it can be re-opened or edited.", "SessionReopenWindowDays", "15", new DateTime(2026, 12, 18, 0, 0, 0, 0, DateTimeKind.Unspecified) });
+
             migrationBuilder.CreateIndex(
                 name: "IX_AspNetRoleClaims_RoleId",
                 table: "AspNetRoleClaims",
@@ -411,8 +432,7 @@ namespace CoatchingManagement.Migrations
                 name: "RoleNameIndex",
                 table: "AspNetRoles",
                 column: "NormalizedName",
-                unique: true,
-                filter: "[NormalizedName] IS NOT NULL");
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_AspNetUserClaims_UserId",
@@ -438,8 +458,7 @@ namespace CoatchingManagement.Migrations
                 name: "UserNameIndex",
                 table: "AspNetUsers",
                 column: "NormalizedUserName",
-                unique: true,
-                filter: "[NormalizedUserName] IS NOT NULL");
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Courses_CreatedByUserId",
@@ -492,9 +511,9 @@ namespace CoatchingManagement.Migrations
                 column: "LedgerId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_StudentFeeLedgers_SessionId_FeeMonth_FeeYear",
+                name: "IX_StudentFeeLedgers_SessionId_FeeMonth_FeeYear_Head",
                 table: "StudentFeeLedgers",
-                columns: new[] { "SessionId", "FeeMonth", "FeeYear" },
+                columns: new[] { "SessionId", "FeeMonth", "FeeYear", "Head" },
                 unique: true,
                 filter: "[SessionId] IS NOT NULL");
 
@@ -507,6 +526,12 @@ namespace CoatchingManagement.Migrations
                 name: "IX_Students_UpdatedByUserId",
                 table: "Students",
                 column: "UpdatedByUserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SystemSettings_SettingKey",
+                table: "SystemSettings",
+                column: "SettingKey",
+                unique: true);
         }
 
         /// <inheritdoc />
@@ -529,6 +554,9 @@ namespace CoatchingManagement.Migrations
 
             migrationBuilder.DropTable(
                 name: "FeeTransactions");
+
+            migrationBuilder.DropTable(
+                name: "SystemSettings");
 
             migrationBuilder.DropTable(
                 name: "UserAuditLogs");

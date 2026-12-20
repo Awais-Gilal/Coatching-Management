@@ -1,0 +1,1124 @@
+﻿@page "/fees"
+@attribute [Authorize(Roles = "Admin")]
+@using CoatchingManagement.Services
+@using CoatchingManagement.Components.Pages.Fee
+@using Microsoft.AspNetCore.Components.Sections
+@using System.Globalization
+@inject IFeeService FeeService
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Fee Management &amp; Analytics — CoatchingManagement</PageTitle>
+
+<SectionContent SectionName="TopBarLeft">
+    <div class="flex flex-wrap items-center justify-between gap-2 w-full">
+        <div class="min-w-0">
+            <div class="text-[11px] font-medium text-slate-400">Dashboard / Finance &amp; Fee Analytics</div>
+            <h5 class="m-0 text-sm sm:text-base font-extrabold text-slate-900 tracking-tight truncate">
+                Fee Management &amp; Analytics
+            </h5>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button type="button"
+                    class="h-8 px-2.5 sm:px-3 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:!text-white border border-rose-200 hover:border-rose-600 text-xs font-semibold shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer"
+                    @onclick="() => showDeactivateModal = true">
+                <i class="fa-solid fa-user-slash text-[11px]"></i>
+                <span class="hidden sm:inline">Deactivate Defaulters</span>
+            </button>
+
+            <button type="button"
+                    disabled="@(snapshot is null)"
+                    class="h-8 px-2.5 sm:px-3 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 text-xs font-semibold shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    @onclick="() => showExportModal = true">
+                <i class="fa-solid fa-download text-slate-500 text-[11px]"></i>
+                <span class="hidden sm:inline">Export Report</span>
+            </button>
+
+            <button type="button"
+                    class="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-semibold shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer"
+                    @onclick="() => showGenerateModal = true">
+                <i class="fa-solid fa-plus text-[11px]"></i>
+                <span class="hidden sm:inline">Generate Monthly Ledger</span>
+            </button>
+        </div>
+    </div>
+</SectionContent>
+
+<div class="flex flex-col min-w-0 gap-4">
+
+    <!-- 1. FILTER & VIEW MODE TOOLBAR -->
+    <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+            <!-- Main View Switcher: Monthly / Daily -->
+            <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-semibold">
+                <button type="button"
+                        class="px-3 py-1 rounded-md transition cursor-pointer @(analyticsScope == "monthly" ? "bg-white text-indigo-600 shadow-2xs" : "text-slate-600 hover:text-slate-900")"
+                        @onclick='() => SetAnalyticsScopeAsync("monthly")'>
+                    <i class="fa-solid fa-calendar-days mr-1"></i>Monthly
+                </button>
+                <button type="button"
+                        class="px-3 py-1 rounded-md transition cursor-pointer @(analyticsScope == "daily" ? "bg-white text-indigo-600 shadow-2xs" : "text-slate-600 hover:text-slate-900")"
+                        @onclick='() => SetAnalyticsScopeAsync("daily")'>
+                    <i class="fa-solid fa-calendar-day mr-1"></i>Daily
+                </button>
+            </div>
+
+            <span class="hidden sm:inline-block h-4 w-px bg-slate-200 mx-0.5"></span>
+
+            <!-- Year Selector -->
+            <div class="flex items-center gap-1.5">
+                <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Year</label>
+                <select class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500"
+                        @bind="selectedYear" @bind:after="LoadAnalyticsAsync">
+                    @for (int y = DateTime.Now.Year + 1; y >= DateTime.Now.Year - 3; y--)
+                    {
+                        <option value="@y">@y</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Month Selector -->
+            <div class="flex items-center gap-1.5">
+                <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Month</label>
+                <select class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500"
+                        @bind="selectedMonth" @bind:after="LoadAnalyticsAsync">
+                    @for (int m = 1; m <= 12; m++)
+                    {
+                        <option value="@m">@CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m) @selectedYear</option>
+                    }
+                </select>
+            </div>
+
+            @if (analyticsScope == "monthly")
+            {
+                <div class="flex items-center gap-1.5">
+                    <i class="fa-solid fa-code-compare text-[11px] text-indigo-500"></i>
+                    <label class="text-[11px] font-semibold text-slate-500">Compare:</label>
+                    <select class="h-8 px-2.5 rounded-lg border border-indigo-200/80 bg-indigo-50/50 text-xs font-semibold text-indigo-700 focus:outline-none focus:border-indigo-500"
+                            @bind="compareMode" @bind:after="LoadAnalyticsAsync">
+                        <option value="prev">Previous Month</option>
+                        <option value="lastyear">Same Month Last Year (@(selectedYear - 1))</option>
+                    </select>
+                </div>
+            }
+            else if (snapshot is not null)
+            {
+                <!-- Day Selector -->
+                <div class="flex items-center gap-1.5">
+                    <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Day</label>
+                    <select class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500"
+                            @bind="selectedDay" @bind:after="OnDaySelectionChangedAsync">
+                        @foreach (var d in snapshot.DailySeries.OrderByDescending(x => x.Day))
+                        {
+                            <option value="@d.Day">Day @d.Day — @d.DayName (PKR @d.TotalAmount.ToString("N0"))</option>
+                        }
+                    </select>
+                </div>
+
+                <!-- Day Compare Selector -->
+                <div class="flex items-center gap-1.5">
+                    <i class="fa-solid fa-code-compare text-[11px] text-indigo-500"></i>
+                    <label class="text-[11px] font-semibold text-slate-500">Compare:</label>
+                    <select class="h-8 px-2.5 rounded-lg border border-indigo-200/80 bg-indigo-50/50 text-xs font-semibold text-indigo-700 focus:outline-none focus:border-indigo-500"
+                            @bind="dayCompareMode" @bind:after="OnDaySelectionChangedAsync">
+                        <option value="prevDay">Previous Day</option>
+                        <option value="lastWeek">Same Day Last Week</option>
+                        <option value="peakDay">Peak Day of Month</option>
+                    </select>
+                </div>
+            }
+        </div>
+
+        <div class="flex items-center gap-2 text-[11px] text-slate-500">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span class="font-medium">
+                @if (analyticsScope == "daily" && SelectedDayRow is not null)
+                {
+                    <span>Viewing: <strong class="text-slate-800">@SelectedDayRow.DateLabel (@SelectedDayRow.DayName)</strong></span>
+                }
+                else
+                {
+                    <span>Viewing: <strong class="text-slate-800">@CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(selectedMonth) @selectedYear</strong></span>
+                }
+            </span>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(chartError))
+    {
+        <div class="bg-amber-50 rounded-xl border border-amber-200 px-4 py-2.5 text-xs text-amber-800 flex items-center gap-2">
+            <i class="fa-solid fa-triangle-exclamation text-amber-600 shrink-0"></i>
+            <span>@chartError</span>
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs py-16 flex flex-col items-center justify-center gap-2.5 text-slate-400">
+            <div class="w-8 h-8 rounded-full border-3 border-indigo-600 border-t-transparent animate-spin"></div>
+            <span class="text-xs font-semibold">Loading fee analytics &amp; reports...</span>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(loadError))
+    {
+        <div class="bg-rose-50 rounded-xl border border-rose-200 p-4 text-xs text-rose-700 font-semibold">
+            @loadError
+        </div>
+    }
+    else if (snapshot is not null)
+    {
+        @if (analyticsScope == "daily" && SelectedDayRow is not null)
+        {
+            var compDay = CompareDayRow;
+            decimal dayGrowth = compDay is not null && compDay.TotalAmount > 0
+                ? Math.Round(((SelectedDayRow.TotalAmount - compDay.TotalAmount) / compDay.TotalAmount) * 100m, 1)
+                : (SelectedDayRow.TotalAmount > 0 ? 100m : 0m);
+
+            <!-- DAILY KPI CARDS (4 Cards) -->
+            <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-sack-dollar text-sm"></i>
+                        </span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums border @(dayGrowth >= 0 ? "bg-emerald-50 text-emerald-700 border-emerald-200/80" : "bg-rose-50 text-rose-700 border-rose-200/80")">
+                            @(dayGrowth >= 0 ? "+" : "")@dayGrowth% vs @(compDay is not null ? $"Day {compDay.Day}" : "—")
+                        </span>
+                    </div>
+                    <p class="m-0 text-[11px] font-medium text-slate-500 mt-3">Selected Day Total</p>
+                    <p class="m-0 text-lg sm:text-xl font-extrabold font-mono text-slate-900 tabular-nums mt-0.5">
+                        PKR @SelectedDayRow.TotalAmount.ToString("N0")
+                    </p>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-money-bill-wave text-sm"></i>
+                        </span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 whitespace-nowrap tabular-nums">
+                            vs PKR @(compDay?.CashAmount.ToString("N0") ?? "0")
+                        </span>
+                    </div>
+                    <p class="m-0 text-[11px] font-medium text-slate-500 mt-3">Cash Collection</p>
+                    <p class="m-0 text-lg sm:text-xl font-extrabold font-mono text-slate-900 tabular-nums mt-0.5">
+                        PKR @SelectedDayRow.CashAmount.ToString("N0")
+                    </p>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-building-columns text-sm"></i>
+                        </span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-100 whitespace-nowrap tabular-nums">
+                            vs PKR @(compDay?.OnlineAmount.ToString("N0") ?? "0")
+                        </span>
+                    </div>
+                    <p class="m-0 text-[11px] font-medium text-slate-500 mt-3">Online / Bank Collection</p>
+                    <p class="m-0 text-lg sm:text-xl font-extrabold font-mono text-slate-900 tabular-nums mt-0.5">
+                        PKR @SelectedDayRow.OnlineAmount.ToString("N0")
+                    </p>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-receipt text-sm"></i>
+                        </span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 whitespace-nowrap tabular-nums">
+                            vs @(compDay?.ReceiptsCount ?? 0) receipts
+                        </span>
+                    </div>
+                    <p class="m-0 text-[11px] font-medium text-slate-500 mt-3">Total Receipts</p>
+                    <p class="m-0 text-lg sm:text-xl font-extrabold font-mono text-slate-900 tabular-nums mt-0.5">
+                        @SelectedDayRow.ReceiptsCount Receipts
+                    </p>
+                </div>
+            </section>
+
+            <!-- DAILY COMPARISON CHART -->
+            <section class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+                    <div>
+                        <h2 class="m-0 text-sm font-extrabold text-slate-900">
+                            Daily Comparison: @SelectedDayRow.DateLabel vs @(compDay?.DateLabel ?? "—")
+                        </h2>
+                        <p class="m-0 text-[11px] text-slate-400 mt-0.5">Compare Total, Cash, and Online collections side-by-side.</p>
+                    </div>
+                </div>
+                <div class="relative h-[260px] w-full">
+                    <canvas id="dailyCompareChart"></canvas>
+                </div>
+            </section>
+
+            <!-- SELECTED DAY RECEIPTS TABLE -->
+            <section class="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+                    <h2 class="m-0 text-sm font-extrabold text-slate-900">
+                        Receipts for @SelectedDayRow.DateLabel (@SelectedDayReceipts.Count)
+                    </h2>
+                    <button type="button"
+                            class="text-[11px] font-semibold text-indigo-600 hover:underline border-0 bg-transparent cursor-pointer"
+                            @onclick='() => SetAnalyticsScopeAsync("monthly")'>
+                        Back to Monthly Overview
+                    </button>
+                </div>
+                <div class="overflow-x-auto max-h-[420px] overflow-y-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-slate-50/90 sticky top-0 z-10 border-b border-slate-200/80 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                            <tr>
+                                <th class="py-2.5 pl-4 pr-3">Receipt ID</th>
+                                <th class="py-2.5 px-3">Time</th>
+                                <th class="py-2.5 px-3">Student</th>
+                                <th class="py-2.5 px-3">Course</th>
+                                <th class="py-2.5 px-3">Method</th>
+                                <th class="py-2.5 px-3">Collected By</th>
+                                <th class="py-2.5 pl-3 pr-4 text-right">Amount (PKR)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 tabular-nums">
+                            @if (!SelectedDayReceipts.Any())
+                            {
+                                <tr>
+                                    <td colspan="7" class="py-8 text-center text-slate-400 text-xs font-medium">
+                                        No fee receipts recorded on @SelectedDayRow.DateLabel.
+                                    </td>
+                                </tr>
+                            }
+                            else
+                            {
+                                @foreach (var r in SelectedDayReceipts)
+                                {
+                                    <tr class="hover:bg-slate-50/90 transition-colors">
+                                        <td class="py-2.5 pl-4 pr-3 font-mono text-[11px] font-bold text-indigo-600 whitespace-nowrap">@r.TxnCode</td>
+                                        <td class="py-2.5 px-3 font-mono text-slate-600 whitespace-nowrap">@r.PaymentDate.ToString("hh:mm tt")</td>
+                                        <td class="py-2.5 px-3 whitespace-nowrap">
+                                            <span class="font-semibold text-slate-900">@r.StudentName</span>
+                                            <span class="block text-[10px] text-slate-400 font-mono">@r.StudentId</span>
+                                        </td>
+                                        <td class="py-2.5 px-3 whitespace-nowrap">@r.CourseName</td>
+                                        <td class="py-2.5 px-3 whitespace-nowrap">@r.PaymentMethod</td>
+                                        <td class="py-2.5 px-3 whitespace-nowrap">@r.ReceivedByName</td>
+                                        <td class="py-2.5 pl-3 pr-4 text-right font-mono font-bold text-emerald-600 whitespace-nowrap">PKR @r.AmountPaid.ToString("N0")</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+        else
+        {
+            <!-- 2. MONTHLY KPI SUMMARY STRIP (4 Cards) -->
+            <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3.5 flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-sack-dollar text-sm"></i>
+                        </span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums border @(snapshot.GrowthPercent >= 0 ? "bg-emerald-50 text-emerald-700 border-emerald-200/80" : "bg-rose-50 text-rose-700 border-rose-200/80")">
+                            @(snapshot.GrowthPercent >= 0 ? "+" : "")@snapshot.GrowthPercent% vs @snapshot.ComparisonLabel.Split(' ')[0]
+                        </span>
+                    </div>
+                    <div class="mt-3">
+                        <p class="m-0 text-[11px] font-medium text-slate-500">Total Collected</p>
+                        <p class="m-0 text-lg sm:text-xl font-extrabold font-mono text-slate-900 tracking-tight tabular-nums mt-0.5">
+                            PKR @snapshot.CurrentMonth.Collected.ToString("N0")
+                        </p>
+                    </div>
+                </div>
+
+                <div class="bg-gradient-to-br from-amber-50/70 via-white to-orange-50/30 rounded-xl border border-amber-200/70 shadow-2xs p-3.5 flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="w-8 h-8 rounded-lg bg-amber-100/80 text-amber-600 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-clock-rotate-left text-sm"></i>
+                        </span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100/80 text-amber-800 whitespace-nowrap tabular-nums">
+                            @snapshot.CurrentMonth.PendingCount Pending Ledgers
+                        </span>
+                    </div>
+                    <div class="mt-3">
+                        <p class="m-0 text-[11px] font-medium text-slate-600">Total Pending / Due</p>
+                        <p class="m-0 text-lg sm:text-xl font-extrabold font-mono text-slate-900 tracking-tight tabular-nums mt-0.5">
+                            PKR @snapshot.CurrentMonth.Due.ToString("N0")
+                        </p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3.5 flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-calendar-day text-sm"></i>
+                        </span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 whitespace-nowrap tabular-nums">
+                            Peak: Day @snapshot.PeakDay
+                        </span>
+                    </div>
+                    <div class="mt-3">
+                        <p class="m-0 text-[11px] font-medium text-slate-500">Daily Average Collection</p>
+                        <p class="m-0 text-lg sm:text-xl font-extrabold font-mono text-slate-900 tracking-tight tabular-nums mt-0.5">
+                            PKR @snapshot.DailyAverage.ToString("N0")
+                        </p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3.5 flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-users-gear text-sm"></i>
+                        </span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 truncate max-w-[130px]">
+                            Top: @(snapshot.Collectors.FirstOrDefault()?.Name ?? "—")
+                        </span>
+                    </div>
+                    <div class="mt-3">
+                        <p class="m-0 text-[11px] font-medium text-slate-500">Active Collectors (Staff)</p>
+                        <p class="m-0 text-lg sm:text-xl font-extrabold font-mono text-slate-900 tracking-tight tabular-nums mt-0.5">
+                            @snapshot.Collectors.Count Staff
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. MONTHLY COLLECTION & COMPARISON CHART -->
+            <section class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 mb-3 border-b border-slate-100">
+                    <div>
+                        <h2 class="m-0 text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                            <span>Monthly Collection &amp; Comparison</span>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-600">
+                                @GetChartSubtitle()
+                            </span>
+                        </h2>
+                        <p class="m-0 text-[11px] text-slate-400 mt-0.5">Hover any bar or point to inspect exact PKR collections.</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1 bg-slate-100/90 p-1 rounded-lg text-[11px] font-semibold shrink-0">
+                        <button type="button"
+                                class="px-2.5 py-1 rounded-md transition cursor-pointer @(chartMode == "trend" ? "bg-white text-indigo-600 shadow-2xs" : "text-slate-600 hover:text-slate-900")"
+                                @onclick='() => SetChartModeAsync("trend")'>
+                            Monthly Trend
+                        </button>
+                        <button type="button"
+                                class="px-2.5 py-1 rounded-md transition cursor-pointer @(chartMode == "compareTwo" ? "bg-white text-indigo-600 shadow-2xs" : "text-slate-600 hover:text-slate-900")"
+                                @onclick='() => SetChartModeAsync("compareTwo")'>
+                            Compare Two Months
+                        </button>
+                        <button type="button"
+                                class="px-2.5 py-1 rounded-md transition cursor-pointer @(chartMode == "collectedVsDue" ? "bg-white text-indigo-600 shadow-2xs" : "text-slate-600 hover:text-slate-900")"
+                                @onclick='() => SetChartModeAsync("collectedVsDue")'>
+                            Collected vs Due
+                        </button>
+                    </div>
+                </div>
+
+                <div class="relative h-[260px] w-full">
+                    <canvas id="monthlyComparisonChart"></canvas>
+                </div>
+            </section>
+
+            <!-- 4. TWO-COLUMN SPLIT: Daily Breakdown (7 Cols) + Collection by Staff (5 Cols) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                <section class="lg:col-span-7 bg-white rounded-xl border border-slate-200/90 shadow-2xs p-4 flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+                        <div>
+                            <h2 class="m-0 text-sm font-extrabold text-slate-900">Daily Collection Breakdown</h2>
+                            <p class="m-0 text-[11px] text-slate-400 mt-0.5">
+                                Click "View Day" in Table to inspect &amp; compare that exact day.
+                            </p>
+                        </div>
+
+                        <div class="flex items-center gap-1 bg-slate-100/90 p-1 rounded-lg text-[11px] font-semibold">
+                            <button type="button"
+                                    class="px-2.5 py-1 rounded-md transition cursor-pointer @(showDailyChart ? "bg-white text-indigo-600 shadow-2xs" : "text-slate-600 hover:text-slate-900")"
+                                    @onclick="ShowDailyChartAsync">
+                                <i class="fa-solid fa-chart-bar mr-1"></i>Chart
+                            </button>
+                            <button type="button"
+                                    class="px-2.5 py-1 rounded-md transition cursor-pointer @(!showDailyChart ? "bg-white text-indigo-600 shadow-2xs" : "text-slate-600 hover:text-slate-900")"
+                                    @onclick="() => showDailyChart = false">
+                                <i class="fa-solid fa-table-list mr-1"></i>Table
+                            </button>
+                        </div>
+                    </div>
+
+                    @if (showDailyChart)
+                    {
+                        <div class="relative h-[300px] w-full">
+                            <canvas id="dailyCollectionChart"></canvas>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="overflow-x-auto border border-slate-200/80 rounded-lg"
+                             style="@(snapshot.DailySeries.Count > 15 ? "max-height: 460px; overflow-y: auto;" : "")">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200/80 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                    <tr>
+                                        <th class="py-2 pl-3 pr-2">Date</th>
+                                        <th class="py-2 px-2">Day</th>
+                                        <th class="py-2 px-2 text-center">Receipts</th>
+                                        <th class="py-2 px-2 text-right">Cash</th>
+                                        <th class="py-2 px-2 text-right">Online / Bank</th>
+                                        <th class="py-2 px-2 text-right">Total (PKR)</th>
+                                        <th class="py-2 pl-2 pr-3 text-right">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 font-mono text-[11px] tabular-nums">
+                                    @foreach (var d in snapshot.DailySeries.OrderByDescending(x => x.Day))
+                                    {
+                                        <tr class="hover:bg-slate-50 transition-colors">
+                                            <td class="py-1.5 pl-3 pr-2 font-sans font-semibold text-slate-800 whitespace-nowrap">@d.DateLabel</td>
+                                            <td class="py-1.5 px-2 font-sans text-slate-500">@d.DayName</td>
+                                            <td class="py-1.5 px-2 text-center text-slate-600">@d.ReceiptsCount</td>
+                                            <td class="py-1.5 px-2 text-right text-slate-700">PKR @d.CashAmount.ToString("N0")</td>
+                                            <td class="py-1.5 px-2 text-right text-indigo-600">PKR @d.OnlineAmount.ToString("N0")</td>
+                                            <td class="py-1.5 px-2 text-right font-bold @(d.Day == snapshot.PeakDay && d.TotalAmount > 0 ? "text-emerald-600" : "text-slate-900")">
+                                                PKR @d.TotalAmount.ToString("N0")
+                                            </td>
+                                            <td class="py-1.5 pl-2 pr-3 text-right">
+                                                <button type="button"
+                                                        class="px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:!text-white border-0 font-sans text-[10px] font-semibold cursor-pointer transition"
+                                                        @onclick="() => OpenDayDetailAsync(d.Day)">
+                                                    View Day
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </section>
+
+                <!-- RIGHT: Collection by User / Staff -->
+                <section class="lg:col-span-5 bg-white rounded-xl border border-slate-200/90 shadow-2xs p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+                            <div>
+                                <h2 class="m-0 text-sm font-extrabold text-slate-900">Collection by User / Staff</h2>
+                                <p class="m-0 text-[11px] text-slate-400 mt-0.5">Click any collector to filter receipts below.</p>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(selectedCollectorId))
+                            {
+                                var colName = snapshot.Collectors.FirstOrDefault(c => c.UserId == selectedCollectorId)?.Name ?? "Filter";
+                                <button type="button"
+                                        class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 cursor-pointer"
+                                        @onclick="() => selectedCollectorId = null">
+                                    <span>@colName</span>
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            }
+                        </div>
+
+                        <div class="flex items-center justify-center h-[145px] mb-3">
+                            <canvas id="collectorDonutChart"></canvas>
+                        </div>
+
+                        @if (!snapshot.Collectors.Any())
+                        {
+                            <p class="text-center text-xs text-slate-400 py-4 m-0">No collections recorded for this month.</p>
+                        }
+                        else
+                        {
+                            <div class="space-y-2.5 pr-1"
+                                 style="@(snapshot.Collectors.Count > 5 ? "max-height: 330px; overflow-y: auto;" : "")">
+                                @for (int i = 0; i < snapshot.Collectors.Count; i++)
+                                {
+                                    var c = snapshot.Collectors[i];
+                                    bool isSelected = selectedCollectorId == c.UserId;
+                                    bool isSystemCollector = string.Equals(c.UserId, "system", StringComparison.OrdinalIgnoreCase)
+                                                          || string.Equals(c.Name, "System", StringComparison.OrdinalIgnoreCase);
+                                    string uiColor = GetCollectorColor(i, isSystemCollector);
+
+                                    <button type="button"
+                                            class="w-full text-left p-2.5 rounded-xl border transition cursor-pointer @(isSelected ? "bg-indigo-50/70 border-indigo-400 ring-1 ring-indigo-300" : "bg-slate-50/60 hover:bg-slate-50 border-slate-200/80")"
+                                            @onclick="() => ToggleCollectorFilter(c.UserId)">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="flex items-center gap-2.5 min-w-0">
+                                                @if (isSystemCollector)
+                                                {
+                                                    <span class="w-8 h-8 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0"
+                                                          style="background-color: #181a38">
+                                                        <i class="fa-solid fa-graduation-cap text-xs text-indigo-300"></i>
+                                                    </span>
+                                                }
+                                                else if (!string.IsNullOrWhiteSpace(c.ProfilePicture))
+                                                {
+                                                    <img src="@c.ProfilePicture"
+                                                         alt="@c.Name"
+                                                         class="w-8 h-8 rounded-full object-cover border border-slate-200 bg-slate-100 shrink-0" />
+                                                }
+                                                else
+                                                {
+                                                    <span class="w-8 h-8 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0"
+                                                          style="background-color: @uiColor">
+                                                        <i class="fa-solid fa-user text-xs"></i>
+                                                    </span>
+                                                }
+                                                <div class="min-w-0">
+                                                    <div class="text-xs font-bold text-slate-900 truncate">@c.Name</div>
+                                                    <p class="m-0 text-[10px] text-slate-500 font-mono tabular-nums mt-0.5">@c.ReceiptsCount receipts</p>
+                                                </div>
+                                            </div>
+                                            <div class="text-right shrink-0">
+                                                <p class="m-0 text-xs font-extrabold font-mono text-slate-900 tabular-nums">PKR @c.TotalCollected.ToString("N0")</p>
+                                                <p class="m-0 text-[10px] font-bold text-slate-500 tabular-nums">@c.SharePercent% share</p>
+                                            </div>
+                                        </div>
+                                        <div class="mt-2 h-1.5 w-full bg-slate-200/80 rounded-full overflow-hidden">
+                                            <div class="h-full rounded-full transition-all duration-300"
+                                                 style="width: @($"{c.SharePercent}%"); background-color: @uiColor"></div>
+                                        </div>
+                                    </button>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    <div class="mt-4 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                        <span>Total Verified Receipts</span>
+                        <span class="font-mono font-bold text-slate-800 tabular-nums">
+                            @snapshot.Collectors.Sum(c => c.ReceiptsCount) Receipts
+                        </span>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 5. PREVIOUS MONTHS ARCHIVE & RECENT FEE RECEIPTS -->
+            <section class="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div class="flex items-center gap-1 bg-slate-100/90 p-1 rounded-lg text-xs font-semibold w-fit">
+                        <button type="button"
+                                class="px-3 py-1.5 rounded-md transition cursor-pointer @(activeBottomTab == "archive" ? "bg-white text-indigo-600 shadow-2xs" : "text-slate-600 hover:text-slate-900")"
+                                @onclick='() => activeBottomTab = "archive"'>
+                            <i class="fa-solid fa-box-archive mr-1.5"></i>Previous Months Archive
+                        </button>
+                        <button type="button"
+                                class="px-3 py-1.5 rounded-md transition cursor-pointer @(activeBottomTab == "receipts" ? "bg-white text-indigo-600 shadow-2xs" : "text-slate-600 hover:text-slate-900")"
+                                @onclick='() => activeBottomTab = "receipts"'>
+                            <i class="fa-solid fa-receipt mr-1.5"></i>Recent Fee Receipts
+                        </button>
+                    </div>
+
+                    @if (activeBottomTab == "receipts")
+                    {
+                        <div class="relative w-full sm:w-72">
+                            <i class="fa-solid fa-magnifying-glass text-xs text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            <input type="text"
+                                   placeholder="Search TXN, student, course, user..."
+                                   class="h-8 w-full pl-8 pr-3 rounded-lg border border-slate-200 bg-slate-50/60 focus:bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 transition"
+                                   @bind="receiptSearch" @bind:event="oninput" />
+                        </div>
+                    }
+                </div>
+
+                @if (activeBottomTab == "archive")
+                {
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="bg-slate-50/90 border-b border-slate-200/80 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                <tr>
+                                    <th class="py-2.5 pl-4 pr-3 whitespace-nowrap">Month</th>
+                                    <th class="py-2.5 px-3 text-right whitespace-nowrap">Total Billed</th>
+                                    <th class="py-2.5 px-3 text-right whitespace-nowrap">Discounts</th>
+                                    <th class="py-2.5 px-3 text-right whitespace-nowrap">Collected</th>
+                                    <th class="py-2.5 px-3 text-right whitespace-nowrap">Remaining Due</th>
+                                    <th class="py-2.5 px-3 whitespace-nowrap w-48">Collection Rate</th>
+                                    <th class="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 tabular-nums">
+                                @foreach (var m in snapshot.YearSeries.OrderByDescending(x => x.Month))
+                                {
+                                    decimal netBilled = m.Billed - m.Discount;
+                                    int rate = netBilled > 0 ? Math.Min(100, (int)Math.Round((m.Collected / netBilled) * 100m)) : 100;
+                                    bool isCurrent = m.Month == selectedMonth;
+
+                                    <tr class="hover:bg-slate-50/90 transition-colors @(isCurrent ? "bg-indigo-50/40" : "")">
+                                        <td class="py-2.5 pl-4 pr-3 font-semibold text-slate-900 whitespace-nowrap">
+                                            @m.MonthName @m.Year
+                                            @if (isCurrent)
+                                            {
+                                                <span class="ml-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">Active</span>
+                                            }
+                                        </td>
+                                        <td class="py-2.5 px-3 text-right font-mono text-slate-700 whitespace-nowrap">PKR @m.Billed.ToString("N0")</td>
+                                        <td class="py-2.5 px-3 text-right font-mono text-indigo-600 whitespace-nowrap">PKR @m.Discount.ToString("N0")</td>
+                                        <td class="py-2.5 px-3 text-right font-mono font-bold text-emerald-600 whitespace-nowrap">PKR @m.Collected.ToString("N0")</td>
+                                        <td class="py-2.5 px-3 text-right font-mono font-semibold text-rose-600 whitespace-nowrap">PKR @m.Due.ToString("N0")</td>
+                                        <td class="py-2.5 px-3">
+                                            <div class="flex items-center gap-2">
+                                                <div class="flex-1 h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                                                    <div class="h-full rounded-full @(rate >= 90 ? "bg-emerald-500" : "bg-amber-500")"
+                                                         style="width: @($"{rate}%")"></div>
+                                                </div>
+                                                <span class="font-mono text-[11px] font-bold text-slate-700 w-9 text-right">@rate%</span>
+                                            </div>
+                                        </td>
+                                        <td class="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
+                                            <button type="button"
+                                                    class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer @(isCurrent ? "bg-indigo-600 !text-white border-indigo-600" : "bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200")"
+                                                    @onclick="() => SelectMonthFromArchiveAsync(m.Month)">
+                                                @(isCurrent ? "Viewing" : "View Month")
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="overflow-x-auto"
+                         style="@(FilteredReceipts.Count > 15 ? "max-height: 460px; overflow-y: auto;" : "")">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="bg-slate-50/90 sticky top-0 z-10 border-b border-slate-200/80 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                <tr>
+                                    <th class="py-2.5 pl-4 pr-3 whitespace-nowrap">Receipt ID</th>
+                                    <th class="py-2.5 px-3 whitespace-nowrap">Date &amp; Time</th>
+                                    <th class="py-2.5 px-3 whitespace-nowrap">Student</th>
+                                    <th class="py-2.5 px-3 whitespace-nowrap">Course</th>
+                                    <th class="py-2.5 px-3 whitespace-nowrap">Method</th>
+                                    <th class="py-2.5 px-3 whitespace-nowrap">Collected By</th>
+                                    <th class="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">Amount (PKR)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 tabular-nums">
+                                @if (!FilteredReceipts.Any())
+                                {
+                                    <tr>
+                                        <td colspan="7" class="py-8 text-center text-slate-400 text-xs font-medium">
+                                            No fee receipts match your current filter or search.
+                                        </td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    @foreach (var r in FilteredReceipts)
+                                    {
+                                        string methodCss = r.PaymentMethod.Contains("Cash", StringComparison.OrdinalIgnoreCase)
+                                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                            : "bg-indigo-50 text-indigo-700 border-indigo-200";
+
+                                        <tr class="hover:bg-slate-50/90 transition-colors">
+                                            <td class="py-2.5 pl-4 pr-3 font-mono text-[11px] font-bold text-indigo-600 whitespace-nowrap">@r.TxnCode</td>
+                                            <td class="py-2.5 px-3 whitespace-nowrap">
+                                                <span class="font-medium text-slate-800">@r.PaymentDate.ToString("dd MMM yyyy")</span>
+                                                <span class="block text-[10px] text-slate-400 font-mono">@r.PaymentDate.ToString("hh:mm tt")</span>
+                                            </td>
+                                            <td class="py-2.5 px-3 whitespace-nowrap">
+                                                <span class="font-semibold text-slate-900">@r.StudentName</span>
+                                                <span class="block text-[10px] text-slate-400 font-mono">@r.StudentId</span>
+                                            </td>
+                                            <td class="py-2.5 px-3 whitespace-nowrap">
+                                                <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200/70">@r.CourseName</span>
+                                            </td>
+                                            <td class="py-2.5 px-3 whitespace-nowrap">
+                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border @methodCss">@r.PaymentMethod</span>
+                                            </td>
+                                            <td class="py-2.5 px-3 whitespace-nowrap font-medium text-slate-700">@r.ReceivedByName</td>
+                                            <td class="py-2.5 pl-3 pr-4 text-right font-mono font-bold text-emerald-600 whitespace-nowrap">PKR @r.AmountPaid.ToString("N0")</td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        }
+    }
+</div>
+
+<!-- SEPARATE MODALS -->
+<GenerateLedgerModal IsOpen="@showGenerateModal"
+                     OnClose="() => showGenerateModal = false"
+                     OnGenerated="LoadAnalyticsAsync" />
+
+<ExportReportModal IsOpen="@showExportModal"
+                   Snapshot="@snapshot"
+                   OnClose="() => showExportModal = false" />
+
+<DeactivateDefaultersModal IsOpen="@showDeactivateModal"
+                           OnClose="() => showDeactivateModal = false"
+                           OnDeactivated="LoadAnalyticsAsync" />
+
+@code {
+    private static readonly string[] CollectorColors =
+    {
+        "#4f46e5", "#10b981", "#f59e0b", "#0ea5e9", "#ec4899", "#8b5cf6", "#64748b"
+    };
+
+    private string analyticsScope = "monthly"; // "monthly" | "daily"
+    private int selectedYear = DateTime.Now.Year;
+    private int selectedMonth = DateTime.Now.Month;
+    private int selectedDay = DateTime.Now.Day;
+    private string dayCompareMode = "prevDay"; // "prevDay" | "lastWeek" | "peakDay"
+
+    private string compareMode = "prev";
+    private string chartMode = "trend";
+    private bool showDailyChart = true;
+    private string activeBottomTab = "archive";
+    private string? selectedCollectorId;
+    private string receiptSearch = string.Empty;
+
+    private bool isLoading = true;
+    private string? loadError;
+    private string? chartError;
+    private FeeAnalyticsSnapshot? snapshot;
+    private bool needsChartRender;
+    private bool needsDailyChartRender;
+    private bool needsDailyCompareChartRender;
+
+    private bool showGenerateModal;
+    private bool showExportModal;
+    private bool showDeactivateModal;
+
+    private static string GetCollectorColor(int index, bool isSystemCollector) =>
+        isSystemCollector ? "#181a38" : CollectorColors[index % CollectorColors.Length];
+
+    private DailySummaryRow? SelectedDayRow =>
+        snapshot?.DailySeries.FirstOrDefault(d => d.Day == selectedDay)
+        ?? snapshot?.DailySeries.LastOrDefault();
+
+    private DailySummaryRow? CompareDayRow
+    {
+        get
+        {
+            if (snapshot is null || SelectedDayRow is null) return null;
+
+            return dayCompareMode switch
+            {
+                "lastWeek" => snapshot.DailySeries.FirstOrDefault(d => d.Day == Math.Max(1, SelectedDayRow.Day - 7)),
+                "peakDay" => snapshot.DailySeries.FirstOrDefault(d => d.Day == snapshot.PeakDay),
+                _ => snapshot.DailySeries.FirstOrDefault(d => d.Day == Math.Max(1, SelectedDayRow.Day - 1))
+            };
+        }
+    }
+
+    private List<RecentReceiptRow> SelectedDayReceipts =>
+        snapshot?.RecentReceipts
+            .Where(r => r.PaymentDate.Day == (SelectedDayRow?.Day ?? selectedDay))
+            .OrderByDescending(r => r.PaymentDate)
+            .ToList() ?? new();
+
+    private List<RecentReceiptRow> FilteredReceipts
+    {
+        get
+        {
+            if (snapshot is null) return new();
+
+            var query = snapshot.RecentReceipts.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(selectedCollectorId))
+                query = query.Where(r => r.ReceivedByUserId == selectedCollectorId);
+
+            if (!string.IsNullOrWhiteSpace(receiptSearch))
+            {
+                var q = receiptSearch.Trim();
+                query = query.Where(r =>
+                    r.TxnCode.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    r.StudentName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    r.StudentId.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    r.CourseName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    r.ReceivedByName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                    r.PaymentMethod.Contains(q, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return query.ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAnalyticsAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (snapshot is null || isLoading) return;
+
+        if (analyticsScope == "daily" && needsDailyCompareChartRender)
+        {
+            needsDailyCompareChartRender = false;
+            await RenderDailyCompareChartAsync();
+            return;
+        }
+
+        if (analyticsScope == "monthly" && needsChartRender)
+        {
+            needsChartRender = false;
+            needsDailyChartRender = false;
+            await RenderAllChartsAsync();
+        }
+        else if (analyticsScope == "monthly" && needsDailyChartRender && showDailyChart)
+        {
+            needsDailyChartRender = false;
+            await RenderDailyChartAsync();
+        }
+    }
+
+    private async Task LoadAnalyticsAsync()
+    {
+        isLoading = true;
+        loadError = null;
+        chartError = null;
+        selectedCollectorId = null;
+
+        var res = await FeeService.GetFeeAnalyticsSnapshotAsync(selectedYear, selectedMonth, compareMode);
+        if (res.Success && res.Data is not null)
+        {
+            snapshot = res.Data;
+            int maxDay = snapshot.DailySeries.Count;
+            if (selectedDay > maxDay || selectedDay < 1)
+                selectedDay = maxDay;
+
+            needsChartRender = analyticsScope == "monthly";
+            needsDailyCompareChartRender = analyticsScope == "daily";
+        }
+        else
+        {
+            snapshot = null;
+            loadError = res.Message;
+        }
+
+        isLoading = false;
+    }
+
+    private Task SetAnalyticsScopeAsync(string scope)
+    {
+        analyticsScope = scope;
+        if (scope == "daily")
+            needsDailyCompareChartRender = true;
+        else
+            needsChartRender = true;
+        return Task.CompletedTask;
+    }
+
+    private Task OnDaySelectionChangedAsync()
+    {
+        needsDailyCompareChartRender = true;
+        return Task.CompletedTask;
+    }
+
+    private Task OpenDayDetailAsync(int day)
+    {
+        selectedDay = day;
+        analyticsScope = "daily";
+        needsDailyCompareChartRender = true;
+        return Task.CompletedTask;
+    }
+
+    private Task ShowDailyChartAsync()
+    {
+        showDailyChart = true;
+        needsDailyChartRender = true;
+        return Task.CompletedTask;
+    }
+
+    private async Task SetChartModeAsync(string mode)
+    {
+        chartMode = mode;
+        if (snapshot is not null)
+            await RenderMonthlyChartAsync();
+    }
+
+    private void ToggleCollectorFilter(string userId)
+    {
+        selectedCollectorId = selectedCollectorId == userId ? null : userId;
+        if (!string.IsNullOrWhiteSpace(selectedCollectorId))
+            activeBottomTab = "receipts";
+    }
+
+    private async Task SelectMonthFromArchiveAsync(int month)
+    {
+        selectedMonth = month;
+        await LoadAnalyticsAsync();
+    }
+
+    private string GetChartSubtitle()
+    {
+        if (snapshot is null) return "";
+        return chartMode switch
+        {
+            "compareTwo" => $"{snapshot.CurrentMonth.MonthShort} {snapshot.Year} vs {snapshot.ComparisonLabel}",
+            "collectedVsDue" => $"{snapshot.Year}: Collected vs Remaining Due",
+            _ => $"{snapshot.Year} Monthly vs {snapshot.Year - 1}"
+        };
+    }
+
+    private async Task RenderAllChartsAsync()
+    {
+        try
+        {
+            await Task.Yield();
+            chartError = null;
+            await RenderMonthlyChartAsync();
+            if (showDailyChart)
+                await RenderDailyChartAsync();
+            await RenderDonutChartAsync();
+        }
+        catch (Exception ex)
+        {
+            chartError = $"Charts load nahi ho sake: {ex.Message}.";
+            StateHasChanged();
+        }
+    }
+
+    private async Task RenderDailyCompareChartAsync()
+    {
+        if (SelectedDayRow is null) return;
+
+        try
+        {
+            await Task.Yield();
+            var comp = CompareDayRow;
+            var labels = new[] { "Total Collection", "Cash", "Online / Bank" };
+            var datasets = new object[]
+            {
+                new
+                {
+                    label = SelectedDayRow.DateLabel,
+                    data = new[] { SelectedDayRow.TotalAmount, SelectedDayRow.CashAmount, SelectedDayRow.OnlineAmount },
+                    backgroundColor = "#4f46e5",
+                    borderRadius = 8,
+                    maxBarThickness = 48
+                },
+                new
+                {
+                    label = comp?.DateLabel ?? "Comparison Day",
+                    data = new[] { comp?.TotalAmount ?? 0m, comp?.CashAmount ?? 0m, comp?.OnlineAmount ?? 0m },
+                    backgroundColor = "#cbd5e1",
+                    borderRadius = 8,
+                    maxBarThickness = 48
+                }
+            };
+
+            await JSRuntime.InvokeVoidAsync("feeAnalyticsCharts.renderMonthlyChart", "dailyCompareChart", "bar", labels, datasets, false);
+        }
+        catch (Exception ex)
+        {
+            chartError = $"Daily chart load nahi ho saka: {ex.Message}.";
+            StateHasChanged();
+        }
+    }
+
+    private async Task RenderMonthlyChartAsync()
+    {
+        if (snapshot is null) return;
+
+        string[] labels;
+        object[] datasets;
+        bool stacked = false;
+
+        if (chartMode == "compareTwo")
+        {
+            labels = new[] { "Total Billed", "Discounts", "Collected", "Remaining Due" };
+            datasets = new object[]
+            {
+                new
+                {
+                    label = $"{snapshot.CurrentMonth.MonthShort} {snapshot.Year}",
+                    data = new[] { snapshot.CurrentMonth.Billed, snapshot.CurrentMonth.Discount, snapshot.CurrentMonth.Collected, snapshot.CurrentMonth.Due },
+                    backgroundColor = "#4f46e5",
+                    borderRadius = 8,
+                    maxBarThickness = 44
+                },
+                new
+                {
+                    label = snapshot.ComparisonLabel,
+                    data = new[] { snapshot.ComparisonMonth.Billed, snapshot.ComparisonMonth.Discount, snapshot.ComparisonMonth.Collected, snapshot.ComparisonMonth.Due },
+                    backgroundColor = "#cbd5e1",
+                    borderRadius = 8,
+                    maxBarThickness = 44
+                }
+            };
+        }
+        else if (chartMode == "collectedVsDue")
+        {
+            stacked = true;
+            labels = snapshot.YearSeries.Select(m => m.MonthShort).ToArray();
+            datasets = new object[]
+            {
+                new
+                {
+                    label = "Collected (PKR)",
+                    data = snapshot.YearSeries.Select(m => m.Collected).ToArray(),
+                    backgroundColor = "#10b981",
+                    borderRadius = 5,
+                    stack = "fees"
+                },
+                new
+                {
+                    label = "Remaining Due (PKR)",
+                    data = snapshot.YearSeries.Select(m => m.Due).ToArray(),
+                    backgroundColor = "#f59e0b",
+                    borderRadius = 5,
+                    stack = "fees"
+                }
+            };
+        }
+        else
+        {
+            labels = snapshot.YearSeries.Select(m => m.MonthShort).ToArray();
+            datasets = new object[]
+            {
+                new
+                {
+                    label = $"{snapshot.Year} Collected",
+                    data = snapshot.YearSeries.Select(m => m.Collected).ToArray(),
+                    backgroundColor = snapshot.YearSeries.Select(m => m.Month == selectedMonth ? "#4f46e5" : "#818cf8").ToArray(),
+                    borderRadius = 6,
+                    maxBarThickness = 28
+                },
+                new
+                {
+                    type = "line",
+                    label = $"{snapshot.Year - 1} Collected",
+                    data = snapshot.PreviousYearSeries.Select(m => m.Collected).ToArray(),
+                    borderColor = "#94a3b8",
+                    backgroundColor = "rgba(148,163,184,0.1)",
+                    borderWidth = 2,
+                    borderDash = new[] { 4, 4 },
+                    tension = 0.35,
+                    pointRadius = 3,
+                    pointBackgroundColor = "#64748b"
+                }
+            };
+        }
+
+        await JSRuntime.InvokeVoidAsync("feeAnalyticsCharts.renderMonthlyChart", "monthlyComparisonChart", "bar", labels, datasets, stacked);
+    }
+
+    private async Task RenderDailyChartAsync()
+    {
+        if (snapshot is null) return;
+
+        var labels = snapshot.DailySeries.Select(d => d.Day.ToString()).ToArray();
+        var values = snapshot.DailySeries.Select(d => d.TotalAmount).ToArray();
+        var colors = snapshot.DailySeries.Select(d => (d.Day == snapshot.PeakDay && d.TotalAmount > 0) ? "#10b981" : "#6366f1").ToArray();
+        var meta = snapshot.DailySeries.Select(d => new { title = $"{d.DateLabel} ({d.DayName})", receipts = d.ReceiptsCount }).ToArray();
+
+        await JSRuntime.InvokeVoidAsync("feeAnalyticsCharts.renderDailyChart", "dailyCollectionChart", labels, values, colors, meta);
+    }
+
+    private async Task RenderDonutChartAsync()
+    {
+        if (snapshot is null || !snapshot.Collectors.Any()) return;
+
+        var labels = snapshot.Collectors.Select(c => c.Name).ToArray();
+        var values = snapshot.Collectors.Select(c => c.TotalCollected).ToArray();
+        var colors = snapshot.Collectors
+            .Select((c, i) => GetCollectorColor(
+                i,
+                string.Equals(c.UserId, "system", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(c.Name, "System", StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+
+        await JSRuntime.InvokeVoidAsync("feeAnalyticsCharts.renderDonutChart", "collectorDonutChart", labels, values, colors);
+    }
+}

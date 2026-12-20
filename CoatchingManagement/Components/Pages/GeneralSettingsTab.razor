@@ -1,0 +1,190 @@
+﻿@using CoatchingManagement.Services
+@inject ISettingsService SettingsService
+
+<div class="w-full max-w-3xl">
+    @if (isLoading)
+    {
+        <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs py-12 flex flex-col items-center justify-center gap-2 text-slate-400">
+            <div class="w-7 h-7 rounded-full border-3 border-indigo-600 border-t-transparent animate-spin"></div>
+            <span class="text-xs font-semibold">Loading general settings...</span>
+        </div>
+    }
+    else
+    {
+        <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div>
+                    <h6 class="m-0 text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-indigo-600 text-xs"></i>
+                        <span>Session Window Rules</span>
+                    </h6>
+                    <p class="m-0 text-[11px] text-slate-500 mt-0.5">
+                        Configure how many days closed or newly started enrollment sessions remain editable or deletable.
+                    </p>
+                </div>
+            </div>
+
+            <div class="p-5 space-y-5">
+                @if (!string.IsNullOrWhiteSpace(statusMessage))
+                {
+                    <div class="rounded-lg border px-3.5 py-2.5 text-xs font-semibold flex items-center justify-between gap-2 @(isError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700")">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid @(isError ? "fa-circle-exclamation" : "fa-circle-check")"></i>
+                            @statusMessage
+                        </span>
+                        <button type="button"
+                                class="text-current opacity-70 hover:opacity-100 cursor-pointer border-0 bg-transparent"
+                                @onclick="() => statusMessage = null">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                }
+
+                <!-- Setting 1: Session Reopen Window Days -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start pb-5 border-b border-slate-100">
+                    <div class="sm:col-span-8">
+                        <label for="reopenDaysInput" class="block text-xs font-bold text-slate-800">
+                            Session Reopen Window (Days)
+                        </label>
+                        <p class="m-0 text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                            Maximum days after closing a session during which it can be re-opened or edited. Set to <strong>0</strong> to disallow reopening.
+                        </p>
+                    </div>
+                    <div class="sm:col-span-4 flex items-center gap-2 sm:justify-end">
+                        <input id="reopenDaysInput"
+                               type="number"
+                               min="0"
+                               class="h-9 w-24 px-3 rounded-lg border border-slate-200 bg-white text-xs font-bold font-mono text-slate-900 focus:outline-none focus:border-indigo-500"
+                               @bind="reopenWindowDays" />
+                        <span class="text-xs font-medium text-slate-500">days</span>
+                    </div>
+                </div>
+
+                <!-- Setting 2: Session Delete Window Days -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+                    <div class="sm:col-span-8">
+                        <label for="deleteDaysInput" class="block text-xs font-bold text-slate-800">
+                            Session Delete Window (Days)
+                        </label>
+                        <p class="m-0 text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                            Maximum days after a session starts during which it can be permanently deleted. Set to <strong>0</strong> to disallow deletion.
+                        </p>
+                    </div>
+                    <div class="sm:col-span-4 flex items-center gap-2 sm:justify-end">
+                        <input id="deleteDaysInput"
+                               type="number"
+                               min="0"
+                               class="h-9 w-24 px-3 rounded-lg border border-slate-200 bg-white text-xs font-bold font-mono text-slate-900 focus:outline-none focus:border-indigo-500"
+                               @bind="deleteWindowDays" />
+                        <span class="text-xs font-medium text-slate-500">days</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button type="button"
+                        disabled="@isSaving"
+                        class="h-8 px-3.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold cursor-pointer transition disabled:opacity-50"
+                        @onclick="LoadSettingsAsync">
+                    Reset
+                </button>
+                <button type="button"
+                        disabled="@isSaving"
+                        class="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-semibold shadow-2xs inline-flex items-center gap-1.5 cursor-pointer transition disabled:opacity-60"
+                        @onclick="SaveSettingsAsync">
+                    @if (isSaving)
+                    {
+                        <span class="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
+                        <span>Saving...</span>
+                    }
+                    else
+                    {
+                        <i class="fa-solid fa-floppy-disk text-[11px]"></i>
+                        <span>Save Settings</span>
+                    }
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private int reopenWindowDays;
+    private int deleteWindowDays;
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? statusMessage;
+    private bool isError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSettingsAsync();
+    }
+
+    private async Task LoadSettingsAsync()
+    {
+        isLoading = true;
+        statusMessage = null;
+        isError = false;
+
+        try
+        {
+            reopenWindowDays = await SettingsService.GetSessionReopenWindowDaysAsync();
+            deleteWindowDays = await SettingsService.GetSessionDeleteWindowDaysAsync();
+        }
+        catch (Exception ex)
+        {
+            isError = true;
+            statusMessage = $"Failed to load settings: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task SaveSettingsAsync()
+    {
+        statusMessage = null;
+        isError = false;
+
+        if (reopenWindowDays < 0 || deleteWindowDays < 0)
+        {
+            isError = true;
+            statusMessage = "Window days cannot be negative.";
+            return;
+        }
+
+        isSaving = true;
+        try
+        {
+            var reopenResult = await SettingsService.UpdateSessionReopenWindowDaysAsync(reopenWindowDays);
+            if (!reopenResult.Success)
+            {
+                isError = true;
+                statusMessage = reopenResult.Message;
+                return;
+            }
+
+            var deleteResult = await SettingsService.UpdateSessionDeleteWindowDaysAsync(deleteWindowDays);
+            if (!deleteResult.Success)
+            {
+                isError = true;
+                statusMessage = deleteResult.Message;
+                return;
+            }
+
+            isError = false;
+            statusMessage = "General settings saved successfully.";
+        }
+        catch (Exception ex)
+        {
+            isError = true;
+            statusMessage = $"Failed to save settings: {ex.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}

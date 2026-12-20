@@ -81,7 +81,13 @@
                             </span>
                             <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
                         </NavLink>
-
+                        <NavLink class="@NavLinkClasses" href="fees" Match="NavLinkMatch.Prefix" @onclick="CloseMenu">
+                            <span class="flex items-center gap-3 min-w-0">
+                                <i class="fa-solid fa-chart-column w-4 text-center text-[14px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                                <span class="truncate">Fees &amp; Analytics</span>
+                            </span>
+                            <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
+                        </NavLink>
                         <NavLink class="@NavLinkClasses" href="admin/settings" @onclick="CloseMenu">
                             <span class="flex items-center gap-3 min-w-0">
                                 <i class="fa-solid fa-gear w-4 text-center text-[14px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>

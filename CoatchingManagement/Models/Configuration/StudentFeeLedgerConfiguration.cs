@@ -12,9 +12,9 @@ namespace CoatchingManagement.Models.Configuration
             builder.Property(x => x.StudentFullName).IsRequired().HasMaxLength(100);
             builder.Property(x => x.CourseFullName).IsRequired().HasMaxLength(100);
             builder.Property(x => x.Head).IsRequired().HasMaxLength(50);
-            builder.Property(x => x.TotalAmount).HasColumnType("decimal(18,2)").IsRequired();
+            builder.Property(x => x.TotalAmount).HasPrecision(18, 2).IsRequired();
             builder.Property(x => x.CreatedAt).IsRequired();
-            builder.Property(x => x.DiscountAmount).HasColumnType("decimal(18,2)").HasDefaultValue(0m);
+            builder.Property(x => x.DiscountAmount).HasPrecision(18, 2).HasDefaultValue(0m);
             builder.Property(x => x.CreatedByUserId).IsRequired(false).HasMaxLength(450);
             builder.Property(x => x.CreatedByName).IsRequired(false).HasMaxLength(100);
             

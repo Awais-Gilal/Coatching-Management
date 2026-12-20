@@ -18,9 +18,10 @@ namespace CoatchingManagement
             builder.Services.AddCascadingAuthenticationState();
             builder.Services.AddRazorPages();
             builder.Services.AddControllers();
+            builder.Services.AddHttpClient();
 
             builder.Services.AddDbContextFactory<AppDbContext>(options =>
-                options.UseSqlServer(builder.Configuration.GetConnectionString("ConStr")));
+                options.UseSqlite(builder.Configuration.GetConnectionString("ConStr")));
             builder.Services.AddTransient<AppDbContext>(p =>
                 p.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContext());
 
@@ -56,6 +57,8 @@ namespace CoatchingManagement
             builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
             builder.Services.AddScoped<IFeeService, FeeService>();
             builder.Services.AddScoped<ISettingsService, SettingsService>();
+            builder.Services.AddScoped<IBackupService, BackupService>();
+            builder.Services.AddScoped<IGoogleDriveBackupService, GoogleDriveBackupService>();
 
             builder.Services.AddControllers()
                 .AddJsonOptions(options =>

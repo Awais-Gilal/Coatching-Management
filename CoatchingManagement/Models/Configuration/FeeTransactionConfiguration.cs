@@ -12,7 +12,7 @@ namespace CoatchingManagement.Models.Configuration
                 .ValueGeneratedOnAdd();
             
             builder.Property(x => x.AmountPaid)
-                .HasColumnType("decimal(18,2)")
+                .HasPrecision(18, 2)
                 .IsRequired();
 
             builder.Property(x => x.PaymentDate)

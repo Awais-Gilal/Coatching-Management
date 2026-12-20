@@ -1,0 +1,187 @@
+﻿@using CoatchingManagement.Models
+@using CoatchingManagement.Services
+@inject IFeeService FeeService
+@inject ICourseService CourseService
+@inject AlertService AlertService
+
+@if (IsOpen)
+{
+    <div class="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+         @onclick="CloseAsync">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden"
+             @onclick:stopPropagation="true">
+            <div class="px-5 py-3.5 bg-[#181a38] text-white flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-7 h-7 rounded-lg bg-indigo-500/30 border border-indigo-400/30 flex items-center justify-center">
+                        <i class="fa-solid fa-wand-magic-sparkles text-xs text-indigo-300"></i>
+                    </span>
+                    <div>
+                        <h3 class="m-0 text-xs font-bold uppercase tracking-wider">Generate Bulk Fee Ledger</h3>
+                        <p class="m-0 text-[10px] text-slate-300">Batch create fee vouchers for active students</p>
+                    </div>
+                </div>
+                <button type="button" disabled="@isSubmitting" class="border-0 bg-transparent text-slate-300 hover:text-white cursor-pointer" @onclick="CloseAsync">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-3.5 text-xs">
+                @if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <div class="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 flex items-start gap-2">
+                        <i class="fa-solid fa-circle-exclamation mt-0.5 shrink-0"></i>
+                        <span>@errorMessage</span>
+                    </div>
+                }
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Target Month</label>
+                        <select class="h-9 w-full px-2.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-800"
+                                @bind="selectedMonth" @bind:after="RefreshPreviewAsync">
+                            @for (int m = 1; m <= 12; m++)
+                            {
+                                <option value="@m">@System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m)</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Target Year</label>
+                        <select class="h-9 w-full px-2.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-800"
+                                @bind="selectedYear" @bind:after="RefreshPreviewAsync">
+                            @for (int y = DateTime.Now.Year + 1; y >= DateTime.Now.Year - 1; y--)
+                            {
+                                <option value="@y">@y</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Course Filter</label>
+                    <select class="h-9 w-full px-2.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-800"
+                            @bind="selectedCourseId" @bind:after="RefreshPreviewAsync">
+                        <option value="ALL">All Active Courses</option>
+                        @foreach (var c in activeCourses)
+                        {
+                            <option value="@c.CourseId">@c.CourseName (@c.CourseId)</option>
+                        }
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Fee Head</label>
+                    <select class="h-9 w-full px-2.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-800"
+                            @bind="selectedFeeHead" @bind:after="RefreshPreviewAsync">
+                        <option value="Monthly Fee">Monthly Fee</option>
+                        <option value="Admission Fee">Admission Fee</option>
+                    </select>
+                </div>
+
+                <!-- Live Preview Banner -->
+                <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200/80 flex items-center justify-between">
+                    <div>
+                        <p class="m-0 text-[11px] font-semibold text-indigo-700">Estimated Ledgers to Generate</p>
+                        <p class="m-0 text-[10px] text-indigo-600/80 mt-0.5">@selectedFeeHead • @selectedMonth/@selectedYear</p>
+                    </div>
+                    <div class="text-right">
+                        @if (isLoadingPreview)
+                        {
+                            <span class="text-xs font-semibold text-indigo-600">Calculating...</span>
+                        }
+                        else
+                        {
+                            <p class="m-0 text-base font-extrabold font-mono text-indigo-900 tabular-nums">@previewCount</p>
+                            <p class="m-0 text-[10px] font-mono font-semibold text-indigo-700 tabular-nums">PKR @previewAmount.ToString("N0")</p>
+                        }
+                    </div>
+                </div>
+
+                <div class="pt-2 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" disabled="@isSubmitting"
+                            class="h-8 px-3.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"
+                            @onclick="CloseAsync">
+                        Cancel
+                    </button>
+                    <button type="button" disabled="@(isSubmitting || previewCount == 0)"
+                            class="h-8 px-4 rounded-lg border-0 bg-indigo-600 hover:bg-indigo-700 !text-white font-semibold shadow-2xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            @onclick="ConfirmGenerateAsync">
+                        <i class="fa-solid fa-check"></i>
+                        <span>@(isSubmitting ? "Generating..." : "Confirm & Generate")</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnGenerated { get; set; }
+
+    private int selectedMonth = DateTime.Now.Month;
+    private int selectedYear = DateTime.Now.Year;
+    private string selectedCourseId = "ALL";
+    private string selectedFeeHead = "Monthly Fee";
+    private List<Course> activeCourses = new();
+
+    private int previewCount;
+    private decimal previewAmount;
+    private bool isLoadingPreview;
+    private bool isSubmitting;
+    private string? errorMessage;
+    private bool prevIsOpen;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen && !prevIsOpen)
+        {
+            errorMessage = null;
+            var coursesRes = await CourseService.GetAllCoursesAsync();
+            activeCourses = coursesRes.Success && coursesRes.Data is not null
+                ? coursesRes.Data.Where(c => string.Equals(c.Status, "Active", StringComparison.OrdinalIgnoreCase)).ToList()
+                : new();
+            await RefreshPreviewAsync();
+        }
+        prevIsOpen = IsOpen;
+    }
+
+    private async Task RefreshPreviewAsync()
+    {
+        isLoadingPreview = true;
+        var res = await FeeService.PreviewBulkMonthlyLedgersAsync(selectedMonth, selectedYear, selectedCourseId, selectedFeeHead);
+        if (res.Success)
+        {
+            previewCount = res.Data.Count;
+            previewAmount = res.Data.EstimatedTotal;
+        }
+        isLoadingPreview = false;
+    }
+
+    private async Task ConfirmGenerateAsync()
+    {
+        isSubmitting = true;
+        errorMessage = null;
+
+        var res = await FeeService.GenerateBulkMonthlyLedgersFilteredAsync(selectedMonth, selectedYear, selectedCourseId, selectedFeeHead);
+        isSubmitting = false;
+
+        if (res.Success)
+        {
+            AlertService.Show(res.Message, "alert-success");
+            await OnGenerated.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+        else
+        {
+            errorMessage = res.Message;
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        if (!isSubmitting)
+            await OnClose.InvokeAsync();
+    }
+}

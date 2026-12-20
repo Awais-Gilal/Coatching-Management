@@ -1,0 +1,673 @@
+﻿@using CoatchingManagement.Services
+@inject IBackupService BackupService
+@inject NavigationManager Nav
+
+<div class="space-y-5 w-full">
+
+    @if (!string.IsNullOrWhiteSpace(statusMessage))
+    {
+        <div class="rounded-xl border px-4 py-2.5 text-xs font-semibold flex items-center justify-between gap-2 @(isError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700")">
+            <span class="flex items-center gap-2">
+                <i class="fa-solid @(isError ? "fa-circle-exclamation" : "fa-circle-check")"></i>
+                @statusMessage
+            </span>
+            <button type="button"
+                    class="border-0 bg-transparent text-current opacity-70 hover:opacity-100 cursor-pointer"
+                    @onclick="() => statusMessage = null">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+    }
+
+    <!-- KPI Summary Row -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="bg-white rounded-xl border border-slate-200/90 p-4 shadow-2xs">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">Database Size</span>
+                <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                    <i class="fa-solid fa-hard-drive text-xs"></i>
+                </span>
+            </div>
+            <p class="m-0 text-xl font-extrabold text-slate-900 mt-2 tabular-nums">@FormatBytes(dbSizeBytes)</p>
+            <p class="m-0 text-[11px] text-slate-400 mt-0.5">
+                Last backup: @(backups.FirstOrDefault()?.CreatedAt.ToString("dd MMM, hh:mm tt") ?? "None")
+            </p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/90 p-4 shadow-2xs">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">Total Backups Saved</span>
+                <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                    <i class="fa-solid fa-box-archive text-xs"></i>
+                </span>
+            </div>
+            <p class="m-0 text-xl font-extrabold text-slate-900 mt-2 tabular-nums">@backups.Count</p>
+            <p class="m-0 text-[11px] text-emerald-600 font-medium mt-0.5">Stored in wwwroot/backups</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/90 p-4 shadow-2xs">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">Orphaned Student Photos</span>
+                <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                    <i class="fa-solid fa-image text-xs"></i>
+                </span>
+            </div>
+            <p class="m-0 text-xl font-extrabold text-amber-600 mt-2 tabular-nums">
+                @(orphanReport?.StudentOrphans.Count ?? 0) Files
+            </p>
+            <p class="m-0 text-[11px] text-slate-400 mt-0.5">Not linked to any student record</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/90 p-4 shadow-2xs">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">Orphaned User Photos</span>
+                <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                    <i class="fa-solid fa-user-slash text-xs"></i>
+                </span>
+            </div>
+            <p class="m-0 text-xl font-extrabold text-rose-600 mt-2 tabular-nums">
+                @(orphanReport?.UserOrphans.Count ?? 0) Files
+            </p>
+            <p class="m-0 text-[11px] text-slate-400 mt-0.5">Not linked to any user record</p>
+        </div>
+    </section>
+
+    <!-- Section 1: Database Backup & Restore -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left: Create & Restore Actions -->
+        <div class="lg:col-span-5 space-y-4">
+            <!-- Create Backup Card -->
+            <div class="bg-white rounded-xl border border-slate-200/90 p-5 shadow-2xs">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h2 class="m-0 text-sm font-bold text-slate-900">Create Database Backup</h2>
+                        <p class="m-0 text-xs text-slate-500 mt-1">
+                            Generate an atomic SQLite snapshot verified with integrity check. Download includes DB + student &amp; user photos in one ZIP.
+                        </p>
+                    </div>
+                    <span class="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-cloud-arrow-down"></i>
+                    </span>
+                </div>
+
+                <div class="mt-4 flex flex-wrap gap-2">
+                    <button type="button"
+                            disabled="@isBusy"
+                            @onclick="() => CreateBackupAsync(false)"
+                            class="flex-1 h-9 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-semibold transition inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60">
+                        <i class="fa-solid fa-plus"></i> Create Backup
+                    </button>
+                    <button type="button"
+                            disabled="@isBusy"
+                            @onclick="() => CreateBackupAsync(true)"
+                            class="flex-1 h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 border-0 !text-white text-xs font-semibold transition inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60">
+                        <i class="fa-solid fa-download"></i> Create &amp; Download
+                    </button>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(readyDownloadUrl))
+                {
+                    <div class="mt-3 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs">
+                        <span class="text-emerald-800 font-semibold truncate">ZIP backup ready!</span>
+                        <a href="@readyDownloadUrl"
+                           download
+                           class="px-3 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 !text-white text-[11px] font-bold no-underline shrink-0">
+                            <i class="fa-solid fa-download mr-1"></i> Download ZIP
+                        </a>
+                    </div>
+                }
+            </div>
+
+            <!-- Restore / Upload Backup Card -->
+            <div class="bg-white rounded-xl border border-slate-200/90 p-5 shadow-2xs">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h2 class="m-0 text-sm font-bold text-slate-900">Restore Database Backup</h2>
+                        <p class="m-0 text-xs text-slate-500 mt-1">
+                            Upload a full backup <span class="font-mono">.zip</span> file (contains <span class="font-mono">.db</span> + media folders) to restore system data.
+                        </p>
+                    </div>
+                    <span class="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-upload"></i>
+                    </span>
+                </div>
+
+                <div class="mt-3 p-2.5 rounded-lg bg-amber-50 border border-amber-200/80 text-[11px] text-amber-800 flex items-start gap-2">
+                    <i class="fa-solid fa-triangle-exclamation mt-0.5 shrink-0"></i>
+                    <span>Restoring will overwrite current database records. A pre-restore safety backup is automatically saved first.</span>
+                </div>
+
+                <label class="mt-3 flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-xl p-5 text-center cursor-pointer bg-slate-50/70 hover:bg-indigo-50/30 transition">
+                    <i class="fa-solid fa-file-arrow-up text-xl text-slate-400 mb-2"></i>
+                    <span class="text-xs font-semibold text-slate-700">
+                        @(selectedUploadFile is null ? "Click to select backup (.zip) file" : $"Selected: {selectedUploadFile.Name} ({FormatBytes(selectedUploadFile.Size)})")
+                    </span>
+                    <span class="text-[11px] text-slate-400 mt-0.5">Supports .zip full backup archive</span>
+                    <InputFile OnChange="HandleZipFileSelected" accept=".zip" class="hidden" />
+                </label>
+
+                <button type="button"
+                        disabled="@(isBusy || selectedUploadFile is null)"
+                        @onclick="PromptZipRestore"
+                        class="mt-3 w-full h-9 rounded-lg bg-slate-900 hover:bg-slate-800 border-0 !text-white text-xs font-semibold transition inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50">
+                    <i class="fa-solid fa-rotate-left"></i> Upload &amp; Restore Database
+                </button>
+            </div>
+        </div>
+
+        <!-- Right: Saved Backups History (Scrollbar after 7 rows) -->
+        <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200/90 shadow-2xs flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+                <div>
+                    <h2 class="m-0 text-sm font-bold text-slate-900">Saved Backups History</h2>
+                    <p class="m-0 text-xs text-slate-500 mt-0.5">Download full ZIP, restore, or remove local snapshots.</p>
+                </div>
+                <button type="button"
+                        disabled="@isBusy"
+                        @onclick="LoadAllAsync"
+                        class="h-8 px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-600 transition cursor-pointer disabled:opacity-50">
+                    <i class="fa-solid fa-rotate-right mr-1"></i> Refresh
+                </button>
+            </div>
+
+            <div class="overflow-x-auto flex-1"
+                 style="@(backups.Count > 7 ? "max-height: 365px; overflow-y: auto;" : "")">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200 text-slate-600 font-bold">
+                        <tr>
+                            <th class="py-3 px-4">Backup File Name</th>
+                            <th class="py-3 px-3 whitespace-nowrap">Created At</th>
+                            <th class="py-3 px-3 whitespace-nowrap">Size</th>
+                            <th class="py-3 px-4 text-right whitespace-nowrap">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @if (backups.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="4" class="py-10 text-center text-slate-400 text-xs font-medium">
+                                    No local backups found yet. Click "Create Backup" to create your first snapshot.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var b in backups)
+                            {
+                                <tr class="hover:bg-slate-50 transition">
+                                    <td class="py-2.5 px-4 font-mono text-slate-800 font-medium">
+                                        <span>@b.FileName</span>
+                                        @if (b.IsAutoSafetyBackup)
+                                        {
+                                            <span class="ml-1.5 text-[9px] font-sans font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Auto Safety</span>
+                                        }
+                                    </td>
+                                    <td class="py-2.5 px-3 text-slate-500 whitespace-nowrap">@b.CreatedAt.ToString("dd MMM yyyy, hh:mm tt")</td>
+                                    <td class="py-2.5 px-3 text-slate-600 tabular-nums whitespace-nowrap">@FormatBytes(b.SizeBytes)</td>
+                                    <td class="py-2.5 px-4 text-right whitespace-nowrap space-x-1">
+                                        <button type="button"
+                                                disabled="@isBusy"
+                                                @onclick="() => DownloadLocalBackupZipAsync(b.FileName)"
+                                                class="h-7 px-2 rounded-md bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:!text-white border-0 text-[11px] font-semibold transition cursor-pointer disabled:opacity-50"
+                                                title="Download as Full ZIP">
+                                            <i class="fa-solid fa-download"></i>
+                                        </button>
+                                        <button type="button"
+                                                disabled="@isBusy"
+                                                @onclick="() => PromptLocalRestore(b.FileName)"
+                                                class="h-7 px-2 rounded-md bg-amber-50 text-amber-700 hover:bg-amber-600 hover:!text-white border-0 text-[11px] font-semibold transition cursor-pointer disabled:opacity-50"
+                                                title="Restore this backup">
+                                            <i class="fa-solid fa-rotate-left"></i>
+                                        </button>
+                                        <button type="button"
+                                                disabled="@isBusy"
+                                                @onclick="() => DeleteLocalBackupAsync(b.FileName)"
+                                                class="h-7 w-7 rounded-md bg-rose-50 text-rose-600 hover:bg-rose-600 hover:!text-white border-0 text-[11px] transition cursor-pointer disabled:opacity-50"
+                                                title="Delete Backup">
+                                            <i class="fa-solid fa-trash-can"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 2: Orphaned Images / Media Cleanup Service -->
+    <section class="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="m-0 text-sm font-bold text-slate-900">
+                    <i class="fa-solid fa-broom text-indigo-600 mr-1.5"></i> Unused / Orphaned Media Cleanup
+                </h2>
+                <p class="m-0 text-xs text-slate-500 mt-0.5">
+                    Detect and permanently delete student or user profile pictures that are no longer linked to any database record.
+                </p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button"
+                        disabled="@isBusy"
+                        @onclick="ScanOrphansAsync"
+                        class="h-9 px-3.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
+                    <i class="fa-solid fa-magnifying-glass"></i> Scan Both Folders
+                </button>
+                <button type="button"
+                        disabled="@(isBusy || TotalOrphansCount == 0)"
+                        @onclick="CleanAllOrphansAsync"
+                        class="h-9 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 border-0 !text-white text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
+                    <i class="fa-solid fa-trash-can"></i> Clean All Unused
+                </button>
+            </div>
+        </div>
+
+        <div class="p-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- Student Pictures Cleanup -->
+            <div class="rounded-xl border border-slate-200 bg-slate-50/50 p-4 flex flex-col">
+                <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
+                    <div>
+                        <div class="text-xs font-bold text-slate-900">Student Pictures Directory</div>
+                        <div class="font-mono text-[11px] text-slate-400">wwwroot/uploads/students</div>
+                    </div>
+                    <button type="button"
+                            disabled="@(isBusy || (orphanReport?.StudentOrphans.Count ?? 0) == 0)"
+                            @onclick='() => CleanCategoryAsync("student")'
+                            class="h-7 px-3 rounded-md bg-rose-50 hover:bg-rose-600 text-rose-600 hover:!text-white border border-rose-200 text-[11px] font-semibold transition cursor-pointer disabled:opacity-50">
+                        Clear Unused
+                    </button>
+                </div>
+
+                <div class="mt-3 space-y-2 text-xs max-h-60 overflow-y-auto">
+                    @if (orphanReport is null || orphanReport.StudentOrphans.Count == 0)
+                    {
+                        <div class="text-center py-6 text-emerald-600 font-semibold">
+                            <i class="fa-solid fa-circle-check mr-1"></i> Directory is clean — no unused student photos found.
+                        </div>
+                    }
+                    else
+                    {
+                        @foreach (var f in orphanReport.StudentOrphans)
+                        {
+                            <div class="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-3 py-2 gap-2">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <img src="@f.RelativeUrl" alt="@f.FileName" class="w-8 h-8 rounded-md object-cover border border-slate-200 shrink-0" />
+                                    <div class="min-w-0">
+                                        <div class="font-mono text-slate-800 truncate">@f.FileName</div>
+                                        <div class="text-[11px] text-slate-400">@FormatBytes(f.SizeBytes) • Orphaned</div>
+                                    </div>
+                                </div>
+                                <button type="button"
+                                        @onclick='() => DeleteSingleOrphanAsync("student", f.FileName)'
+                                        class="border-0 bg-transparent text-rose-500 hover:text-rose-700 p-1 cursor-pointer shrink-0"
+                                        title="Delete file">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+
+            <!-- User Pictures Cleanup -->
+            <div class="rounded-xl border border-slate-200 bg-slate-50/50 p-4 flex flex-col">
+                <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
+                    <div>
+                        <div class="text-xs font-bold text-slate-900">User Pictures Directory</div>
+                        <div class="font-mono text-[11px] text-slate-400">wwwroot/uploads/users</div>
+                    </div>
+                    <button type="button"
+                            disabled="@(isBusy || (orphanReport?.UserOrphans.Count ?? 0) == 0)"
+                            @onclick='() => CleanCategoryAsync("user")'
+                            class="h-7 px-3 rounded-md bg-rose-50 hover:bg-rose-600 text-rose-600 hover:!text-white border border-rose-200 text-[11px] font-semibold transition cursor-pointer disabled:opacity-50">
+                        Clear Unused
+                    </button>
+                </div>
+
+                <div class="mt-3 space-y-2 text-xs max-h-60 overflow-y-auto">
+                    @if (orphanReport is null || orphanReport.UserOrphans.Count == 0)
+                    {
+                        <div class="text-center py-6 text-emerald-600 font-semibold">
+                            <i class="fa-solid fa-circle-check mr-1"></i> Directory is clean — no unused user photos found.
+                        </div>
+                    }
+                    else
+                    {
+                        @foreach (var f in orphanReport.UserOrphans)
+                        {
+                            <div class="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-3 py-2 gap-2">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <img src="@f.RelativeUrl" alt="@f.FileName" class="w-8 h-8 rounded-md object-cover border border-slate-200 shrink-0" />
+                                    <div class="min-w-0">
+                                        <div class="font-mono text-slate-800 truncate">@f.FileName</div>
+                                        <div class="text-[11px] text-slate-400">@FormatBytes(f.SizeBytes) • Orphaned</div>
+                                    </div>
+                                </div>
+                                <button type="button"
+                                        @onclick='() => DeleteSingleOrphanAsync("user", f.FileName)'
+                                        class="border-0 bg-transparent text-rose-500 hover:text-rose-700 p-1 cursor-pointer shrink-0"
+                                        title="Delete file">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- Restore Confirmation Modal -->
+@if (showRestoreConfirmModal)
+{
+    <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-5">
+            <div class="flex items-center gap-3">
+                <span class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </span>
+                <div>
+                    <h6 class="m-0 text-sm font-extrabold text-slate-900">Confirm Full Database Restore</h6>
+                    <p class="m-0 text-xs text-slate-500 mt-0.5">This action replaces current live data.</p>
+                </div>
+            </div>
+
+            <div class="mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1.5">
+                <p class="m-0"><strong>Source:</strong> <span class="font-mono">@pendingRestoreLabel</span></p>
+                <p class="m-0">• All new records added after this backup will be overwritten.</p>
+                <p class="m-0">• An automatic <strong>Pre-Restore Safety Backup</strong> will be saved in <span class="font-mono">wwwroot/backups</span> before restoring.</p>
+            </div>
+
+            <div class="mt-5 flex items-center justify-end gap-2">
+                <button type="button"
+                        disabled="@isBusy"
+                        @onclick="() => showRestoreConfirmModal = false"
+                        class="h-9 px-4 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold cursor-pointer">
+                    Cancel
+                </button>
+                <button type="button"
+                        disabled="@isBusy"
+                        @onclick="ExecutePendingRestoreAsync"
+                        class="h-9 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 border-0 !text-white text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-left"></i> Confirm &amp; Restore
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<BackupFileInfo> backups = new();
+    private long dbSizeBytes;
+    private OrphanedMediaReport? orphanReport;
+
+    private bool isBusy;
+    private string? statusMessage;
+    private bool isError;
+    private string? readyDownloadUrl;
+
+    private IBrowserFile? selectedUploadFile;
+    private bool showRestoreConfirmModal;
+    private string? pendingLocalRestoreFileName;
+    private bool pendingRestoreIsZip;
+    private string pendingRestoreLabel = string.Empty;
+
+    private int TotalOrphansCount =>
+        (orphanReport?.StudentOrphans.Count ?? 0) + (orphanReport?.UserOrphans.Count ?? 0);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAllAsync();
+    }
+
+    private async Task LoadAllAsync()
+    {
+        isBusy = true;
+        try
+        {
+            dbSizeBytes = await BackupService.GetDatabaseSizeBytesAsync();
+            backups = await BackupService.GetLocalBackupsAsync();
+            orphanReport = await BackupService.ScanOrphanedMediaAsync();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task CreateBackupAsync(bool buildZipForDownload)
+    {
+        isBusy = true;
+        statusMessage = null;
+        isError = false;
+        readyDownloadUrl = null;
+
+        try
+        {
+            var res = await BackupService.CreateLocalBackupAsync();
+            if (!res.Success || res.Data is null)
+            {
+                isError = true;
+                statusMessage = res.Message;
+                return;
+            }
+
+            if (buildZipForDownload)
+            {
+                var zipRes = await BackupService.CreateDownloadableZipAsync(res.Data.FileName);
+                if (!zipRes.Success || string.IsNullOrWhiteSpace(zipRes.Data))
+                {
+                    isError = true;
+                    statusMessage = zipRes.Message;
+                    return;
+                }
+
+                readyDownloadUrl = zipRes.Data;
+                statusMessage = $"Backup created & full ZIP ready for download.";
+            }
+            else
+            {
+                statusMessage = res.Message;
+            }
+
+            backups = await BackupService.GetLocalBackupsAsync();
+            dbSizeBytes = await BackupService.GetDatabaseSizeBytesAsync();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task DownloadLocalBackupZipAsync(string fileName)
+    {
+        isBusy = true;
+        statusMessage = null;
+        isError = false;
+        readyDownloadUrl = null;
+
+        try
+        {
+            var zipRes = await BackupService.CreateDownloadableZipAsync(fileName);
+            if (zipRes.Success && !string.IsNullOrWhiteSpace(zipRes.Data))
+            {
+                readyDownloadUrl = zipRes.Data;
+                statusMessage = $"ZIP prepared from {fileName}. Click Download ZIP above to save it.";
+            }
+            else
+            {
+                isError = true;
+                statusMessage = zipRes.Message;
+            }
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task DeleteLocalBackupAsync(string fileName)
+    {
+        isBusy = true;
+        statusMessage = null;
+        isError = false;
+
+        try
+        {
+            var res = await BackupService.DeleteLocalBackupAsync(fileName);
+            isError = !res.Success;
+            statusMessage = res.Message;
+            if (res.Success)
+                backups = await BackupService.GetLocalBackupsAsync();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private void HandleZipFileSelected(InputFileChangeEventArgs e)
+    {
+        selectedUploadFile = e.File;
+        statusMessage = null;
+        isError = false;
+    }
+
+    private void PromptZipRestore()
+    {
+        if (selectedUploadFile is null) return;
+        pendingRestoreIsZip = true;
+        pendingLocalRestoreFileName = null;
+        pendingRestoreLabel = selectedUploadFile.Name;
+        showRestoreConfirmModal = true;
+    }
+
+    private void PromptLocalRestore(string fileName)
+    {
+        pendingRestoreIsZip = false;
+        pendingLocalRestoreFileName = fileName;
+        pendingRestoreLabel = fileName;
+        showRestoreConfirmModal = true;
+    }
+
+    private async Task ExecutePendingRestoreAsync()
+    {
+        showRestoreConfirmModal = false;
+        isBusy = true;
+        statusMessage = null;
+        isError = false;
+
+        try
+        {
+            BackupOperationResult<string> res;
+            if (pendingRestoreIsZip && selectedUploadFile is not null)
+            {
+                // Allow up to 200 MB full backup ZIP
+                await using var stream = selectedUploadFile.OpenReadStream(maxAllowedSize: 200L * 1024 * 1024);
+                res = await BackupService.RestoreFromZipStreamAsync(stream, selectedUploadFile.Name);
+                selectedUploadFile = null;
+            }
+            else if (!string.IsNullOrWhiteSpace(pendingLocalRestoreFileName))
+            {
+                res = await BackupService.RestoreFromLocalBackupAsync(pendingLocalRestoreFileName);
+            }
+            else
+            {
+                return;
+            }
+
+            isError = !res.Success;
+            statusMessage = res.Message;
+
+            if (res.Success)
+                await LoadAllAsync();
+        }
+        catch (Exception ex)
+        {
+            isError = true;
+            statusMessage = $"Restore error: {ex.Message}";
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task ScanOrphansAsync()
+    {
+        isBusy = true;
+        statusMessage = null;
+        isError = false;
+
+        try
+        {
+            orphanReport = await BackupService.ScanOrphanedMediaAsync();
+            statusMessage = $"Scan complete: {orphanReport.StudentOrphans.Count} student and {orphanReport.UserOrphans.Count} user unused photo(s) found.";
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task CleanCategoryAsync(string category)
+    {
+        isBusy = true;
+        try
+        {
+            var res = await BackupService.DeleteOrphanedFilesAsync(category);
+            isError = !res.Success;
+            statusMessage = res.Message;
+            orphanReport = await BackupService.ScanOrphanedMediaAsync();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task DeleteSingleOrphanAsync(string category, string fileName)
+    {
+        isBusy = true;
+        try
+        {
+            var res = await BackupService.DeleteOrphanedFilesAsync(category, new[] { fileName });
+            isError = !res.Success;
+            statusMessage = res.Message;
+            orphanReport = await BackupService.ScanOrphanedMediaAsync();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task CleanAllOrphansAsync()
+    {
+        isBusy = true;
+        try
+        {
+            var sRes = await BackupService.DeleteOrphanedFilesAsync("student");
+            var uRes = await BackupService.DeleteOrphanedFilesAsync("user");
+            isError = !sRes.Success || !uRes.Success;
+            statusMessage = $"Cleaned {sRes.Data} student and {uRes.Data} user unused photo(s).";
+            orphanReport = await BackupService.ScanOrphanedMediaAsync();
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        double kb = bytes / 1024.0;
+        if (kb < 1024) return $"{kb:F1} KB";
+        double mb = kb / 1024.0;
+        if (mb < 1024) return $"{mb:F1} MB";
+        return $"{mb / 1024.0:F2} GB";
+    }
+}

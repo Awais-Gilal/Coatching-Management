@@ -15,6 +15,18 @@ namespace CoatchingManagement.Services
         private readonly AuthenticationStateProvider _authStateProvider;
         private readonly ILogger<FeeService> _logger;
 
+        private static readonly string[] MonthNames =
+        {
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+        };
+
+        private static readonly string[] MonthShorts =
+        {
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+        };
+
         public FeeService(
             IDbContextFactory<AppDbContext> dbFactory,
             AuthenticationStateProvider authStateProvider,
@@ -104,10 +116,14 @@ namespace CoatchingManagement.Services
 
                 bool alreadyExists = await db.StudentFeeLedgers
                     .AsNoTracking()
-                    .AnyAsync(fl => fl.SessionId == sessionId && fl.FeeMonth == feeMonth && fl.FeeYear == feeYear, cancellationToken);
+                    .AnyAsync(fl =>
+                        fl.SessionId == sessionId &&
+                        fl.FeeMonth == feeMonth &&
+                        fl.FeeYear == feeYear &&
+                        fl.Head == "Monthly Fee", cancellationToken);
 
                 if (alreadyExists)
-                    return ServiceResult<StudentFeeLedger>.Fail($"Fee ledger for {feeMonth:D2}/{feeYear} already exists for this session.");
+                    return ServiceResult<StudentFeeLedger>.Fail($"Monthly fee ledger for {feeMonth:D2}/{feeYear} already exists for this session.");
 
                 var course = session.Enrollment.Course;
                 var student = session.Enrollment.Student;
@@ -143,7 +159,7 @@ namespace CoatchingManagement.Services
             catch (DbUpdateException dbEx)
             {
                 _logger.LogError(dbEx, "Database error generating ledger for session {SessionId}.", sessionId);
-                return ServiceResult<StudentFeeLedger>.Fail($"Database constraint error: {dbEx.InnerException?.Message ?? dbEx.Message}");
+                return ServiceResult<StudentFeeLedger>.Fail("A duplicate ledger already exists or database constraint failed.");
             }
             catch (Exception ex)
             {
@@ -152,90 +168,12 @@ namespace CoatchingManagement.Services
             }
         }
 
-        public async Task<ServiceResult<int>> GenerateBulkMonthlyLedgersAsync(
+        public Task<ServiceResult<int>> GenerateBulkMonthlyLedgersAsync(
             int feeMonth,
             int feeYear,
             CancellationToken cancellationToken = default)
         {
-            if (feeMonth < 1 || feeMonth > 12)
-                return ServiceResult<int>.Fail("Invalid fee month.");
-
-            if (feeYear < 2000 || feeYear > 2100)
-                return ServiceResult<int>.Fail("Invalid fee year.");
-
-            try
-            {
-                await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
-
-                var eligibleSessions = await db.EnrollmentSessions
-                    .AsNoTracking()
-                    .Include(es => es.Enrollment)
-                        .ThenInclude(e => e.Student)
-                    .Include(es => es.Enrollment)
-                        .ThenInclude(e => e.Course)
-                    .Where(es =>
-                        es.Status == "Active" &&
-                        es.Enrollment.Student.Status == "Active" &&
-                        (es.StartDate.Year < feeYear || (es.StartDate.Year == feeYear && es.StartDate.Month < feeMonth)))
-                    .ToListAsync(cancellationToken);
-
-                if (!eligibleSessions.Any())
-                    return ServiceResult<int>.Ok(0, "No eligible active sessions found for monthly fee generation.");
-
-                var sessionIds = eligibleSessions.Select(s => s.SessionId).ToList();
-
-                var existingSessionIds = await db.StudentFeeLedgers
-                    .AsNoTracking()
-                    .Where(fl => fl.SessionId.HasValue &&
-                                 sessionIds.Contains(fl.SessionId.Value) &&
-                                 fl.FeeMonth == feeMonth &&
-                                 fl.FeeYear == feeYear)
-                    .Select(fl => fl.SessionId!.Value)
-                    .ToHashSetAsync(cancellationToken);
-
-                var (actorUserId, actorName) = await GetCurrentActorAsync(db, cancellationToken);
-
-                var newLedgers = new List<StudentFeeLedger>();
-                foreach (var session in eligibleSessions)
-                {
-                    if (existingSessionIds.Contains(session.SessionId))
-                        continue;
-
-                    if (session.Enrollment.Course.MonthlyFee <= 0)
-                        continue;
-
-                    newLedgers.Add(new StudentFeeLedger
-                    {
-                        SessionId = session.SessionId,
-                        FeeMonth = feeMonth,
-                        FeeYear = feeYear,
-                        TotalAmount = session.Enrollment.Course.MonthlyFee,
-                        DiscountAmount = 0,
-                        StudentFullName = session.Enrollment.Student.StudentName,
-                        CourseFullName = session.Enrollment.Course.CourseName,
-                        Head = "Monthly Fee",
-                        CreatedAt = DateTime.Now,
-                        CreatedByUserId = actorUserId,
-                        CreatedByName = actorName
-                    });
-                }
-
-                if (newLedgers.Count == 0)
-                    return ServiceResult<int>.Ok(0, $"All eligible monthly ledgers for {feeMonth:D2}/{feeYear} are already generated.");
-
-                db.StudentFeeLedgers.AddRange(newLedgers);
-                await db.SaveChangesAsync(cancellationToken);
-
-                _logger.LogInformation("Generated {Count} monthly fee ledgers for {Month}/{Year} by {Actor}.",
-                    newLedgers.Count, feeMonth, feeYear, actorName);
-
-                return ServiceResult<int>.Ok(newLedgers.Count, $"{newLedgers.Count} monthly fee ledger(s) generated for {feeMonth:D2}/{feeYear}.");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error during bulk monthly ledger generation for {Month}/{Year}.", feeMonth, feeYear);
-                return ServiceResult<int>.Fail($"Failed to generate bulk ledgers: {ex.Message}");
-            }
+            return GenerateBulkMonthlyLedgersFilteredAsync(feeMonth, feeYear, null, "Monthly Fee", cancellationToken);
         }
 
         public async Task<ServiceResult<FeeTransaction>> RecordPaymentAsync(
@@ -310,6 +248,10 @@ namespace CoatchingManagement.Services
 
             try
             {
+                var authState = await _authStateProvider.GetAuthenticationStateAsync();
+                if (authState.User.Identity?.IsAuthenticated != true || !authState.User.IsInRole("Admin"))
+                    return ServiceResult<StudentFeeLedger>.Fail("Only an Admin can modify ledger discounts.");
+
                 await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
 
                 var ledger = await db.StudentFeeLedgers
@@ -476,10 +418,7 @@ namespace CoatchingManagement.Services
                 var authState = await _authStateProvider.GetAuthenticationStateAsync();
                 var user = authState.User;
 
-                if (user.Identity?.IsAuthenticated != true)
-                    return ServiceResult<bool>.Fail("User is not authenticated.");
-
-                if (!user.IsInRole("Admin"))
+                if (user.Identity?.IsAuthenticated != true || !user.IsInRole("Admin"))
                     return ServiceResult<bool>.Fail("Only an Admin can permanently delete a fee ledger.");
 
                 await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
@@ -684,8 +623,8 @@ namespace CoatchingManagement.Services
 
                 if (toDate.HasValue)
                 {
-                    var end = toDate.Value.ToDateTime(TimeOnly.MaxValue);
-                    query = query.Where(t => t.PaymentDate <= end);
+                    var endExclusive = toDate.Value.AddDays(1).ToDateTime(TimeOnly.MinValue);
+                    query = query.Where(t => t.PaymentDate < endExclusive);
                 }
 
                 if (!string.IsNullOrWhiteSpace(receivedByUserId))
@@ -755,5 +694,890 @@ namespace CoatchingManagement.Services
                 return ServiceResult<bool>.Fail($"Failed to delete transaction: {ex.Message}");
             }
         }
+
+        public async Task<ServiceResult<FeeAnalyticsSnapshot>> GetFeeAnalyticsSnapshotAsync(
+            int year,
+            int month,
+            string compareMode = "prev",
+            CancellationToken cancellationToken = default)
+        {
+            if (month < 1 || month > 12) month = DateTime.Now.Month;
+            if (year < 2000 || year > 2100) year = DateTime.Now.Year;
+
+            try
+            {
+                await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+                int prevYear = year - 1;
+
+                var ledgers = await db.StudentFeeLedgers
+                    .AsNoTracking()
+                    .Include(l => l.EnrollmentSession)
+                    .Include(l => l.FeeTransactions)
+                    .Where(l => l.FeeYear == year || l.FeeYear == prevYear)
+                    .ToListAsync(cancellationToken);
+
+                var yearSeries = BuildYearSeries(ledgers, year);
+                var prevYearSeries = BuildYearSeries(ledgers, prevYear);
+
+                var currentRow = yearSeries[month - 1];
+                MonthlySummaryRow compRow;
+                string compLabel;
+
+                if (string.Equals(compareMode, "lastyear", StringComparison.OrdinalIgnoreCase))
+                {
+                    compRow = prevYearSeries[month - 1];
+                    compLabel = $"{MonthShorts[month - 1]} {prevYear}";
+                }
+                else
+                {
+                    if (month > 1)
+                    {
+                        compRow = yearSeries[month - 2];
+                        compLabel = $"{MonthShorts[month - 2]} {year}";
+                    }
+                    else
+                    {
+                        compRow = prevYearSeries[11];
+                        compLabel = $"Dec {prevYear}";
+                    }
+                }
+
+                decimal growthPct = compRow.Collected > 0
+                    ? Math.Round(((currentRow.Collected - compRow.Collected) / compRow.Collected) * 100m, 1)
+                    : (currentRow.Collected > 0 ? 100m : 0m);
+
+                var monthStart = new DateTime(year, month, 1);
+                var monthEnd = monthStart.AddMonths(1);
+
+                var allMonthTxns = await db.FeeTransactions
+                    .AsNoTracking()
+                    .Include(t => t.StudentFeeLedger)
+                        .ThenInclude(l => l.EnrollmentSession)
+                    .Where(t => t.PaymentDate >= monthStart && t.PaymentDate < monthEnd)
+                    .OrderByDescending(t => t.PaymentDate)
+                    .ThenByDescending(t => t.TransactionId)
+                    .ToListAsync(cancellationToken);
+
+                var positiveMonthTxns = allMonthTxns.Where(t => t.AmountPaid > 0).ToList();
+
+                int daysInMonth = DateTime.DaysInMonth(year, month);
+                var dailySeries = new List<DailySummaryRow>(daysInMonth);
+
+                for (int d = 1; d <= daysInMonth; d++)
+                {
+                    var dt = new DateTime(year, month, d);
+                    var dayAllTxns = allMonthTxns.Where(t => t.PaymentDate.Day == d).ToList();
+                    var dayReceipts = dayAllTxns.Where(t => t.AmountPaid > 0).ToList();
+
+                    decimal cashAmt = dayAllTxns
+                        .Where(t => t.PaymentMethod.Contains("Cash", StringComparison.OrdinalIgnoreCase))
+                        .Sum(t => t.AmountPaid);
+                    decimal onlineAmt = dayAllTxns.Sum(t => t.AmountPaid) - cashAmt;
+
+                    dailySeries.Add(new DailySummaryRow(
+                        Day: d,
+                        DateLabel: dt.ToString("dd MMM yyyy"),
+                        DayName: dt.ToString("ddd"),
+                        ReceiptsCount: dayReceipts.Count,
+                        CashAmount: cashAmt,
+                        OnlineAmount: onlineAmt,
+                        TotalAmount: cashAmt + onlineAmt));
+                }
+
+                decimal dailyAvg = daysInMonth > 0 ? Math.Round(currentRow.Collected / daysInMonth, 0) : 0m;
+                int peakDay = dailySeries.OrderByDescending(d => d.TotalAmount).FirstOrDefault()?.Day ?? 1;
+
+                var collectorIds = allMonthTxns
+                    .Select(t => t.ReceivedByUserId)
+                    .Where(id => !string.IsNullOrWhiteSpace(id))
+                    .Distinct()
+                    .ToList();
+
+                var userPictures = collectorIds.Count > 0
+                    ? await db.Users
+                        .AsNoTracking()
+                        .Where(u => collectorIds.Contains(u.Id))
+                        .ToDictionaryAsync(u => u.Id, u => u.ProfilePicture, cancellationToken)
+                    : new Dictionary<string, string?>();
+
+                decimal totalNetTxnSum = allMonthTxns.Sum(t => t.AmountPaid);
+                var collectors = allMonthTxns
+                    .GroupBy(t => new
+                    {
+                        UserId = string.IsNullOrWhiteSpace(t.ReceivedByUserId) ? "system" : t.ReceivedByUserId,
+                        Name = string.IsNullOrWhiteSpace(t.ReceivedByName) ? "System" : t.ReceivedByName
+                    })
+                    .OrderByDescending(g => g.Sum(x => x.AmountPaid))
+                    .Select(g =>
+                    {
+                        decimal colSum = g.Sum(x => x.AmountPaid);
+                        int pct = totalNetTxnSum > 0 ? (int)Math.Round((colSum / totalNetTxnSum) * 100m) : 0;
+                        userPictures.TryGetValue(g.Key.UserId, out var picUrl);
+
+                        return new CollectorSummaryRow(
+                            UserId: g.Key.UserId,
+                            Name: g.Key.Name,
+                            ReceiptsCount: g.Count(x => x.AmountPaid > 0),
+                            TotalCollected: colSum,
+                            SharePercent: pct,
+                            ProfilePicture: picUrl);
+                    })
+                    .ToList();
+
+                var recentReceipts = positiveMonthTxns
+                    .Take(100)
+                    .Select(t =>
+                    {
+                        var es = t.StudentFeeLedger?.EnrollmentSession;
+                        string stuId = es is not null
+                            ? $"STU-{es.KeyYear}-{es.KeyMon:D2}{es.KeyNo:D2}"
+                            : "—";
+
+                        return new RecentReceiptRow(
+                            TransactionId: t.TransactionId,
+                            TxnCode: $"TXN-{t.PaymentDate:yyMM}-{t.TransactionId:D3}",
+                            PaymentDate: t.PaymentDate,
+                            StudentName: t.StudentFeeLedger?.StudentFullName ?? "Unknown",
+                            StudentId: stuId,
+                            CourseName: t.StudentFeeLedger?.CourseFullName ?? "—",
+                            PaymentMethod: string.IsNullOrWhiteSpace(t.PaymentMethod) ? "Cash" : t.PaymentMethod,
+                            ReceivedByUserId: string.IsNullOrWhiteSpace(t.ReceivedByUserId) ? "system" : t.ReceivedByUserId,
+                            ReceivedByName: string.IsNullOrWhiteSpace(t.ReceivedByName) ? "System" : t.ReceivedByName,
+                            AmountPaid: t.AmountPaid);
+                    })
+                    .ToList();
+
+                var snapshot = new FeeAnalyticsSnapshot(
+                    Year: year,
+                    Month: month,
+                    CurrentMonth: currentRow,
+                    ComparisonMonth: compRow,
+                    ComparisonLabel: compLabel,
+                    GrowthPercent: growthPct,
+                    DailyAverage: dailyAvg,
+                    PeakDay: peakDay,
+                    YearSeries: yearSeries,
+                    PreviousYearSeries: prevYearSeries,
+                    DailySeries: dailySeries,
+                    Collectors: collectors,
+                    RecentReceipts: recentReceipts);
+
+                return ServiceResult<FeeAnalyticsSnapshot>.Ok(snapshot);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error building fee analytics snapshot for {Month}/{Year}.", month, year);
+                return ServiceResult<FeeAnalyticsSnapshot>.Fail($"Failed to load analytics: {ex.Message}");
+            }
+        }
+
+        public async Task<ServiceResult<(int Count, decimal EstimatedTotal)>> PreviewBulkMonthlyLedgersAsync(
+            int feeMonth,
+            int feeYear,
+            string? courseId = null,
+            string feeHead = "Monthly Fee",
+            CancellationToken cancellationToken = default)
+        {
+            if (feeMonth < 1 || feeMonth > 12 || feeYear < 2000 || feeYear > 2100)
+                return ServiceResult<(int, decimal)>.Fail("Invalid month or year.");
+
+            try
+            {
+                await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+                bool isAdmissionFee = string.Equals(feeHead, "Admission Fee", StringComparison.OrdinalIgnoreCase);
+
+                var query = db.EnrollmentSessions
+                    .AsNoTracking()
+                    .Include(es => es.Enrollment)
+                        .ThenInclude(e => e.Student)
+                    .Include(es => es.Enrollment)
+                        .ThenInclude(e => e.Course)
+                    .Where(es =>
+                        es.Status == "Active" &&
+                        es.Enrollment.Student.Status == "Active" &&
+                        (isAdmissionFee
+                            ? (es.StartDate.Year < feeYear || (es.StartDate.Year == feeYear && es.StartDate.Month <= feeMonth))
+                            : (es.StartDate.Year < feeYear || (es.StartDate.Year == feeYear && es.StartDate.Month < feeMonth))));
+
+                if (!string.IsNullOrWhiteSpace(courseId) && !string.Equals(courseId, "ALL", StringComparison.OrdinalIgnoreCase))
+                {
+                    query = query.Where(es => es.CourseId == courseId);
+                }
+
+                var eligible = await query.ToListAsync(cancellationToken);
+                if (eligible.Count == 0)
+                    return ServiceResult<(int, decimal)>.Ok((0, 0m));
+
+                var sessionIds = eligible.Select(s => s.SessionId).ToList();
+                var existingIds = await db.StudentFeeLedgers
+                    .AsNoTracking()
+                    .Where(fl => fl.SessionId.HasValue &&
+                                 sessionIds.Contains(fl.SessionId.Value) &&
+                                 fl.FeeMonth == feeMonth &&
+                                 fl.FeeYear == feeYear &&
+                                 fl.Head == feeHead)
+                    .Select(fl => fl.SessionId!.Value)
+                    .ToHashSetAsync(cancellationToken);
+
+                int count = 0;
+                decimal total = 0m;
+
+                foreach (var s in eligible)
+                {
+                    if (existingIds.Contains(s.SessionId)) continue;
+
+                    decimal fee = isAdmissionFee
+                        ? s.Enrollment.Course.AdmissionFee
+                        : s.Enrollment.Course.MonthlyFee;
+
+                    if (fee <= 0) continue;
+
+                    count++;
+                    total += fee;
+                }
+
+                return ServiceResult<(int, decimal)>.Ok((count, total));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error previewing bulk ledgers.");
+                return ServiceResult<(int, decimal)>.Fail($"Preview error: {ex.Message}");
+            }
+        }
+
+        public async Task<ServiceResult<int>> GenerateBulkMonthlyLedgersFilteredAsync(
+            int feeMonth,
+            int feeYear,
+            string? courseId = null,
+            string feeHead = "Monthly Fee",
+            CancellationToken cancellationToken = default)
+        {
+            if (feeMonth < 1 || feeMonth > 12)
+                return ServiceResult<int>.Fail("Invalid fee month.");
+
+            if (feeYear < 2000 || feeYear > 2100)
+                return ServiceResult<int>.Fail("Invalid fee year.");
+
+            try
+            {
+                await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+                bool isAdmissionFee = string.Equals(feeHead, "Admission Fee", StringComparison.OrdinalIgnoreCase);
+
+                var query = db.EnrollmentSessions
+                    .AsNoTracking()
+                    .Include(es => es.Enrollment)
+                        .ThenInclude(e => e.Student)
+                    .Include(es => es.Enrollment)
+                        .ThenInclude(e => e.Course)
+                    .Where(es =>
+                        es.Status == "Active" &&
+                        es.Enrollment.Student.Status == "Active" &&
+                        (isAdmissionFee
+                            ? (es.StartDate.Year < feeYear || (es.StartDate.Year == feeYear && es.StartDate.Month <= feeMonth))
+                            : (es.StartDate.Year < feeYear || (es.StartDate.Year == feeYear && es.StartDate.Month < feeMonth))));
+
+                if (!string.IsNullOrWhiteSpace(courseId) && !string.Equals(courseId, "ALL", StringComparison.OrdinalIgnoreCase))
+                {
+                    query = query.Where(es => es.CourseId == courseId);
+                }
+
+                var eligibleSessions = await query.ToListAsync(cancellationToken);
+                if (!eligibleSessions.Any())
+                    return ServiceResult<int>.Ok(0, "No eligible active sessions found.");
+
+                var sessionIds = eligibleSessions.Select(s => s.SessionId).ToList();
+                var existingIds = await db.StudentFeeLedgers
+                    .AsNoTracking()
+                    .Where(fl => fl.SessionId.HasValue &&
+                                 sessionIds.Contains(fl.SessionId.Value) &&
+                                 fl.FeeMonth == feeMonth &&
+                                 fl.FeeYear == feeYear &&
+                                 fl.Head == feeHead)
+                    .Select(fl => fl.SessionId!.Value)
+                    .ToHashSetAsync(cancellationToken);
+
+                var (actorUserId, actorName) = await GetCurrentActorAsync(db, cancellationToken);
+                var newLedgers = new List<StudentFeeLedger>();
+
+                foreach (var session in eligibleSessions)
+                {
+                    if (existingIds.Contains(session.SessionId)) continue;
+
+                    decimal amount = isAdmissionFee
+                        ? session.Enrollment.Course.AdmissionFee
+                        : session.Enrollment.Course.MonthlyFee;
+
+                    if (amount <= 0) continue;
+
+                    newLedgers.Add(new StudentFeeLedger
+                    {
+                        SessionId = session.SessionId,
+                        FeeMonth = feeMonth,
+                        FeeYear = feeYear,
+                        TotalAmount = amount,
+                        DiscountAmount = 0m,
+                        StudentFullName = session.Enrollment.Student.StudentName,
+                        CourseFullName = session.Enrollment.Course.CourseName,
+                        Head = feeHead,
+                        CreatedAt = DateTime.Now,
+                        CreatedByUserId = actorUserId,
+                        CreatedByName = actorName
+                    });
+                }
+
+                if (newLedgers.Count == 0)
+                    return ServiceResult<int>.Ok(0, $"All eligible {feeHead} ledgers for {feeMonth:D2}/{feeYear} already exist.");
+
+                db.StudentFeeLedgers.AddRange(newLedgers);
+                await db.SaveChangesAsync(cancellationToken);
+
+                _logger.LogInformation("Generated {Count} {Head} ledgers for {Month}/{Year} by {Actor}.",
+                    newLedgers.Count, feeHead, feeMonth, feeYear, actorName);
+
+                return ServiceResult<int>.Ok(newLedgers.Count, $"{newLedgers.Count} {feeHead} ledger(s) generated for {feeMonth:D2}/{feeYear}.");
+            }
+            catch (DbUpdateException dbEx)
+            {
+                _logger.LogError(dbEx, "Database constraint error during bulk ledger generation.");
+                return ServiceResult<int>.Fail("Some ledgers already exist or a database constraint failed.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error generating filtered bulk ledgers.");
+                return ServiceResult<int>.Fail($"Failed to generate ledgers: {ex.Message}");
+            }
+        }
+
+        public async Task<ServiceResult<List<DefaulterStudentItem>>> GetDefaulterStudentsAsync(
+            int unpaidMonthsThreshold,
+            CancellationToken cancellationToken = default)
+        {
+            if (unpaidMonthsThreshold < 1) unpaidMonthsThreshold = 1;
+
+            try
+            {
+                await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+                var activeLedgers = await db.StudentFeeLedgers
+                    .AsNoTracking()
+                    .Where(l =>
+                        l.TotalAmount > 0 &&
+                        l.EnrollmentSession != null &&
+                        l.EnrollmentSession.Enrollment.Student.Status == "Active")
+                    .Select(l => new
+                    {
+                        l.FeeYear,
+                        l.FeeMonth,
+                        l.TotalAmount,
+                        PaidAmount = l.FeeTransactions.Select(t => t.AmountPaid).ToList(),
+                        Student = l.EnrollmentSession!.Enrollment.Student
+                    })
+                    .ToListAsync(cancellationToken);
+
+                var defaulters = activeLedgers
+                    .Select(x => new
+                    {
+                        x.FeeYear,
+                        x.FeeMonth,
+                        Due = x.TotalAmount - x.PaidAmount.Sum(),
+                        x.Student
+                    })
+                    .Where(x => x.Due > 0m)
+                    .GroupBy(x => new { x.Student.KeyYear, x.Student.KeyMon, x.Student.KeyNo })
+                    .Select(g =>
+                    {
+                        var first = g.First().Student;
+                        var distinctMonths = g
+                            .Select(m => (m.FeeYear, m.FeeMonth))
+                            .Distinct()
+                            .OrderBy(m => m.FeeYear)
+                            .ThenBy(m => m.FeeMonth)
+                            .ToList();
+
+                        if (distinctMonths.Count < unpaidMonthsThreshold)
+                            return null;
+
+                        var oldest = distinctMonths.First();
+                        int mIdx = Math.Clamp(oldest.FeeMonth - 1, 0, 11);
+
+                        return new DefaulterStudentItem(
+                            StudentId: first.StudentId,
+                            KeyYear: first.KeyYear,
+                            KeyMon: first.KeyMon,
+                            KeyNo: first.KeyNo,
+                            StudentName: first.StudentName,
+                            Contact: first.Contact ?? "—",
+                            UnpaidMonthsCount: distinctMonths.Count,
+                            TotalDueAmount: g.Sum(x => x.Due),
+                            OldestUnpaidMonth: $"{MonthShorts[mIdx]} {oldest.FeeYear}");
+                    })
+                    .Where(d => d is not null)
+                    .Select(d => d!)
+                    .OrderByDescending(d => d.UnpaidMonthsCount)
+                    .ThenByDescending(d => d.TotalDueAmount)
+                    .ToList();
+
+                return ServiceResult<List<DefaulterStudentItem>>.Ok(defaulters);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error finding defaulter students.");
+                return ServiceResult<List<DefaulterStudentItem>>.Fail($"Failed to scan defaulters: {ex.Message}");
+            }
+        }
+
+        public async Task<ServiceResult<int>> DeactivateDefaultersAsync(
+            List<string> studentIds,
+            bool closeActiveSessions = true,
+            string? reason = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (studentIds is null || studentIds.Count == 0)
+                return ServiceResult<int>.Fail("No students selected for deactivation.");
+
+            try
+            {
+                var authState = await _authStateProvider.GetAuthenticationStateAsync();
+                if (authState.User.Identity?.IsAuthenticated != true || !authState.User.IsInRole("Admin"))
+                    return ServiceResult<int>.Fail("Only an Admin can deactivate defaulter students.");
+
+                var parsedKeys = new HashSet<(int Year, int Mon, int No)>();
+                foreach (var rawId in studentIds.Distinct())
+                {
+                    if (StudentIdHelper.TryParseStudentId(rawId, out int y, out int m, out int n))
+                        parsedKeys.Add((y, m, n));
+                }
+
+                if (parsedKeys.Count == 0)
+                    return ServiceResult<int>.Fail("No valid student IDs provided.");
+
+                await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+                var years = parsedKeys.Select(k => k.Year).Distinct().ToList();
+                var candidateStudents = await db.Students
+                    .Include(s => s.Enrollments)
+                        .ThenInclude(e => e.EnrollmentSessions)
+                    .Where(s => years.Contains(s.KeyYear) && s.Status != "Inactive")
+                    .ToListAsync(cancellationToken);
+
+                var targetStudents = candidateStudents
+                    .Where(s => parsedKeys.Contains((s.KeyYear, s.KeyMon, s.KeyNo)))
+                    .ToList();
+
+                if (targetStudents.Count == 0)
+                    return ServiceResult<int>.Ok(0, "No active students matched the selection.");
+
+                var (actorUserId, actorName) = await GetCurrentActorAsync(db, cancellationToken);
+                var today = DateOnly.FromDateTime(DateTime.Today);
+                string cleanReason = string.IsNullOrWhiteSpace(reason) ? "Auto-deactivated due to unpaid fees" : reason.Trim();
+
+                int affected = 0;
+
+                foreach (var student in targetStudents)
+                {
+                    student.Status = "Inactive";
+
+                    if (closeActiveSessions)
+                    {
+                        foreach (var es in student.Enrollments.SelectMany(e => e.EnrollmentSessions))
+                        {
+                            if (string.Equals(es.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                            {
+                                es.Status = "Left";
+                                es.EndDate = today;
+                                es.LeavingReason = cleanReason;
+                                es.ClosedByUserId = actorUserId;
+                                es.ClosedByName = actorName;
+                            }
+                        }
+                    }
+
+                    affected++;
+                }
+
+                await db.SaveChangesAsync(cancellationToken);
+                return ServiceResult<int>.Ok(affected, $"{affected} defaulter student(s) deactivated successfully.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error deactivating defaulter students.");
+                return ServiceResult<int>.Fail($"Deactivation failed: {ex.Message}");
+            }
+        }
+
+        private static List<MonthlySummaryRow> BuildYearSeries(List<StudentFeeLedger> allLedgers, int year)
+        {
+            var list = new List<MonthlySummaryRow>(12);
+            for (int m = 1; m <= 12; m++)
+            {
+                var monthLedgers = allLedgers.Where(l => l.FeeYear == year && l.FeeMonth == m).ToList();
+                decimal billed = monthLedgers.Sum(l => l.TotalAmount + l.DiscountAmount);
+                decimal discount = monthLedgers.Sum(l => l.DiscountAmount);
+                decimal collected = monthLedgers.SelectMany(l => l.FeeTransactions).Sum(t => t.AmountPaid);
+                decimal due = monthLedgers.Sum(l => Math.Max(0m, l.TotalAmount - l.FeeTransactions.Sum(t => t.AmountPaid)));
+                int pendingCount = monthLedgers.Count(l => (l.TotalAmount - l.FeeTransactions.Sum(t => t.AmountPaid)) > 0m);
+
+                list.Add(new MonthlySummaryRow(
+                    Year: year,
+                    Month: m,
+                    MonthName: MonthNames[m - 1],
+                    MonthShort: MonthShorts[m - 1],
+                    Billed: billed,
+                    Discount: discount,
+                    Collected: collected,
+                    Due: due,
+                    PendingCount: pendingCount));
+            }
+            return list;
+        }
+
+        public async Task<ServiceResult<FeeAnalyticsSnapshot>> GetFeeAnalyticsSnapshotAsync(
+            string analysisMode,
+            int year,
+            int month,
+            DateTime? startTime = null,
+            DateTime? endTime = null,
+            string compareMode = "prev",
+            CancellationToken cancellationToken = default)
+        {
+            string mode = string.IsNullOrWhiteSpace(analysisMode)
+                ? "monthly"
+                : analysisMode.Trim().ToLowerInvariant();
+
+            if (mode != "daily" && mode != "yearly")
+                mode = "monthly";
+
+            if (month < 1 || month > 12) month = DateTime.Now.Month;
+            if (year < 2000 || year > 2100) year = DateTime.Now.Year;
+
+            DateTime rangeStart;
+            DateTime rangeEnd;
+
+            if (mode == "daily")
+            {
+                rangeStart = startTime ?? DateTime.Today;
+                rangeEnd = endTime ?? rangeStart.AddDays(1);
+
+                if (rangeEnd <= rangeStart)
+                    return ServiceResult<FeeAnalyticsSnapshot>.Fail("End time must be greater than start time.");
+
+                year = rangeStart.Year;
+                month = rangeStart.Month;
+            }
+            else if (mode == "yearly")
+            {
+                rangeStart = new DateTime(year, 1, 1);
+                rangeEnd = new DateTime(year + 1, 1, 1);
+            }
+            else
+            {
+                rangeStart = new DateTime(year, month, 1);
+                rangeEnd = rangeStart.AddMonths(1);
+            }
+
+            try
+            {
+                await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+
+                int prevYear = year - 1;
+
+                var ledgers = await db.StudentFeeLedgers
+                    .AsNoTracking()
+                    .Include(l => l.EnrollmentSession)
+                    .Include(l => l.FeeTransactions)
+                    .Where(l => l.FeeYear == year || l.FeeYear == prevYear)
+                    .ToListAsync(cancellationToken);
+
+                var yearSeries = BuildYearSeries(ledgers, year);
+                var prevYearSeries = BuildYearSeries(ledgers, prevYear);
+
+                var txnsInRange = await db.FeeTransactions
+                    .AsNoTracking()
+                    .Include(t => t.StudentFeeLedger)
+                        .ThenInclude(l => l.EnrollmentSession)
+                    .Where(t => t.PaymentDate >= rangeStart && t.PaymentDate < rangeEnd)
+                    .OrderByDescending(t => t.PaymentDate)
+                    .ThenByDescending(t => t.TransactionId)
+                    .ToListAsync(cancellationToken);
+
+                MonthlySummaryRow activeSummary;
+                MonthlySummaryRow compRow;
+                string compLabel;
+
+                if (mode == "daily")
+                {
+                    var span = rangeEnd - rangeStart;
+                    var prevStart = rangeStart - span;
+                    var prevEnd = rangeStart;
+
+                    var prevTxns = await db.FeeTransactions
+                        .AsNoTracking()
+                        .Where(t => t.PaymentDate >= prevStart && t.PaymentDate < prevEnd)
+                        .ToListAsync(cancellationToken);
+
+                    decimal todayCollected = txnsInRange.Sum(t => t.AmountPaid);
+                    decimal prevCollected = prevTxns.Sum(t => t.AmountPaid);
+
+                    var activeLedgers = ledgers.Where(l => l.FeeYear == year && l.FeeMonth == month).ToList();
+                    decimal currentDue = activeLedgers.Sum(l => Math.Max(0m, l.TotalAmount - l.FeeTransactions.Sum(t => t.AmountPaid)));
+                    int pendingCount = activeLedgers.Count(l => (l.TotalAmount - l.FeeTransactions.Sum(t => t.AmountPaid)) > 0m);
+
+                    activeSummary = new MonthlySummaryRow(
+                        Year: year,
+                        Month: month,
+                        MonthName: rangeStart.ToString("dd MMM yyyy"),
+                        MonthShort: rangeStart.ToString("dd MMM"),
+                        Billed: todayCollected,
+                        Discount: 0m,
+                        Collected: todayCollected,
+                        Due: currentDue,
+                        PendingCount: pendingCount);
+
+                    compRow = new MonthlySummaryRow(
+                        Year: prevStart.Year,
+                        Month: prevStart.Month,
+                        MonthName: prevStart.ToString("dd MMM yyyy"),
+                        MonthShort: prevStart.ToString("dd MMM"),
+                        Billed: prevCollected,
+                        Discount: 0m,
+                        Collected: prevCollected,
+                        Due: 0m,
+                        PendingCount: 0);
+
+                    compLabel = prevStart.ToString("dd MMM");
+                }
+                else if (mode == "yearly")
+                {
+                    activeSummary = new MonthlySummaryRow(
+                        Year: year,
+                        Month: 0,
+                        MonthName: $"Year {year}",
+                        MonthShort: year.ToString(),
+                        Billed: yearSeries.Sum(x => x.Billed),
+                        Discount: yearSeries.Sum(x => x.Discount),
+                        Collected: yearSeries.Sum(x => x.Collected),
+                        Due: yearSeries.Sum(x => x.Due),
+                        PendingCount: yearSeries.Sum(x => x.PendingCount));
+
+                    compRow = new MonthlySummaryRow(
+                        Year: prevYear,
+                        Month: 0,
+                        MonthName: $"Year {prevYear}",
+                        MonthShort: prevYear.ToString(),
+                        Billed: prevYearSeries.Sum(x => x.Billed),
+                        Discount: prevYearSeries.Sum(x => x.Discount),
+                        Collected: prevYearSeries.Sum(x => x.Collected),
+                        Due: prevYearSeries.Sum(x => x.Due),
+                        PendingCount: prevYearSeries.Sum(x => x.PendingCount));
+
+                    compLabel = prevYear.ToString();
+                }
+                else
+                {
+                    activeSummary = yearSeries[month - 1];
+
+                    if (string.Equals(compareMode, "lastyear", StringComparison.OrdinalIgnoreCase))
+                    {
+                        compRow = prevYearSeries[month - 1];
+                        compLabel = $"{MonthShorts[month - 1]} {prevYear}";
+                    }
+                    else
+                    {
+                        if (month > 1)
+                        {
+                            compRow = yearSeries[month - 2];
+                            compLabel = $"{MonthShorts[month - 2]} {year}";
+                        }
+                        else
+                        {
+                            compRow = prevYearSeries[11];
+                            compLabel = $"Dec {prevYear}";
+                        }
+                    }
+                }
+
+                decimal growthPct = compRow.Collected > 0
+                    ? Math.Round(((activeSummary.Collected - compRow.Collected) / compRow.Collected) * 100m, 1)
+                    : (activeSummary.Collected > 0 ? 100m : 0m);
+
+                var dailySeries = new List<DailySummaryRow>();
+                decimal avgValue;
+                int peakSlot;
+
+                if (mode == "daily")
+                {
+                    // Hourly breakdown for Daily mode (0 to 23 hours)
+                    for (int h = 0; h < 24; h++)
+                    {
+                        var slotStart = rangeStart.Date.AddHours(h);
+                        var slotEnd = slotStart.AddHours(1);
+                        var slotTxns = txnsInRange.Where(t => t.PaymentDate >= slotStart && t.PaymentDate < slotEnd).ToList();
+                        var slotReceipts = slotTxns.Where(t => t.AmountPaid > 0).ToList();
+
+                        decimal cashAmt = slotTxns
+                            .Where(t => t.PaymentMethod.Contains("Cash", StringComparison.OrdinalIgnoreCase))
+                            .Sum(t => t.AmountPaid);
+                        decimal onlineAmt = slotTxns.Sum(t => t.AmountPaid) - cashAmt;
+
+                        dailySeries.Add(new DailySummaryRow(
+                            Day: h,
+                            DateLabel: $"{slotStart:hh:mm tt} - {slotEnd:hh:mm tt}",
+                            DayName: slotStart.ToString("hh tt"),
+                            ReceiptsCount: slotReceipts.Count,
+                            CashAmount: cashAmt,
+                            OnlineAmount: onlineAmt,
+                            TotalAmount: cashAmt + onlineAmt));
+                    }
+
+                    int activeHours = dailySeries.Count(d => d.TotalAmount > 0);
+                    avgValue = activeHours > 0 ? Math.Round(activeSummary.Collected / activeHours, 0) : activeSummary.Collected;
+                    peakSlot = dailySeries.OrderByDescending(d => d.TotalAmount).FirstOrDefault()?.Day ?? 0;
+                }
+                else if (mode == "yearly")
+                {
+                    // Month-by-month breakdown for Yearly mode (1 to 12)
+                    for (int m = 1; m <= 12; m++)
+                    {
+                        var mTxns = txnsInRange.Where(t => t.PaymentDate.Month == m).ToList();
+                        var mReceipts = mTxns.Where(t => t.AmountPaid > 0).ToList();
+
+                        decimal cashAmt = mTxns
+                            .Where(t => t.PaymentMethod.Contains("Cash", StringComparison.OrdinalIgnoreCase))
+                            .Sum(t => t.AmountPaid);
+                        decimal onlineAmt = mTxns.Sum(t => t.AmountPaid) - cashAmt;
+
+                        dailySeries.Add(new DailySummaryRow(
+                            Day: m,
+                            DateLabel: $"{MonthNames[m - 1]} {year}",
+                            DayName: MonthShorts[m - 1],
+                            ReceiptsCount: mReceipts.Count,
+                            CashAmount: cashAmt,
+                            OnlineAmount: onlineAmt,
+                            TotalAmount: cashAmt + onlineAmt));
+                    }
+
+                    avgValue = Math.Round(activeSummary.Collected / 12m, 0);
+                    peakSlot = dailySeries.OrderByDescending(d => d.TotalAmount).FirstOrDefault()?.Day ?? 1;
+                }
+                else
+                {
+                    // Day-by-day breakdown for Monthly mode
+                    int daysInMonth = DateTime.DaysInMonth(year, month);
+                    for (int d = 1; d <= daysInMonth; d++)
+                    {
+                        var dt = new DateTime(year, month, d);
+                        var dayAllTxns = txnsInRange.Where(t => t.PaymentDate.Day == d).ToList();
+                        var dayReceipts = dayAllTxns.Where(t => t.AmountPaid > 0).ToList();
+
+                        decimal cashAmt = dayAllTxns
+                            .Where(t => t.PaymentMethod.Contains("Cash", StringComparison.OrdinalIgnoreCase))
+                            .Sum(t => t.AmountPaid);
+                        decimal onlineAmt = dayAllTxns.Sum(t => t.AmountPaid) - cashAmt;
+
+                        dailySeries.Add(new DailySummaryRow(
+                            Day: d,
+                            DateLabel: dt.ToString("dd MMM yyyy"),
+                            DayName: dt.ToString("ddd"),
+                            ReceiptsCount: dayReceipts.Count,
+                            CashAmount: cashAmt,
+                            OnlineAmount: onlineAmt,
+                            TotalAmount: cashAmt + onlineAmt));
+                    }
+
+                    avgValue = daysInMonth > 0 ? Math.Round(activeSummary.Collected / daysInMonth, 0) : 0m;
+                    peakSlot = dailySeries.OrderByDescending(d => d.TotalAmount).FirstOrDefault()?.Day ?? 1;
+                }
+
+                var collectorIds = txnsInRange
+                    .Select(t => t.ReceivedByUserId)
+                    .Where(id => !string.IsNullOrWhiteSpace(id))
+                    .Distinct()
+                    .ToList();
+
+                var userPictures = collectorIds.Count > 0
+                    ? await db.Users
+                        .AsNoTracking()
+                        .Where(u => collectorIds.Contains(u.Id))
+                        .ToDictionaryAsync(u => u.Id, u => u.ProfilePicture, cancellationToken)
+                    : new Dictionary<string, string?>();
+
+                decimal totalNetTxnSum = txnsInRange.Sum(t => t.AmountPaid);
+                var collectors = txnsInRange
+                    .GroupBy(t => new
+                    {
+                        UserId = string.IsNullOrWhiteSpace(t.ReceivedByUserId) ? "system" : t.ReceivedByUserId,
+                        Name = string.IsNullOrWhiteSpace(t.ReceivedByName) ? "System" : t.ReceivedByName
+                    })
+                    .OrderByDescending(g => g.Sum(x => x.AmountPaid))
+                    .Select(g =>
+                    {
+                        decimal colSum = g.Sum(x => x.AmountPaid);
+                        int pct = totalNetTxnSum > 0 ? (int)Math.Round((colSum / totalNetTxnSum) * 100m) : 0;
+                        userPictures.TryGetValue(g.Key.UserId, out var picUrl);
+
+                        return new CollectorSummaryRow(
+                            UserId: g.Key.UserId,
+                            Name: g.Key.Name,
+                            ReceiptsCount: g.Count(x => x.AmountPaid > 0),
+                            TotalCollected: colSum,
+                            SharePercent: pct,
+                            ProfilePicture: picUrl);
+                    })
+                    .ToList();
+
+                var recentReceipts = txnsInRange
+                    .Where(t => t.AmountPaid > 0)
+                    .Take(mode == "daily" ? 500 : 150)
+                    .Select(t =>
+                    {
+                        var es = t.StudentFeeLedger?.EnrollmentSession;
+                        string stuId = es is not null
+                            ? $"STU-{es.KeyYear}-{es.KeyMon:D2}{es.KeyNo:D2}"
+                            : "—";
+
+                        return new RecentReceiptRow(
+                            TransactionId: t.TransactionId,
+                            TxnCode: $"TXN-{t.PaymentDate:yyMM}-{t.TransactionId:D3}",
+                            PaymentDate: t.PaymentDate,
+                            StudentName: t.StudentFeeLedger?.StudentFullName ?? "Unknown",
+                            StudentId: stuId,
+                            CourseName: t.StudentFeeLedger?.CourseFullName ?? "—",
+                            PaymentMethod: string.IsNullOrWhiteSpace(t.PaymentMethod) ? "Cash" : t.PaymentMethod,
+                            ReceivedByUserId: string.IsNullOrWhiteSpace(t.ReceivedByUserId) ? "system" : t.ReceivedByUserId,
+                            ReceivedByName: string.IsNullOrWhiteSpace(t.ReceivedByName) ? "System" : t.ReceivedByName,
+                            AmountPaid: t.AmountPaid);
+                    })
+                    .ToList();
+
+                var snapshot = new FeeAnalyticsSnapshot(
+                    Year: year,
+                    Month: month,
+                    CurrentMonth: activeSummary,
+                    ComparisonMonth: compRow,
+                    ComparisonLabel: compLabel,
+                    GrowthPercent: growthPct,
+                    DailyAverage: avgValue,
+                    PeakDay: peakSlot,
+                    YearSeries: yearSeries,
+                    PreviousYearSeries: prevYearSeries,
+                    DailySeries: dailySeries,
+                    Collectors: collectors,
+                    RecentReceipts: recentReceipts,
+                    AnalysisMode: mode,
+                    RangeStart: rangeStart,
+                    RangeEnd: rangeEnd);
+
+                return ServiceResult<FeeAnalyticsSnapshot>.Ok(snapshot);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error building fee analytics snapshot ({Mode}).", mode);
+                return ServiceResult<FeeAnalyticsSnapshot>.Fail($"Failed to load analytics: {ex.Message}");
+            }
+        }
+
     }
 }

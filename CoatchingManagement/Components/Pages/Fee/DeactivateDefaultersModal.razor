@@ -1,0 +1,198 @@
+﻿@using CoatchingManagement.Services
+@inject IFeeService FeeService
+@inject AlertService AlertService
+
+@if (IsOpen)
+{
+    <div class="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+         @onclick="CloseAsync">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden"
+             @onclick:stopPropagation="true">
+            <div class="px-5 py-3.5 bg-rose-700 text-white flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-user-slash text-rose-200 text-sm"></i>
+                    <div>
+                        <h3 class="m-0 text-xs font-bold uppercase tracking-wider">Deactivate Unpaid Defaulters</h3>
+                        <p class="m-0 text-[10px] text-rose-100">Find &amp; deactivate students with pending past months</p>
+                    </div>
+                </div>
+                <button type="button" disabled="@isSubmitting" class="border-0 bg-transparent text-rose-200 hover:text-white cursor-pointer" @onclick="CloseAsync">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-4 overflow-y-auto flex-1 space-y-3 text-xs">
+                @if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <div class="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700">@errorMessage</div>
+                }
+
+                <div class="flex flex-wrap items-end gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Unpaid Past Months &ge;</label>
+                        <select class="h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-800"
+                                @bind="monthsThreshold" @bind:after="ScanDefaultersAsync">
+                            <option value="1">1+ Unpaid Month</option>
+                            <option value="2">2+ Unpaid Months</option>
+                            <option value="3">3+ Unpaid Months</option>
+                            <option value="4">4+ Unpaid Months</option>
+                            <option value="6">6+ Unpaid Months</option>
+                        </select>
+                    </div>
+
+                    <label class="flex items-center gap-2 h-9 px-3 rounded-lg bg-white border border-slate-200 cursor-pointer">
+                        <input type="checkbox" class="rounded border-slate-300 text-rose-600" @bind="closeActiveSessions" />
+                        <span class="font-semibold text-slate-700">Also close active course sessions</span>
+                    </label>
+                </div>
+
+                @if (isScanning)
+                {
+                    <div class="py-8 text-center text-slate-500">Scanning active students...</div>
+                }
+                else if (!defaulters.Any())
+                {
+                    <div class="py-8 text-center text-emerald-600 font-semibold">
+                        No active students have @monthsThreshold+ unpaid months.
+                    </div>
+                }
+                else
+                {
+                    <div class="flex items-center justify-between text-[11px] text-slate-600 px-1">
+                        <span>Found <strong>@defaulters.Count</strong> student(s) (Selected: <strong>@selectedIds.Count</strong>)</span>
+                        <button type="button" class="border-0 bg-transparent text-indigo-600 font-semibold cursor-pointer" @onclick="ToggleSelectAll">
+                            @(selectedIds.Count == defaulters.Count ? "Unselect All" : "Select All")
+                        </button>
+                    </div>
+
+                    <div class="border border-slate-200 rounded-lg overflow-hidden max-h-[260px] overflow-y-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="bg-slate-50 sticky top-0 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
+                                <tr>
+                                    <th class="py-2 px-2.5 w-8"></th>
+                                    <th class="py-2 px-2.5">Student</th>
+                                    <th class="py-2 px-2.5 text-center">Unpaid Months</th>
+                                    <th class="py-2 px-2.5 text-right">Total Due</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                @foreach (var d in defaulters)
+                                {
+                                    bool checkedVal = selectedIds.Contains(d.StudentId);
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="py-2 px-2.5">
+                                            <input type="checkbox" checked="@checkedVal" @onchange="(e) => ToggleOne(d.StudentId, (bool)(e.Value ?? false))" />
+                                        </td>
+                                        <td class="py-2 px-2.5">
+                                            <div class="font-semibold text-slate-900">@d.StudentName</div>
+                                            <div class="text-[10px] text-slate-400 font-mono">@d.StudentId • Oldest: @d.OldestUnpaidMonth</div>
+                                        </td>
+                                        <td class="py-2 px-2.5 text-center font-mono font-bold text-rose-600">@d.UnpaidMonthsCount</td>
+                                        <td class="py-2 px-2.5 text-right font-mono font-bold text-slate-800">PKR @d.TotalDueAmount.ToString("N0")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
+                <button type="button" disabled="@isSubmitting"
+                        class="h-8 px-3.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold cursor-pointer"
+                        @onclick="CloseAsync">
+                    Cancel
+                </button>
+                <button type="button" disabled="@(isSubmitting || selectedIds.Count == 0)"
+                        class="h-8 px-4 rounded-lg border-0 bg-rose-600 hover:bg-rose-700 !text-white font-semibold cursor-pointer disabled:opacity-50"
+                        @onclick="ConfirmDeactivateAsync">
+                    @(isSubmitting ? "Deactivating..." : $"Deactivate Selected ({selectedIds.Count})")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnDeactivated { get; set; }
+
+    private int monthsThreshold = 3;
+    private bool closeActiveSessions = true;
+    private List<DefaulterStudentItem> defaulters = new();
+    private HashSet<string> selectedIds = new();
+    private bool isScanning;
+    private bool isSubmitting;
+    private string? errorMessage;
+    private bool prevIsOpen;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsOpen && !prevIsOpen)
+        {
+            errorMessage = null;
+            await ScanDefaultersAsync();
+        }
+        prevIsOpen = IsOpen;
+    }
+
+    private async Task ScanDefaultersAsync()
+    {
+        isScanning = true;
+        selectedIds.Clear();
+        var res = await FeeService.GetDefaulterStudentsAsync(monthsThreshold);
+        if (res.Success && res.Data is not null)
+        {
+            defaulters = res.Data;
+            foreach (var d in defaulters) selectedIds.Add(d.StudentId);
+        }
+        else
+        {
+            errorMessage = res.Message;
+        }
+        isScanning = false;
+    }
+
+    private void ToggleOne(string id, bool isChecked)
+    {
+        if (isChecked) selectedIds.Add(id);
+        else selectedIds.Remove(id);
+    }
+
+    private void ToggleSelectAll()
+    {
+        if (selectedIds.Count == defaulters.Count) selectedIds.Clear();
+        else foreach (var d in defaulters) selectedIds.Add(d.StudentId);
+    }
+
+    private async Task ConfirmDeactivateAsync()
+    {
+        isSubmitting = true;
+        errorMessage = null;
+
+        var res = await FeeService.DeactivateDefaultersAsync(
+            selectedIds.ToList(),
+            closeActiveSessions,
+            $"Deactivated by Admin ({monthsThreshold}+ unpaid months)");
+
+        isSubmitting = false;
+
+        if (res.Success)
+        {
+            AlertService.Show(res.Message, "alert-success");
+            await OnDeactivated.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+        else
+        {
+            errorMessage = res.Message;
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        if (!isSubmitting)
+            await OnClose.InvokeAsync();
+    }
+}

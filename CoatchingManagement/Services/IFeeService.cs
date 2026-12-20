@@ -3,6 +3,75 @@ using CoatchingManagement.Services.Results;
 
 namespace CoatchingManagement.Services
 {
+    public record MonthlySummaryRow(
+        int Year,
+        int Month,
+        string MonthName,
+        string MonthShort,
+        decimal Billed,
+        decimal Discount,
+        decimal Collected,
+        decimal Due,
+        int PendingCount);
+
+    public record DailySummaryRow(
+        int Day,
+        string DateLabel,
+        string DayName,
+        int ReceiptsCount,
+        decimal CashAmount,
+        decimal OnlineAmount,
+        decimal TotalAmount);
+
+    public record CollectorSummaryRow(
+        string UserId,
+        string Name,
+        int ReceiptsCount,
+        decimal TotalCollected,
+        int SharePercent,
+        string? ProfilePicture);
+
+    public record RecentReceiptRow(
+        int TransactionId,
+        string TxnCode,
+        DateTime PaymentDate,
+        string StudentName,
+        string StudentId,
+        string CourseName,
+        string PaymentMethod,
+        string ReceivedByUserId,
+        string ReceivedByName,
+        decimal AmountPaid);
+
+    public record FeeAnalyticsSnapshot(
+         int Year,
+         int Month,
+         MonthlySummaryRow CurrentMonth,
+         MonthlySummaryRow ComparisonMonth,
+         string ComparisonLabel,
+         decimal GrowthPercent,
+         decimal DailyAverage,
+         int PeakDay,
+         List<MonthlySummaryRow> YearSeries,
+         List<MonthlySummaryRow> PreviousYearSeries,
+         List<DailySummaryRow> DailySeries,
+         List<CollectorSummaryRow> Collectors,
+         List<RecentReceiptRow> RecentReceipts,
+         string AnalysisMode = "monthly",
+         DateTime? RangeStart = null,
+         DateTime? RangeEnd = null);
+
+    public record DefaulterStudentItem(
+        string StudentId,
+        int KeyYear,
+        int KeyMon,
+        int KeyNo,
+        string StudentName,
+        string Contact,
+        int UnpaidMonthsCount,
+        decimal TotalDueAmount,
+        string OldestUnpaidMonth);
+
     public interface IFeeService
     {
         Task<ServiceResult<StudentFeeLedger>> GenerateMonthlyFeeLedgerAsync(
@@ -57,7 +126,7 @@ namespace CoatchingManagement.Services
         Task<ServiceResult<List<StudentFeeLedger>>> GetAllLedgersAsync(
             int? feeMonth = null,
             int? feeYear = null,
-            string? statusFilter = null, // "All", "Paid", "Partial", "Unpaid", "RefundDue"
+            string? statusFilter = null,
             string? searchTerm = null,
             CancellationToken cancellationToken = default);
 
@@ -73,6 +142,36 @@ namespace CoatchingManagement.Services
 
         Task<ServiceResult<bool>> DeleteTransactionAsync(
             int transactionId,
+            CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<FeeAnalyticsSnapshot>> GetFeeAnalyticsSnapshotAsync(
+            int year,
+            int month,
+            string compareMode = "prev",
+            CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<(int Count, decimal EstimatedTotal)>> PreviewBulkMonthlyLedgersAsync(
+            int feeMonth,
+            int feeYear,
+            string? courseId = null,
+            string feeHead = "Monthly Fee",
+            CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<int>> GenerateBulkMonthlyLedgersFilteredAsync(
+            int feeMonth,
+            int feeYear,
+            string? courseId = null,
+            string feeHead = "Monthly Fee",
+            CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<List<DefaulterStudentItem>>> GetDefaulterStudentsAsync(
+            int unpaidMonthsThreshold,
+            CancellationToken cancellationToken = default);
+
+        Task<ServiceResult<int>> DeactivateDefaultersAsync(
+            List<string> studentIds,
+            bool closeActiveSessions = true,
+            string? reason = null,
             CancellationToken cancellationToken = default);
     }
 }
