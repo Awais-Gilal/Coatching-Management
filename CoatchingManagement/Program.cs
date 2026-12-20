@@ -55,6 +55,7 @@ namespace CoatchingManagement
             builder.Services.AddScoped<IStudentService, StudentService>();
             builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
             builder.Services.AddScoped<IFeeService, FeeService>();
+            builder.Services.AddScoped<ISettingsService, SettingsService>();
 
             builder.Services.AddControllers()
                 .AddJsonOptions(options =>

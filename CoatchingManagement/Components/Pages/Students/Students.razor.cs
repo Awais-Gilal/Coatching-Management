@@ -85,6 +85,19 @@ namespace CoatchingManagement.Components.Pages.Students
             decimal totalPayable = allLedgers.Sum(l => l.TotalAmount);
             decimal totalPaid = allLedgers.SelectMany(l => l.FeeTransactions).Sum(t => t.AmountPaid);
 
+            // Ledger-by-ledger due & refund calculation (so due and refund don't cancel each other)
+            decimal totalDue = 0m;
+            decimal totalRefundDue = 0m;
+            foreach (var ledger in allLedgers)
+            {
+                decimal ledgerPaid = ledger.FeeTransactions.Sum(t => t.AmountPaid);
+                decimal diff = ledger.TotalAmount - ledgerPaid;
+                if (diff > 0)
+                    totalDue += diff;
+                else if (diff < 0)
+                    totalRefundDue += Math.Abs(diff);
+            }
+
             // All courses (for dropdown filter)
             var allCourses = s.Enrollments
                 .Where(e => e.Course is not null)
@@ -128,7 +141,9 @@ namespace CoatchingManagement.Components.Pages.Students
                 DisplayCourseTitles = displayCourses,
                 ExtraActiveCoursesCount = extraActiveCoursesCount,
                 TotalPayable = totalPayable,
-                TotalPaid = totalPaid
+                TotalPaid = totalPaid,
+                RemainingBalance = totalDue,
+                TotalRefundDue = totalRefundDue
             };
         }
 
@@ -143,7 +158,7 @@ namespace CoatchingManagement.Components.Pages.Students
                 return false;
             if (activeTab == "INACTIVE" && !string.Equals(st.Status, "Inactive", StringComparison.OrdinalIgnoreCase))
                 return false;
-            if (activeTab == "DEFAULTERS" && st.IsFullyPaid)
+            if (activeTab == "DEFAULTERS" && !st.HasDue)
                 return false;
             if (activeTab == "NEW" && !st.IsNewAdmission)
                 return false;
@@ -172,7 +187,7 @@ namespace CoatchingManagement.Components.Pages.Students
         private int ActiveStudentsCount => AllStudents.Count(s => string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase));
         private int InactiveStudentsCount => AllStudents.Count(s => string.Equals(s.Status, "Inactive", StringComparison.OrdinalIgnoreCase));
         private int NewAdmissionsCount => AllStudents.Count(s => s.IsNewAdmission);
-        private int DueStudentsCount => AllStudents.Count(s => !s.IsFullyPaid);
+        private int DueStudentsCount => AllStudents.Count(s => s.HasDue);
         private decimal TotalDueAmount => AllStudents.Sum(s => s.RemainingBalance);
         private double ActivePercentage => TotalRegisteredCount > 0
             ? Math.Round((double)ActiveStudentsCount / TotalRegisteredCount * 100, 1)
@@ -214,7 +229,11 @@ namespace CoatchingManagement.Components.Pages.Students
 
         public decimal TotalPayable { get; set; }
         public decimal TotalPaid { get; set; }
-        public decimal RemainingBalance => Math.Max(0, TotalPayable - TotalPaid);
-        public bool IsFullyPaid => RemainingBalance == 0;
+        public decimal RemainingBalance { get; set; }
+        public decimal TotalRefundDue { get; set; }
+
+        public bool HasDue => RemainingBalance > 0;
+        public bool HasRefund => TotalRefundDue > 0;
+        public bool IsFullyPaid => !HasDue && !HasRefund;
     }
 }

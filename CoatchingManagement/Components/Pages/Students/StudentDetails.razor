@@ -101,7 +101,7 @@
                             </span>
                         </div>
 
-                        <!-- Compact Metadata Strip (Better Spacing + No CNIC Wrapping + Separate Religion & Profession) -->
+                        <!-- Compact Metadata Strip -->
                         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-x-6 gap-y-2.5 mt-3 pt-2.5 border-t border-slate-100 text-xs">
                             <div class="min-w-0">
                                 <span class="text-slate-500 block text-[11px] font-semibold uppercase tracking-wide">Gender / Caste</span>
@@ -157,8 +157,8 @@
                     </div>
                 </div>
 
-                <!-- Right: Quick Action Buttons & Address -->
-                <div class="flex flex-col justify-between items-start xl:items-end gap-2 shrink-0">
+                <!-- Right: Quick Action Buttons & Responsive 2-Line Address -->
+                <div class="flex flex-col justify-between items-start xl:items-end gap-2 w-full xl:w-auto xl:shrink-0">
                     <div class="flex flex-wrap items-center gap-1.5">
                         <button type="button"
                                 class="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 border-0 !text-white text-xs font-semibold shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer"
@@ -202,9 +202,12 @@
                         }
                     </div>
 
-                    <div class="inline-flex items-center gap-1.5 text-xs text-slate-500 bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-lg max-w-md">
-                        <i class="fa-solid fa-location-dot text-rose-500 shrink-0"></i>
-                        <span class="truncate">@(string.IsNullOrWhiteSpace(student.Address) ? "Address not recorded" : student.Address)</span>
+                    <div class="flex items-start gap-1.5 text-xs text-slate-500 bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 rounded-lg w-full xl:max-w-md min-w-0">
+                        <i class="fa-solid fa-location-dot text-rose-500 shrink-0 mt-0.5"></i>
+                        <span class="min-w-0 flex-1 whitespace-normal break-all sm:break-words line-clamp-2 leading-snug"
+                              title="@(string.IsNullOrWhiteSpace(student.Address) ? "Address not recorded" : student.Address)">
+                            @(string.IsNullOrWhiteSpace(student.Address) ? "Address not recorded" : student.Address)
+                        </span>
                     </div>
                 </div>
             </div>
@@ -369,7 +372,7 @@
                               OnDataChanged="ReloadStudentAsync" />
         </div>
 
-        <!-- SEPARATE MODULAR POPUP COMPONENTS (Wrapped with high z-index to stay above Top Bar) -->
+        <!-- SEPARATE MODULAR POPUP COMPONENTS -->
         <div class="relative z-[9999]">
             <EditStudentModal IsOpen="@showEditStudentModal"
                               Student="@student"
@@ -381,7 +384,7 @@
                                Enrollment="@selectedEnrollmentForModal"
                                OnClose="CloseAllPopups"
                                OnSaved="ReloadStudentAsync"
-                               OnRequestEnrollCourse="OpenEnrollCoursePopup" 
+                               OnRequestEnrollCourse="OpenEnrollCoursePopup"
                                OnNavigateToLedger="HandleNavigateToLedger" />
 
             <DeleteStudentModal IsOpen="@(showDeleteStudentModal && isAdmin)"

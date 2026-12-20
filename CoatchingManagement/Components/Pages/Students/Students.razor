@@ -253,13 +253,19 @@
                                                 Paid: PKR @st.TotalPaid.ToString("N0")
                                             </div>
                                         }
-                                        @if (st.RemainingBalance > 0)
+                                        @if (st.HasDue)
                                         {
                                             <div class="font-mono text-xs font-semibold text-rose-600">
                                                 Due: PKR @st.RemainingBalance.ToString("N0")
                                             </div>
                                         }
-                                        else
+                                        @if (st.HasRefund)
+                                        {
+                                            <div class="font-mono text-xs font-semibold text-purple-700">
+                                                Refund: PKR @st.TotalRefundDue.ToString("N0")
+                                            </div>
+                                        }
+                                        @if (st.IsFullyPaid)
                                         {
                                             <div class="text-xs font-semibold text-emerald-600">
                                                 All Clear
@@ -272,16 +278,29 @@
                                             <span class="@(st.Status == "Active" ? "inline-block text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80" : "inline-block text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200")">
                                                 @st.Status
                                             </span>
-                                            @if (st.IsFullyPaid)
+                                            @if (st.HasDue && st.HasRefund)
                                             {
-                                                <span class="inline-block text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                                                    Paid
+                                                <span class="inline-block text-xs font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200"
+                                                      title="Has both Partial Due and Refund Due">
+                                                    Partial
+                                                </span>
+                                            }
+                                            else if (st.HasRefund)
+                                            {
+                                                <span class="inline-block text-xs font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
+                                                    Refund
+                                                </span>
+                                            }
+                                            else if (st.HasDue)
+                                            {
+                                                <span class="inline-block text-xs font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/80">
+                                                    Partial (Due)
                                                 </span>
                                             }
                                             else
                                             {
-                                                <span class="inline-block text-xs font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/80">
-                                                    Partial (Due)
+                                                <span class="inline-block text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                                                    Paid
                                                 </span>
                                             }
                                         </div>
