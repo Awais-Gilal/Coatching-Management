@@ -18,6 +18,7 @@ namespace CoatchingManagement.Data
         public DbSet<FeeTransaction> FeeTransactions { get; set; }
         public DbSet<UserAuditLog> UserAuditLogs { get; set; }
         public DbSet<SystemSetting> SystemSettings { get; set; }
+        public DbSet<Expense> Expenses { get; set; }
 
 
         protected override void OnModelCreating(ModelBuilder builder)

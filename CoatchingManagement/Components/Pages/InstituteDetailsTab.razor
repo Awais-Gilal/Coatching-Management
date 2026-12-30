@@ -1,0 +1,220 @@
+﻿@using CoatchingManagement.Models
+@using Microsoft.Extensions.Options
+@using System.Text.Json
+@using System.Text.Json.Nodes
+@inject IOptionsMonitor<InstituteDetails> InstituteOptions
+@inject IWebHostEnvironment Env
+@inject NavigationManager Nav
+
+<div class="w-full space-y-4">
+    @if (!string.IsNullOrWhiteSpace(statusMessage))
+    {
+        <div class="rounded-xl border px-4 py-2.5 text-xs font-semibold flex items-center justify-between gap-2 @(isError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700")">
+            <span class="flex items-center gap-2">
+                <i class="fa-solid @(isError ? "fa-circle-exclamation" : "fa-circle-check")"></i>
+                @statusMessage
+            </span>
+            <button type="button"
+                    class="border-0 bg-transparent text-current opacity-70 hover:opacity-100 cursor-pointer"
+                    @onclick="() => statusMessage = null">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+    }
+
+    <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+            <div>
+                <h2 class="m-0 text-sm font-bold text-slate-900">
+                    <i class="fa-solid fa-building-columns text-indigo-600 mr-1.5"></i> Institute Branding &amp; Details
+                </h2>
+                <p class="m-0 text-xs text-slate-500 mt-0.5">
+                    Update your institute name, contact info, address, and receipt footer note. Changes are saved to <span class="font-mono">appsettings.json</span>.
+                </p>
+            </div>
+        </div>
+
+        <EditForm Model="@model" OnValidSubmit="SaveDetailsAsync" class="p-5 space-y-4 text-xs">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                        Short Title (NavMenu / Header) <span class="text-rose-500">*</span>
+                    </label>
+                    <InputText @bind-Value="model.Title"
+                               class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white font-semibold text-slate-800 focus:outline-none focus:border-indigo-500"
+                               placeholder="e.g. Digital World" required />
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                        Subtitle / Full Institute Name
+                    </label>
+                    <InputText @bind-Value="model.SubTitle"
+                               class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-indigo-500"
+                               placeholder="e.g. Digital World Academy of Computer Science" />
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                        Primary Contact No
+                    </label>
+                    <InputText @bind-Value="model.ContactNo"
+                               class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white font-mono text-slate-800 focus:outline-none focus:border-indigo-500"
+                               placeholder="0300-0000000" />
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                        Alternate Contact No
+                    </label>
+                    <InputText @bind-Value="model.AltContact"
+                               class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white font-mono text-slate-800 focus:outline-none focus:border-indigo-500"
+                               placeholder="0300-0000000" />
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                        Email Address
+                    </label>
+                    <InputText @bind-Value="model.Email"
+                               type="email"
+                               class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-indigo-500"
+                               placeholder="info@dwacs.edu.pk" />
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                        Logo Path (relative to wwwroot)
+                    </label>
+                    <InputText @bind-Value="model.LogoPath"
+                               class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white font-mono text-slate-800 focus:outline-none focus:border-indigo-500"
+                               placeholder="images/logo.png" />
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Address
+                </label>
+                <InputText @bind-Value="model.Address"
+                           class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-indigo-500"
+                           placeholder="Radhan, Tehsil Mehar, District Dadu" />
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Receipt Footer Note
+                </label>
+                <InputTextArea @bind-Value="model.ReceiptFooterNote" rows="2"
+                               class="w-full p-3 rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-indigo-500"
+                               placeholder="Thank you for your payment. Computer-generated receipt." />
+            </div>
+
+            <!-- Live Preview -->
+            <div class="rounded-xl bg-[#181a38] p-4 flex items-center gap-3 text-white">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-graduation-cap text-sm"></i>
+                </div>
+                <div class="min-w-0 leading-tight">
+                    <div class="text-sm font-bold tracking-tight truncate">@(string.IsNullOrWhiteSpace(model.Title) ? "Institute Title" : model.Title)</div>
+                    <div class="text-[10px] text-indigo-200/80 font-medium truncate">@(string.IsNullOrWhiteSpace(model.SubTitle) ? "Institute Subtitle" : model.SubTitle)</div>
+                </div>
+                <span class="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-indigo-200 shrink-0">Sidebar Preview</span>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button type="button"
+                        disabled="@isSaving"
+                        @onclick="LoadFromConfig"
+                        class="h-9 px-4 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold cursor-pointer">
+                    Reset
+                </button>
+                <button type="submit"
+                        disabled="@isSaving"
+                        class="h-9 px-5 rounded-lg bg-indigo-600 hover:bg-indigo-700 border-0 !text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60">
+                    <i class="fa-solid fa-floppy-disk"></i>
+                    <span>@(isSaving ? "Saving..." : "Save Institute Details")</span>
+                </button>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    private InstituteDetails model = new();
+    private bool isSaving;
+    private string? statusMessage;
+    private bool isError;
+
+    protected override void OnInitialized()
+    {
+        LoadFromConfig();
+    }
+
+    private void LoadFromConfig()
+    {
+        var current = InstituteOptions.CurrentValue;
+        model = new InstituteDetails
+        {
+            Title = current.Title,
+            SubTitle = current.SubTitle,
+            ContactNo = current.ContactNo,
+            AltContact = current.AltContact,
+            Email = current.Email,
+            Address = current.Address,
+            ReceiptFooterNote = current.ReceiptFooterNote,
+            LogoPath = current.LogoPath
+        };
+        statusMessage = null;
+        isError = false;
+    }
+
+    private async Task SaveDetailsAsync()
+    {
+        isSaving = true;
+        statusMessage = null;
+        isError = false;
+
+        try
+        {
+            var filePath = Path.Combine(Env.ContentRootPath, "appsettings.json");
+            if (!File.Exists(filePath))
+            {
+                isError = true;
+                statusMessage = "appsettings.json file not found.";
+                return;
+            }
+
+            var jsonText = await File.ReadAllTextAsync(filePath);
+            var docOptions = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip };
+            var rootNode = JsonNode.Parse(jsonText, documentOptions: docOptions)?.AsObject()
+                           ?? new JsonObject();
+
+            rootNode["InstituteDetails"] = new JsonObject
+            {
+                ["Title"] = model.Title?.Trim() ?? "",
+                ["SubTitle"] = model.SubTitle?.Trim() ?? "",
+                ["ContactNo"] = model.ContactNo?.Trim() ?? "",
+                ["AltContact"] = model.AltContact?.Trim() ?? "",
+                ["Email"] = model.Email?.Trim() ?? "",
+                ["Address"] = model.Address?.Trim() ?? "",
+                ["ReceiptFooterNote"] = model.ReceiptFooterNote?.Trim() ?? "",
+                ["LogoPath"] = model.LogoPath?.Trim() ?? ""
+            };
+
+            var writeOptions = new JsonSerializerOptions { WriteIndented = true };
+            await File.WriteAllTextAsync(filePath, rootNode.ToJsonString(writeOptions));
+
+            statusMessage = "Institute details saved to appsettings.json! Refresh the page to see updates across the sidebar & headers.";
+        }
+        catch (Exception ex)
+        {
+            isError = true;
+            statusMessage = $"Failed to save institute details: {ex.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}

@@ -112,7 +112,7 @@
                 </div>
             </div>
 
-            <!-- Search, Course Filter & Register Button (Accessible to Admin & Employee) -->
+            <!-- Search, Course Filter, Day Filter, Admin Exports & Register Button -->
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                 <div class="relative flex-1">
                     <i class="fa-solid fa-magnifying-glass text-xs text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
@@ -134,12 +134,57 @@
                     </select>
                 </div>
 
+                <!-- Advanced Day-Level Filter Button (Admin & Employee) -->
+                <button type="button"
+                        class="h-9 px-3 rounded-lg border @(activeAdvancedFilter.IsActive ? "bg-amber-50 border-amber-300 text-amber-800" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50") text-xs font-semibold transition inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                        @onclick="() => isFilterModalOpen = true">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>Day Filter</span>
+                </button>
+
+                <!-- Admin-Only Report Exports -->
+                <AuthorizeView Roles="Admin">
+                    <button type="button"
+                            class="h-9 px-3 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white text-xs font-semibold transition inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                            title="Export Filtered List to Excel"
+                            disabled="@isExporting"
+                            @onclick="ExportStudentsExcelAsync">
+                        <i class="fa-solid fa-file-excel"></i>
+                        <span class="hidden md:inline">Excel</span>
+                    </button>
+                    <button type="button"
+                            class="h-9 px-3 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white text-xs font-semibold transition inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                            title="Export Filtered List to Word (A4)"
+                            disabled="@isExporting"
+                            @onclick="ExportStudentsWordAsync">
+                        <i class="fa-solid fa-file-word"></i>
+                        <span class="hidden md:inline">Word</span>
+                    </button>
+                </AuthorizeView>
+
                 <a href="students/add"
                    class="h-9 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 !text-white text-xs font-semibold !no-underline shadow-2xs transition inline-flex items-center justify-center gap-1.5 shrink-0">
                     <i class="fa-solid fa-plus"></i>
                     <span>Register Student</span>
                 </a>
             </div>
+
+            <!-- Active Filter Badge -->
+            @if (activeAdvancedFilter.IsActive)
+            {
+                <div class="flex items-center gap-2 pt-1">
+                    <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
+                        <i class="fa-solid fa-calendar-day"></i>
+                        <span>@GetActiveFilterBadgeText()</span>
+                        <button type="button"
+                                class="text-amber-600 hover:text-amber-900 ml-1 cursor-pointer"
+                                title="Clear filter"
+                                @onclick="ClearAdvancedFilter">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </span>
+                </div>
+            }
         </div>
 
         <!-- Students Table -->
@@ -332,6 +377,12 @@
         </div>
     </div>
 </div>
+
+<!-- Advanced Day-Level Admission Date Filter Modal -->
+<StudentReportFilterModal IsOpen="@isFilterModalOpen"
+                          CurrentFilter="@activeAdvancedFilter"
+                          OnApply="ApplyAdvancedFilter"
+                          OnClose="() => isFilterModalOpen = false" />
 
 @code {
     private string GetTabCss(string tabKey) =>

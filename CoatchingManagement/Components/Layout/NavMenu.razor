@@ -1,5 +1,8 @@
 ﻿@implements IDisposable
+@using CoatchingManagement.Models
+@using Microsoft.Extensions.Options
 @inject NavigationManager NavigationManager
+@inject IOptionsMonitor<InstituteDetails> InstituteOptions
 
 <!-- Mobile / Small Screen Top Bar (Only visible below 992px) -->
 <div class="min-[992px]:hidden h-14 px-4 bg-[#181a38] border-b border-white/10 flex items-center justify-between select-none">
@@ -16,7 +19,13 @@
             <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-blue-600 !text-white flex items-center justify-center shadow-sm shrink-0">
                 <i class="fa-solid fa-graduation-cap text-xs"></i>
             </div>
-            <span class="text-sm font-bold !text-white tracking-tight truncate">CoatchingManagement</span>
+            <div class="min-w-0 leading-tight">
+                <div class="text-sm font-bold !text-white tracking-tight truncate">@Institute.Title</div>
+                @if (!string.IsNullOrWhiteSpace(Institute.SubTitle))
+                {
+                    <div class="text-[9.5px] text-indigo-200/80 truncate">@Institute.SubTitle</div>
+                }
+            </div>
         </a>
     </div>
 </div>
@@ -37,7 +46,13 @@
             <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 !text-white flex items-center justify-center shadow-md shadow-indigo-950/50 shrink-0">
                 <i class="fa-solid fa-graduation-cap text-sm"></i>
             </div>
-            <span class="text-[14px] font-bold !text-white tracking-tight truncate">CoatchingManagement</span>
+            <div class="min-w-0 leading-tight">
+                <div class="text-[14px] font-bold !text-white tracking-tight truncate">@Institute.Title</div>
+                @if (!string.IsNullOrWhiteSpace(Institute.SubTitle))
+                {
+                    <div class="text-[10px] text-indigo-200/80 font-medium truncate">@Institute.SubTitle</div>
+                }
+            </div>
         </a>
 
         <!-- Close Drawer Button (<992px Only) -->
@@ -72,7 +87,7 @@
                         <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
                     </NavLink>
 
-                    <!-- Courses & Admin Settings: Admin Only (Hidden from Employee) -->
+                    <!-- Courses, Fees, Expenses & Admin Settings: Admin Only -->
                     <AuthorizeView Roles="Admin" Context="adminContext">
                         <NavLink class="@NavLinkClasses" href="courses" Match="NavLinkMatch.Prefix" @onclick="CloseMenu">
                             <span class="flex items-center gap-3 min-w-0">
@@ -81,6 +96,7 @@
                             </span>
                             <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
                         </NavLink>
+
                         <NavLink class="@NavLinkClasses" href="fees" Match="NavLinkMatch.Prefix" @onclick="CloseMenu">
                             <span class="flex items-center gap-3 min-w-0">
                                 <i class="fa-solid fa-chart-column w-4 text-center text-[14px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
@@ -88,6 +104,15 @@
                             </span>
                             <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
                         </NavLink>
+
+                        <NavLink class="@NavLinkClasses" href="expenses" Match="NavLinkMatch.Prefix" @onclick="CloseMenu">
+                            <span class="flex items-center gap-3 min-w-0">
+                                <i class="fa-solid fa-money-bill-transfer w-4 text-center text-[14px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
+                                <span class="truncate">Expenses</span>
+                            </span>
+                            <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 hidden group-[.active]:inline-block"></span>
+                        </NavLink>
+
                         <NavLink class="@NavLinkClasses" href="admin/settings" @onclick="CloseMenu">
                             <span class="flex items-center gap-3 min-w-0">
                                 <i class="fa-solid fa-gear w-4 text-center text-[14px] text-slate-400 group-hover:text-white group-[.active]:text-indigo-300"></i>
@@ -161,6 +186,8 @@
     [Parameter] public string RoleLabel { get; set; } = "Staff Member";
     [Parameter] public string Initials { get; set; } = "CM";
     [Parameter] public string? ProfilePictureUrl { get; set; }
+
+    private InstituteDetails Institute => InstituteOptions.CurrentValue;
 
     private const string NavLinkClasses =
         "group flex items-center justify-between px-3 py-2 rounded-xl !no-underline !text-slate-200 hover:!text-white hover:bg-white/[0.07] [&.active]:py-2.5 [&.active]:bg-white/[0.13] [&.active]:!text-white [&.active]:font-semibold [&.active]:border [&.active]:border-white/10 transition";

@@ -33,17 +33,17 @@
         </button>
 
         <button type="button"
+                class="px-3.5 py-2 rounded-lg border-0 inline-flex items-center gap-1.5 cursor-pointer transition @(activeTab == "Institute" ? "bg-white text-indigo-600 shadow-xs border border-indigo-200/60" : "bg-transparent text-slate-600 hover:text-slate-900")"
+                @onclick='() => activeTab = "Institute"'>
+            <i class="fa-solid fa-building-columns text-[11px]"></i>
+            <span>Institute Details</span>
+        </button>
+
+        <button type="button"
                 class="px-3.5 py-2 rounded-lg border-0 inline-flex items-center gap-1.5 cursor-pointer transition @(activeTab == "Database" ? "bg-white text-indigo-600 shadow-xs border border-indigo-200/60" : "bg-transparent text-slate-600 hover:text-slate-900")"
                 @onclick='() => activeTab = "Database"'>
             <i class="fa-solid fa-database text-[11px]"></i>
             <span>Database &amp; Maintenance</span>
-        </button>
-
-        <button type="button"
-                class="px-3.5 py-2 rounded-lg border-0 inline-flex items-center gap-1.5 cursor-pointer transition @(activeTab == "Security" ? "bg-white text-indigo-600 shadow-xs border border-indigo-200/60" : "bg-transparent text-slate-600 hover:text-slate-900")"
-                @onclick='() => activeTab = "Security"'>
-            <i class="fa-solid fa-shield-halved text-[11px]"></i>
-            <span>Security</span>
         </button>
 
         <button type="button"
@@ -62,13 +62,13 @@
     {
         <GeneralSettingsTab />
     }
+    else if (activeTab == "Institute")
+    {
+        <InstituteDetailsTab />
+    }
     else if (activeTab == "Database")
     {
         <DatabaseMaintenanceTab />
-    }
-    else if (activeTab == "Security")
-    {
-        <SecuritySettingsTab />
     }
     else if (activeTab == "History")
     {
@@ -83,8 +83,8 @@
     {
         "Users" => "Users",
         "General" => "General",
+        "Institute" => "Institute Details",
         "Database" => "Database & Maintenance",
-        "Security" => "Security",
         "History" => "Account History",
         _ => "Users"
     };

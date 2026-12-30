@@ -1,0 +1,214 @@
+﻿@using CoatchingManagement.Models
+@using CoatchingManagement.Services
+@inject IExpenseService ExpenseService
+@inject AlertService AlertService
+
+@if (IsOpen)
+{
+    <div class="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+         @onclick="CloseAsync">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden"
+             @onclick:stopPropagation="true">
+
+            <!-- Header -->
+            <div class="px-5 py-3.5 bg-[#181a38] text-white flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-7 h-7 rounded-lg bg-indigo-500/30 border border-indigo-400/30 flex items-center justify-center">
+                        <i class="fa-solid @(IsEditMode ? "fa-pen-to-square" : "fa-plus") text-xs text-indigo-300"></i>
+                    </span>
+                    <div>
+                        <h3 class="m-0 text-xs font-bold uppercase tracking-wider">
+                            @(IsEditMode ? "Edit Expense" : "Add New Expense")
+                        </h3>
+                        <p class="m-0 text-[10px] text-slate-300">
+                            @(IsEditMode ? "Update expense details below" : "Record a bill, salary, or academy expense")
+                        </p>
+                    </div>
+                </div>
+                <button type="button" disabled="@isSubmitting"
+                        class="border-0 bg-transparent text-slate-300 hover:text-white cursor-pointer"
+                        @onclick="CloseAsync">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Body -->
+            <EditForm Model="model" OnValidSubmit="SaveAsync" class="p-5 space-y-3.5 text-xs">
+                <DataAnnotationsValidator />
+
+                @if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <div class="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 flex items-start gap-2">
+                        <i class="fa-solid fa-circle-exclamation mt-0.5 shrink-0"></i>
+                        <span>@errorMessage</span>
+                    </div>
+                }
+
+                <!-- Title -->
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Title <span class="text-rose-500">*</span>
+                    </label>
+                    <InputText @bind-Value="model.Title"
+                               placeholder="e.g. Electricity Bill - Dec, Teacher Salary (For Nov)..."
+                               class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-indigo-500" />
+                    <ValidationMessage For="@(() => model.Title)" class="text-[10px] text-rose-600 mt-0.5" />
+                </div>
+
+                <!-- Category & Amount -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                            Category
+                        </label>
+                        <InputSelect @bind-Value="model.Category"
+                                     class="h-9 w-full px-2.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-800 focus:outline-none focus:border-indigo-500">
+                            @foreach (var cat in Categories)
+                            {
+                                <option value="@cat">@cat</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                            Amount (PKR) <span class="text-rose-500">*</span>
+                        </label>
+                        <InputNumber @bind-Value="model.Amount"
+                                     placeholder="0"
+                                     class="h-9 w-full px-3 rounded-lg border border-slate-300 bg-white font-mono font-bold text-slate-800 focus:outline-none focus:border-indigo-500" />
+                        <ValidationMessage For="@(() => model.Amount)" class="text-[10px] text-rose-600 mt-0.5" />
+                    </div>
+                </div>
+
+                <!-- Payment Date & Payment Method -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                            Payment Date
+                        </label>
+                        <InputDate @bind-Value="model.ExpenseDate"
+                                   class="h-9 w-full px-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-indigo-500" />
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                            Payment Method
+                        </label>
+                        <InputSelect @bind-Value="model.PaymentMethod"
+                                     class="h-9 w-full px-2.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-800 focus:outline-none focus:border-indigo-500">
+                            <option value="Cash">Cash</option>
+                            <option value="Bank / Online">Bank / Online</option>
+                            <option value="JazzCash / EasyPaisa">JazzCash / EasyPaisa</option>
+                        </InputSelect>
+                    </div>
+                </div>
+
+                <!-- Remarks -->
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Remarks (Optional)
+                    </label>
+                    <InputTextArea @bind-Value="model.Remarks" rows="2"
+                                   placeholder="e.g. For November month, reference number, vendor name..."
+                                   class="w-full p-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-none focus:border-indigo-500 resize-none" />
+                </div>
+
+                <!-- Footer Buttons -->
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                    <button type="button" disabled="@isSubmitting"
+                            class="h-8 px-3.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold text-xs cursor-pointer"
+                            @onclick="CloseAsync">
+                        Cancel
+                    </button>
+                    <button type="submit" disabled="@isSubmitting"
+                            class="h-8 px-4 rounded-lg border-0 bg-indigo-600 hover:bg-indigo-700 !text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
+                        <i class="fa-solid @(IsEditMode ? "fa-check" : "fa-floppy-disk") text-[11px]"></i>
+                        <span>@(isSubmitting ? "Saving..." : (IsEditMode ? "Update Expense" : "Save Expense"))</span>
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public Expense? EditItem { get; set; }
+    [Parameter] public DateTime? DefaultDate { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    public static readonly string[] Categories =
+    {
+        "Salary", "Rent", "Electricity", "Internet", "Stationery", "Maintenance", "Refreshment", "Other"
+    };
+
+    private Expense model = new();
+    private bool isSubmitting;
+    private string? errorMessage;
+    private bool prevIsOpen;
+
+    private bool IsEditMode => EditItem is not null && EditItem.ExpenseId > 0;
+
+    protected override void OnParametersSet()
+    {
+        if (IsOpen && !prevIsOpen)
+        {
+            errorMessage = null;
+            if (EditItem is not null)
+            {
+                model = new Expense
+                {
+                    ExpenseId = EditItem.ExpenseId,
+                    Title = EditItem.Title,
+                    Category = EditItem.Category,
+                    Amount = EditItem.Amount,
+                    ExpenseDate = EditItem.ExpenseDate,
+                    PaymentMethod = EditItem.PaymentMethod,
+                    Remarks = EditItem.Remarks,
+                    ReceiptPath = EditItem.ReceiptPath
+                };
+            }
+            else
+            {
+                model = new Expense
+                {
+                    ExpenseDate = DefaultDate ?? DateTime.Today,
+                    Category = "Other",
+                    PaymentMethod = "Cash"
+                };
+            }
+        }
+        prevIsOpen = IsOpen;
+    }
+
+    private async Task SaveAsync()
+    {
+        isSubmitting = true;
+        errorMessage = null;
+
+        var res = IsEditMode
+            ? await ExpenseService.UpdateExpenseAsync(model)
+            : await ExpenseService.AddExpenseAsync(model);
+
+        isSubmitting = false;
+
+        if (res.Success)
+        {
+            AlertService.Show(res.Message, "alert-success");
+            await OnSaved.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+        else
+        {
+            errorMessage = res.Message;
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        if (!isSubmitting)
+            await OnClose.InvokeAsync();
+    }
+}

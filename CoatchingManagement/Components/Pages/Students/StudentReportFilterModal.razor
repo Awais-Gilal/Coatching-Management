@@ -1,0 +1,182 @@
+﻿@using Microsoft.AspNetCore.Components
+
+@if (IsOpen)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+         @onclick="OnClose">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+             @onclick:stopPropagation="true">
+
+            <!-- Modal Header -->
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-sliders text-sm"></i>
+                    </span>
+                    <div>
+                        <h3 class="m-0 text-sm font-extrabold text-slate-900">Advanced Filter &amp; Date Range</h3>
+                        <p class="m-0 text-[11px] text-slate-500">Filter by admission day, month, or re-enrollment</p>
+                    </div>
+                </div>
+                <button type="button"
+                        class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition cursor-pointer"
+                        @onclick="OnClose">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-5 space-y-4">
+                <!-- Clear Admission-Date Explanation Note -->
+                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200/80 flex items-start gap-2.5">
+                    <i class="fa-solid fa-circle-info text-amber-600 text-sm mt-0.5 shrink-0"></i>
+                    <p class="m-0 text-[11px] leading-relaxed text-amber-900">
+                        <strong>Note:</strong> Day-level range filter student ki <strong>Admission / Course Start Date (Day of Month)</strong>
+                        ki base par kaam karta hai — ledger generation date ki base par <strong>nahi</strong>.
+                        Maslan agar student <strong>5</strong> tarikh ko admit hua hai, to <strong>Day 1 – 10</strong> range mein show hoga.
+                    </p>
+                </div>
+
+                <!-- Mode Selection -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Filter Mode</label>
+                    <select class="h-9.5 w-full px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
+                            @bind="LocalFilter.Mode">
+                        <option value="NONE">All Records (No Advanced Filter)</option>
+                        <option value="DAY_DEFAULTERS">Fee Defaulters by Admission Day Range (1–31)</option>
+                        <option value="DAY_ALL">All Students by Admission Day Range (1–31)</option>
+                        <option value="MONTHLY_NEW">New Enrolled Students (Selected Month &amp; Year)</option>
+                        <option value="RE_ENROLLED">Re-enrolled Students (Returning Students)</option>
+                    </select>
+                </div>
+
+                <!-- Day-Level Range Inputs -->
+                @if (LocalFilter.Mode == "DAY_DEFAULTERS" || LocalFilter.Mode == "DAY_ALL")
+                {
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">From Day (1–31)</label>
+                            <input type="number" min="1" max="31"
+                                   class="h-9.5 w-full px-3 rounded-lg border border-slate-200 bg-slate-50/50 focus:bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
+                                   @bind="LocalFilter.FromDay" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">To Day (1–31)</label>
+                            <input type="number" min="1" max="31"
+                                   class="h-9.5 w-full px-3 rounded-lg border border-slate-200 bg-slate-50/50 focus:bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
+                                   @bind="LocalFilter.ToDay" />
+                        </div>
+                    </div>
+
+                    <!-- Quick Presets -->
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] font-semibold text-slate-400 mr-1">Quick:</span>
+                        <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 transition cursor-pointer"
+                                @onclick="() => SetDayRange(1, 10)">1 – 10</button>
+                        <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 transition cursor-pointer"
+                                @onclick="() => SetDayRange(10, 20)">10 – 20</button>
+                        <button type="button" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 transition cursor-pointer"
+                                @onclick="() => SetDayRange(20, 31)">20 – 31</button>
+                    </div>
+                }
+
+                <!-- Month & Year Inputs (for Monthly New & optional for Re-enrolled) -->
+                @if (LocalFilter.Mode == "MONTHLY_NEW" || LocalFilter.Mode == "RE_ENROLLED")
+                {
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">
+                                Month @(LocalFilter.Mode == "RE_ENROLLED" ? "(Optional)" : "")
+                            </label>
+                            <select class="h-9.5 w-full px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
+                                    @bind="LocalFilter.SelectedMonth">
+                                @if (LocalFilter.Mode == "RE_ENROLLED")
+                                {
+                                    <option value="0">All Months</option>
+                                }
+                                @for (int m = 1; m <= 12; m++)
+                                {
+                                    <option value="@m">@System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(m)</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Year</label>
+                            <input type="number" min="2020" max="2099"
+                                   class="h-9.5 w-full px-3 rounded-lg border border-slate-200 bg-slate-50/50 focus:bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
+                                   @bind="LocalFilter.SelectedYear" />
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between gap-2">
+                <button type="button"
+                        class="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 text-xs font-semibold transition cursor-pointer"
+                        @onclick="ClearAndApply">
+                    <i class="fa-solid fa-rotate-left mr-1"></i> Clear Filter
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button"
+                            class="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer"
+                            @onclick="OnClose">
+                        Cancel
+                    </button>
+                    <button type="button"
+                            class="h-9 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-2xs transition cursor-pointer inline-flex items-center gap-1.5"
+                            @onclick="ApplyFilter">
+                        <i class="fa-solid fa-check"></i>
+                        <span>Apply Filter</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public StudentAdvancedFilter CurrentFilter { get; set; } = new();
+    [Parameter] public EventCallback<StudentAdvancedFilter> OnApply { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private StudentAdvancedFilter LocalFilter { get; set; } = new();
+
+    protected override void OnParametersSet()
+    {
+        if (IsOpen)
+        {
+            LocalFilter = new StudentAdvancedFilter
+            {
+                Mode = CurrentFilter.Mode,
+                FromDay = CurrentFilter.FromDay,
+                ToDay = CurrentFilter.ToDay,
+                SelectedMonth = CurrentFilter.SelectedMonth,
+                SelectedYear = CurrentFilter.SelectedYear
+            };
+        }
+    }
+
+    private void SetDayRange(int from, int to)
+    {
+        LocalFilter.FromDay = from;
+        LocalFilter.ToDay = to;
+    }
+
+    private async Task ApplyFilter()
+    {
+        LocalFilter.FromDay = Math.Clamp(LocalFilter.FromDay, 1, 31);
+        LocalFilter.ToDay = Math.Clamp(LocalFilter.ToDay, 1, 31);
+        if (LocalFilter.FromDay > LocalFilter.ToDay)
+            (LocalFilter.FromDay, LocalFilter.ToDay) = (LocalFilter.ToDay, LocalFilter.FromDay);
+
+        await OnApply.InvokeAsync(LocalFilter);
+    }
+
+    private async Task ClearAndApply()
+    {
+        var cleared = new StudentAdvancedFilter();
+        await OnApply.InvokeAsync(cleared);
+    }
+}

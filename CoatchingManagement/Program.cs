@@ -1,6 +1,7 @@
 using CoatchingManagement.Components;
 using CoatchingManagement.Data;
 using CoatchingManagement.Identity;
+using CoatchingManagement.Models;
 using CoatchingManagement.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +25,8 @@ namespace CoatchingManagement
                 options.UseSqlite(builder.Configuration.GetConnectionString("ConStr")));
             builder.Services.AddTransient<AppDbContext>(p =>
                 p.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContext());
-
+            builder.Services.Configure<InstituteDetails>(
+                builder.Configuration.GetSection("InstituteDetails"));
             builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
             {
                 options.User.RequireUniqueEmail = true;
@@ -59,13 +61,14 @@ namespace CoatchingManagement
             builder.Services.AddScoped<ISettingsService, SettingsService>();
             builder.Services.AddScoped<IBackupService, BackupService>();
             builder.Services.AddScoped<IGoogleDriveBackupService, GoogleDriveBackupService>();
-
+            builder.Services.AddScoped<IExpenseService, ExpenseService>();
+            builder.Services.AddScoped<IExportService, ExportService>();
             builder.Services.AddControllers()
                 .AddJsonOptions(options =>
                 {
                     options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
                 });
-
+            //builder.WebHost.UseUrls("http://0.0.0.0:5000");
             var app = builder.Build();
             await IdentitySeeder.SeedAsync(app.Services, builder.Configuration);
 
@@ -74,7 +77,7 @@ namespace CoatchingManagement
                 app.UseExceptionHandler("/Error");
                 app.UseHsts();
             }
-
+            
             app.UseHttpsRedirection();
             app.UseStaticFiles();
 
